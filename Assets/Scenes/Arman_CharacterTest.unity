@@ -435,6 +435,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: player1ACTUAL_RIGGED
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: b6bf84806db0e7e47a6c9dc4f92a1c0b, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
