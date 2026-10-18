@@ -84,6 +84,15 @@ namespace StarterAssets
         [Tooltip("Root of the visible body meshes (the 'Geometry' object). Leave empty to hide every renderer on the player except the camera.")]
         public Transform BodyRoot;
 
+        [Header("Crouching")]
+
+        //sets crouching speed to 1 m/s
+        public float CrouchSpeed = 1.0f;
+
+        //sets desired crouching height
+        public float CrouchHeight = 1.0f; 
+        public bool IsCrouching = false;
+
         // camera
         private float _cameraPitch;
 
@@ -177,6 +186,7 @@ namespace StarterAssets
 
             _hasAnimator = TryGetComponent(out _animator);
 
+            Crouch();
             JumpAndGravity();
             GroundedCheck();
             Move();
@@ -248,10 +258,28 @@ namespace StarterAssets
 
             CinemachineCameraTarget.transform.localRotation = Quaternion.Euler(_cameraPitch, 0.0f, 0.0f);
         }
+        
+        private void Crouch() {
+            #if ENABLE_INPUT_SYSTEM
+
+            IsCrouching = Keyboard.current != null && Keyboard.current.cKey.isPressed;
+
+            if (IsCrouching)
+            {
+                Debug.Log("Player is crouching!");
+            }
+            #endif
+        }
 
         private void Move()
         {
-            float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+            float targetSpeed;
+
+            if (IsCrouching) {
+                targetSpeed = CrouchSpeed;
+            } else {
+                targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+            }
 
             if (_input.move == Vector2.zero) targetSpeed = 0.0f;
 
