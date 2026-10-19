@@ -96,6 +96,11 @@ namespace StarterAssets
         // camera
         private float _cameraPitch;
 
+        private float _standingHeight;
+        private Vector3 _standingCenter;
+        private Vector3 _standingCameraPosition;
+
+
         public bool IsRespawning { get; set; } = false;
 
         // player
@@ -164,6 +169,10 @@ namespace StarterAssets
         {
             _hasAnimator = TryGetComponent(out _animator);
             _controller = GetComponent<CharacterController>();
+            _standingHeight = _controller.height;
+            _standingCenter = _controller.center;
+            _standingCameraPosition = CinemachineCameraTarget.transform.localPosition;
+
             _input = GetComponent<StarterAssetsInputs>();
 #if ENABLE_INPUT_SYSTEM
             _playerInput = GetComponent<PlayerInput>();
@@ -259,16 +268,24 @@ namespace StarterAssets
             CinemachineCameraTarget.transform.localRotation = Quaternion.Euler(_cameraPitch, 0.0f, 0.0f);
         }
         
+        // Crouching function that calculates the players new height and height difference and changes the controller
         private void Crouch() {
             #if ENABLE_INPUT_SYSTEM
 
             IsCrouching = Keyboard.current != null && Keyboard.current.cKey.isPressed;
 
-            if (IsCrouching)
-            {
-                Debug.Log("Player is crouching!");
-            }
             #endif
+
+            float targetHeight = IsCrouching ? Mathf.Max(CrouchHeight, _controller.radius * 2f) : _standingHeight;
+
+            float heightDifference = _standingHeight - targetHeight;
+
+            _controller.height = targetHeight;
+
+            _controller.center = _standingCenter - new Vector3(0f, heightDifference / 2f, 0f);
+
+            // lowers the camera when crouching
+            CinemachineCameraTarget.transform.localPosition = _standingCameraPosition - new Vector3(0f, heightDifference, 0f);
         }
 
         private void Move()
