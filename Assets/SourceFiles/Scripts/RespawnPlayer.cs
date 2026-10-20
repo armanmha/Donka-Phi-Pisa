@@ -53,7 +53,7 @@ namespace StarterAssets
             }
         }
 
-        private void Respawn()
+        public void Respawn() // public so PlayerHealth can respawn a dead player
 {
     // Disable the CharacterController so we can manually adjust position
     if (_characterController != null)
