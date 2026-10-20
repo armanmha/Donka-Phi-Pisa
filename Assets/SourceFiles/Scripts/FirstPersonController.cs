@@ -105,6 +105,7 @@ namespace StarterAssets
 
         /// <summary>Extra sideways push other scripts can add (m/s), e.g. drunk stumbling. Applied in the same Move() as walking.</summary>
         [HideInInspector] public Vector3 ExtraVelocity;
+        private Vector3 _appliedExtraVelocity;
 
         /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
         [HideInInspector] public bool InputLocked;
@@ -311,7 +312,9 @@ namespace StarterAssets
 
             if (MoveInput == Vector2.zero) targetSpeed = 0.0f;
 
-            float currentHorizontalSpeed = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z).magnitude;
+            // leave out last frame's ExtraVelocity (drunk sway), otherwise it counts as "already going fast" and snowballs your speed
+            Vector3 ownVelocity = _controller.velocity - _appliedExtraVelocity;
+            float currentHorizontalSpeed = new Vector3(ownVelocity.x, 0.0f, ownVelocity.z).magnitude;
 
             float speedOffset = 0.1f;
             float inputMagnitude = _input.analogMovement ? MoveInput.magnitude : 1f;
@@ -342,6 +345,7 @@ namespace StarterAssets
             _controller.Move(moveDirection.normalized * (_speed * Time.deltaTime) +
                              new Vector3(0.0f, _verticalVelocity, 0.0f) * Time.deltaTime +
                              ExtraVelocity * Time.deltaTime);
+            _appliedExtraVelocity = ExtraVelocity;
 
             if (_hasAnimator)
             {

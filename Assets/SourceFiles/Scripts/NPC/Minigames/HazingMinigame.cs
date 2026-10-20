@@ -17,6 +17,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         {
             typeof(TimingMinigame), // 0
             typeof(ChugMinigame),   // 1
+            typeof(RockPaperScissorsMinigame), // 2
         };
 
         public static int Count => All.Length;

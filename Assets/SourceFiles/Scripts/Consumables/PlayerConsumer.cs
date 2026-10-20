@@ -1,3 +1,4 @@
+using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Inventory;
 using Mirror;
 using UnityEngine;
@@ -19,6 +20,16 @@ namespace DonkaPhiPisa.Consumables
     [AddComponentMenu("Donka Phi Pisa/Player Consumer")]
     public class PlayerConsumer : NetworkBehaviour
     {
+        [Header("Alcohol poisoning")]
+        [Tooltip("Drinks in one buzz (Jungle Juice + chug minigames) that kill you. Resets once you've fully sobered up, or when you die. 0 = off.")]
+        [Min(0)] public int lethalDrinks = 5;
+
+        /// <summary>Drinks since you were last sober. Synced so the HUD/others could show it later.</summary>
+        [SyncVar] public int drinkCount;
+
+        private PlayerHealth _health;
+        private bool _wasDead;
+
         /// <summary>True while F is held on a consumable (local player only). Read by the HUD.</summary>
         public bool IsConsuming => _consumingSlot >= 0;
 
@@ -44,10 +55,29 @@ namespace DonkaPhiPisa.Consumables
             _effects = GetComponent<DrunkEffects>();
             _inventoryHud = GetComponent<InventoryHUD>();
             _fpc = GetComponent<StarterAssets.FirstPersonController>();
+            NetworkIdentity root = GetComponentInParent<NetworkIdentity>();
+            _health = (root != null ? root.transform : transform).GetComponentInChildren<PlayerHealth>(true);
+        }
+
+        public override void OnStartLocalPlayer()
+        {
+            if (_effects == null) _effects = GetComponent<DrunkEffects>();
+            if (_effects != null) _effects.SoberedUp += OnSoberedUp;
+        }
+
+        private void OnSoberedUp() => CmdSoberedUp();
+
+        [Command]
+        private void CmdSoberedUp() => drinkCount = 0; // the drink wore off: start counting from zero again
+
+        private void OnDisable()
+        {
+            if (_effects != null) _effects.SoberedUp -= OnSoberedUp;
         }
 
         private void Update()
         {
+            TrackDeath();
             if (!isLocalPlayer) return;
 
             bool held = ConsumeHeld() && !(_fpc != null && _fpc.InputLocked);
@@ -116,6 +146,41 @@ namespace DonkaPhiPisa.Consumables
 
             TargetConsumed(item.itemId);
             if (!string.IsNullOrEmpty(item.consumeMessage)) _inventory.TargetShowMessage(item.consumeMessage);
+            if (item.intoxication > 0f) ServerRegisterDrink();
+        }
+
+        /// <summary>Counts one drink (also called by the chug minigame). Too many and you die.</summary>
+        [Server]
+        public void ServerRegisterDrink()
+        {
+            if (_health != null && _health.isDead) return;
+            drinkCount++;
+            if (lethalDrinks <= 0) return;
+
+            if (drinkCount >= lethalDrinks)
+            {
+                _inventory.TargetShowMessage("You drank yourself to death.");
+                if (_health != null) _health.TakeDamage(_health.health);
+                else Debug.LogWarning("[PlayerConsumer] No PlayerHealth on this player, so drinking can't kill them.");
+            }
+            else if (drinkCount == lethalDrinks - 1)
+                _inventory.TargetShowMessage("You feel really sick... one more might kill you.");
+        }
+
+        /// <summary>When you die: the server resets your drink count, and your screen sobers up.</summary>
+        private void TrackDeath()
+        {
+            bool dead = _health != null && _health.isDead;
+            if (dead && !_wasDead)
+            {
+                if (isServer) drinkCount = 0;
+                if (isLocalPlayer)
+                {
+                    if (_effects == null) _effects = GetComponent<DrunkEffects>();
+                    if (_effects != null) _effects.SoberUp();
+                }
+            }
+            _wasDead = dead;
         }
 
         // ---------------- server -> drinker only ----------------

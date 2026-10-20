@@ -13,13 +13,13 @@ namespace DonkaPhiPisa.NPC.Minigames
         public override string Title => "CHUG! CHUG! CHUG!";
         public override string Instructions => "HOLD SPACE to chug. Let go before you gag!";
 
-        public float timeLimit = 14f;
+        public float timeLimit = 12f;
         [Tooltip("How much of the cup you drink per second while holding SPACE.")]
-        public float chugRate = 0.22f;
+        public float chugRate = 0.2f;
         [Tooltip("How fast the gag meter fills while chugging.")]
-        public float gagRise = 0.3f;
+        public float gagRise = 0.36f;
         [Tooltip("How fast the gag meter empties when you let go.")]
-        public float gagRecover = 0.5f;
+        public float gagRecover = 0.45f;
 
         [Header("Drunk effect (pass or fail)")]
         [Range(0f, 1f)] public float intoxication = 0.7f;
@@ -43,7 +43,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             {
                 _drink -= chugRate * dt;
                 // the gag reflex comes in waves, so watch the meter instead of counting
-                float surge = 1f + 0.9f * Mathf.PerlinNoise(Time.time * 1.3f, 5.7f);
+                float surge = 1f + 1.2f * Mathf.PerlinNoise(Time.time * 1.6f, 5.7f);
                 _gag += gagRise * surge * dt;
             }
             else _gag -= gagRecover * dt;

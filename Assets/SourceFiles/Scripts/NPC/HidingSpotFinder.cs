@@ -24,8 +24,10 @@ namespace DonkaPhiPisa.NPC
         /// <param name="minDistance">Closest a spot can be to center.</param>
         /// <param name="maxDistance">Furthest a spot can be from center.</param>
         /// <param name="avoid">If set, spots closer than avoidDistance to this are skipped (fleeing).</param>
+        /// <param name="onlyOutOfView">False = no player has line of sight at all (true hiding).
+        /// True = just not in front of any player (creeping up behind you, "anywhere it can").</param>
         public static bool TryFind(Vector3 npcPosition, Vector3 center, float minDistance, float maxDistance,
-            Vector3? avoid, float avoidDistance, out Vector3 best, int samples = 28)
+            Vector3? avoid, float avoidDistance, out Vector3 best, int samples = 28, bool onlyOutOfView = false)
         {
             Vector3 bestSpot = default; // (out params can't be used inside the local function below)
             float bestScore = float.MinValue;
@@ -56,7 +58,7 @@ namespace DonkaPhiPisa.NPC
             void Consider(Vector3 spot, float bonus)
             {
                 if (avoid.HasValue && Vector3.Distance(spot, avoid.Value) < avoidDistance) return;
-                if (IsSeenByAnyPlayer(spot)) return;
+                if (IsSeenByAnyPlayer(spot, 35f, onlyOutOfView)) return;
 
                 if (!NavMesh.CalculatePath(npcPosition, spot, NavMesh.AllAreas, Path) || Path.status != NavMeshPathStatus.PathComplete) return;
                 float pathLength = 0f;
@@ -75,7 +77,7 @@ namespace DonkaPhiPisa.NPC
         }
 
         /// <summary>Could any living player see someone standing here (head or chest)?</summary>
-        public static bool IsSeenByAnyPlayer(Vector3 spot, float maxRange = 35f)
+        public static bool IsSeenByAnyPlayer(Vector3 spot, float maxRange = 35f, bool onlyInFront = false, float viewAngle = 75f)
         {
             Vector3 head = spot + Vector3.up * 1.6f;
             Vector3 chest = spot + Vector3.up * 1.0f;
@@ -84,6 +86,7 @@ namespace DonkaPhiPisa.NPC
                 if (p == null || !p.IsAlive) continue;
                 Vector3 eye = p.EyePosition;
                 if (Vector3.Distance(eye, chest) > maxRange) continue;
+                if (onlyInFront && NPCVision.FlatAngle(p.transform.forward, chest - eye) > viewAngle) continue; // behind them
                 if (NPCVision.Clear(eye, head) || NPCVision.Clear(eye, chest)) return true;
             }
             return false;
