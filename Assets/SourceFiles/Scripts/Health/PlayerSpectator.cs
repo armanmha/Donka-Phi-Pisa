@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DonkaPhiPisa.Revive;
+using DonkaPhiPisa.UI;
 using Mirror;
 using StarterAssets;
 using Unity.Cinemachine;
@@ -60,8 +61,6 @@ namespace DonkaPhiPisa.Health
         private float _savedDistance, _savedArm;
         private bool _savedAvoid;
 
-        private GUIStyle _titleStyle, _nameStyle, _infoStyle;
-        private Font _font;
 
         private void Awake()
         {
@@ -82,7 +81,6 @@ namespace DonkaPhiPisa.Health
                 if (listener.enabled) { _ownEars = listener; break; }
 
             _pivot = new GameObject("Spectator Pivot").transform;
-            _font = Resources.Load<Font>("HUD/Graduate-Regular");
 
             if (_camera == null || _follow == null || _ownEyes == null)
                 Debug.LogWarning("[Spectator] Couldn't find the player's follow camera, so spectating is off.");
@@ -119,6 +117,8 @@ namespace DonkaPhiPisa.Health
                 }
                 Watch(next);
             }
+
+            if (PauseMenu.IsOpen) return;
 
             if (NextPressed()) Watch(NextLivingTeammate(_target, 1));
             if (PreviousPressed()) Watch(NextLivingTeammate(_target, -1));
@@ -217,22 +217,30 @@ namespace DonkaPhiPisa.Health
         private void OnGUI()
         {
             if (!IsSpectating) return;
-            float scale = Screen.height / 1080f;
-            EnsureStyles(scale);
+            float s = HudTheme.Scale;
 
             // top: who you're watching
-            GUI.Label(new Rect(0, 30f * scale, Screen.width, 30f * scale), "YOU ARE DEAD", _titleStyle);
+            HudTheme.Text(new Rect(0, 26f * s, Screen.width, 34f * s), "YOU ARE DEAD", HudTheme.Heading(28f), HudTheme.Red);
             RevivePaddle paddle = MyPaddle();
-            string watching = $"Spectating  {NameOf(_target)}";
-            if (paddle != null && paddle.carrier == _target.netIdentity) watching += "  (carrying your paddle)";
-            GUI.Label(new Rect(0, 62f * scale, Screen.width, 40f * scale), watching, _nameStyle);
+            HudTheme.Text(new Rect(0, 62f * s, Screen.width, 50f * s), $"SPECTATING  {NameOf(_target).ToUpperInvariant()}",
+                HudTheme.Heading(44f), HudTheme.White);
+            if (paddle != null && paddle.carrier == _target.netIdentity)
+                HudTheme.Text(new Rect(0, 112f * s, Screen.width, 28f * s), "carrying your paddle", HudTheme.Body(20f), HudTheme.Green);
 
-            // bottom: where your paddle is, and the controls
-            float y = Screen.height - 120f * scale;
+            // bottom: a board with where your paddle is, and the controls
             string paddleLine = PaddleStatus(paddle);
-            if (paddleLine != null) GUI.Label(new Rect(0, y, Screen.width, 28f * scale), paddleLine, _infoStyle);
-            GUI.Label(new Rect(0, y + 30f * scale, Screen.width, 28f * scale),
-                "[Left / Right Click]  Switch teammate      [Mouse]  Look around", _infoStyle);
+            GUIStyle lineStyle = HudTheme.Body(19f);
+            float w = Mathf.Max(paddleLine != null ? HudTheme.Width(paddleLine, lineStyle) : 0f, 560f * s) + 60f * s;
+            float h = (paddleLine != null ? 88f : 52f) * s;
+            Rect panel = new Rect((Screen.width - w) / 2f, Screen.height - h - 30f * s, w, h);
+            HudTheme.Panel(panel);
+            float y = panel.y + 12f * s;
+            if (paddleLine != null)
+            {
+                HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, paddle.carrier != null ? HudTheme.Yellow : HudTheme.White);
+                y += 36f * s;
+            }
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around");
         }
 
         private RevivePaddle MyPaddle()
@@ -255,22 +263,6 @@ namespace DonkaPhiPisa.Health
             return paddle.carrier != null
                 ? $"A teammate is carrying your paddle{where}"
                 : $"Your paddle is lying where you died{where}";
-        }
-
-        private void EnsureStyles(float scale)
-        {
-            if (_titleStyle == null)
-            {
-                _titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = _font };
-                _titleStyle.normal.textColor = new Color(0.88f, 0.28f, 0.31f);
-                _nameStyle = new GUIStyle(_titleStyle) { fontStyle = FontStyle.Bold };
-                _nameStyle.normal.textColor = new Color(0.97f, 0.95f, 0.89f);
-                _infoStyle = new GUIStyle(_titleStyle);
-                _infoStyle.normal.textColor = new Color(0.97f, 0.95f, 0.89f, 0.85f);
-            }
-            _titleStyle.fontSize = Mathf.RoundToInt(20f * scale);
-            _nameStyle.fontSize = Mathf.RoundToInt(30f * scale);
-            _infoStyle.fontSize = Mathf.RoundToInt(18f * scale);
         }
 
         // ---------------- input ----------------

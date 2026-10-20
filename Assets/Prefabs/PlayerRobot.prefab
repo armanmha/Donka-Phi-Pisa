@@ -2301,7 +2301,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a5a6593a80ab594e98a0873f006b320, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.InventoryHUD
-  slotSize: 64
+  slotSize: 60
   slotSpacing: 8
   messageDuration: 2
 --- !u!114 &1455386900663798153
