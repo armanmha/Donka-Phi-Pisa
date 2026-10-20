@@ -47,6 +47,8 @@ namespace DonkaPhiPisa.NPC
         public float sprintNoiseRange = 18f;
         public float walkNoiseRange = 9f;
         public float crouchNoiseRange = 3f;
+        [Tooltip("Within this distance he always knows where you are, even if you're silent and out of sight (breathing, footsteps on twigs).")]
+        public float closeSenseRange = 6f;
         [Tooltip("How long he remembers where a player was, in seconds.")]
         public float memoryTime = 25f;
 
@@ -91,22 +93,34 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("No scares for this long after the game starts.")]
         public float startDelay = 10f;
 
+        [Header("Bumping into him")]
+        [Tooltip("Walk/run into him (closer than this) and it's an instant jump scare + minigame, cooldown or not.")]
+        public float bumpDistance = 1.1f;
+        [Tooltip("After a scare/minigame ends, bumping into him again does nothing for this long.")]
+        public float bumpGrace = 3f;
+
         [Header("Hazing")]
         [Tooltip("Chance a jump scare turns into a minigame instead of him running off.")]
         [Range(0f, 1f)] public float hazeChance = 0.5f;
-        [Tooltip("Which minigames he can pick (same order as HazingMinigames.All: 0 = Timing, 1 = Chug). Missing = allowed.")]
-        public bool[] minigameEnabled = { true, true };
+        [Tooltip("Which minigames he can pick (same order as HazingMinigames.All: 0 = Push-ups, 1 = Chug, 2 = Rock Paper Scissors). Missing = allowed.")]
+        public bool[] minigameEnabled = { true, true, true };
         [Tooltip("How far he stands from you during a minigame.")]
         public float hazeStandDistance = 2.2f;
         [Tooltip("Gives up on a minigame after this many seconds (e.g. the player disconnected).")]
         public float hazeTimeout = 90f;
 
         [Header("Debug")]
+        [Tooltip("TESTING: he always knows where everyone is, starts right away, and scares again after ~6 s. Turn off for real play.")]
+        public bool testMode;
         [Tooltip("Shows his state above his head (development builds / editor only).")]
         public bool showDebug = true;
 
         /// <summary>Synced so clients can show it (debug label now, animations later).</summary>
         [SyncVar] public State state;
+
+        /// <summary>Debug: why he isn't attacking right now (synced so the label works for clients too).</summary>
+        [SyncVar, HideInInspector] public string debugInfo;
+        private string _lastWhyNot = "";
 
         private struct Knowledge { public Vector3 position; public float time; }
 
@@ -159,7 +173,7 @@ namespace DonkaPhiPisa.NPC
             _agent.stoppingDistance = 0.3f;
             _agent.autoBraking = true;
 
-            _cooldownUntil = Time.time + startDelay;
+            _cooldownUntil = Time.time + (testMode ? 2f : startDelay);
             _lastSensed = Time.time - trackingHintAfter + 3f; // first hint a few seconds in
             _ready = true;
             GoHide();
@@ -178,13 +192,23 @@ namespace DonkaPhiPisa.NPC
             {
                 _nextThink = Time.time + ThinkInterval;
                 Think();
+                UpdateDebugInfo();
             }
             Face(Time.deltaTime);
+        }
+
+        private void UpdateDebugInfo()
+        {
+            if (!showDebug) return;
+            string target = _target != null ? $"{Vector3.Distance(transform.position, _target.transform.position):0.0}m" : "none";
+            string info = $"target: {target}" + (string.IsNullOrEmpty(_lastWhyNot) || state == State.Ambushing ? "" : $"\nnot attacking: {_lastWhyNot}");
+            if (info != debugInfo) debugInfo = info;
         }
 
         private void Think()
         {
             UpdateSenses();
+            if (CheckBumped()) return;
             RefreshTarget();
 
             switch (state)
@@ -197,7 +221,8 @@ namespace DonkaPhiPisa.NPC
 
                 case State.Lurking:
                     if (CheckSpotted() || TryStartAmbush()) return;
-                    if (Time.time >= _lurkUntil) GoHide();
+                    // done waiting (shorter when he's ready to strike and knows where you are)
+                    if (Time.time >= _lurkUntil || (Time.time >= _cooldownUntil && _target != null && _stateTime > 1.5f)) GoHide();
                     break;
 
                 case State.Ambushing:
@@ -240,7 +265,7 @@ namespace DonkaPhiPisa.NPC
                 bool sees = d <= sightRange
                             && NPCVision.FlatAngle(transform.forward, pos - transform.position) <= sightAngle
                             && NPCVision.Clear(Eye, p.EyePosition);
-                bool hears = d <= NoiseRange(p.ServerSpeed);
+                bool hears = d <= NoiseRange(p.ServerSpeed) || d <= closeSenseRange || testMode;
                 if (sees || hears) _known[p] = new Knowledge { position = pos, time = Time.time };
 
                 if (!busy && p.state == HazeState.None && d < closestSpotter && PlayerSeesMe(p, d))
@@ -350,19 +375,39 @@ namespace DonkaPhiPisa.NPC
                 max = roamRadius;
             }
 
+            bool closingIn = _target != null && Time.time >= _cooldownUntil;
+
             SetState(State.Hiding);
             _agent.speed = sneakSpeed;
-            if (HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out Vector3 spot))
+            // properly hidden if possible; when closing in, anywhere you're not looking is good enough
+            if (HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out Vector3 spot) ||
+                (closingIn && HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out spot, 28, true)))
+            {
                 _agent.SetDestination(spot);
-            else
-                StartLurking(); // nowhere better, stay put for now
+                return;
+            }
+            if (closingIn && SneakBehind(_target)) return;
+            StartLurking(); // nowhere better, stay put for now
+        }
+
+        /// <summary>No cover anywhere: walk to a point behind the target, just outside ambush range.</summary>
+        private bool SneakBehind(PlayerHazing target)
+        {
+            Vector3 back = -target.transform.forward;
+            back.y = 0f;
+            Vector3 p = target.transform.position + back.normalized * Mathf.Max(2f, ambushStartDistance - 1.5f);
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return false;
+            _agent.SetDestination(hit.position);
+            _lastWhyNot = "no cover, sneaking up behind";
+            return true;
         }
 
         private void Flee(Vector3 threat)
         {
+            _bumpAllowedAt = Time.time + bumpGrace;
             SetState(State.Fleeing);
             _spottedFor = 0f;
-            _cooldownUntil = Mathf.Max(_cooldownUntil, Time.time + spottedCooldown);
+            _cooldownUntil = Mathf.Max(_cooldownUntil, Time.time + (testMode ? 2f : spottedCooldown));
             _agent.speed = runSpeed;
 
             if (HidingSpotFinder.TryFind(transform.position, transform.position, fleeDistance * 0.5f, fleeDistance * 1.5f,
@@ -394,15 +439,42 @@ namespace DonkaPhiPisa.NPC
             _lurkUntil = Time.time + Random.Range(lurkTime.x, lurkTime.y);
         }
 
+        private float _bumpAllowedAt;
+
+        /// <summary>A player walked right into him: no sneaking needed, straight to a jump scare and a minigame.</summary>
+        private bool CheckBumped()
+        {
+            if (state == State.JumpScaring || state == State.Hazing || Time.time < _bumpAllowedAt) return false;
+
+            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            {
+                if (p == null || !p.ServerCanBeHazed) continue;
+                Vector3 d = p.transform.position - transform.position;
+                d.y = 0f;
+                if (d.magnitude > bumpDistance) continue;
+
+                int minigame = PickMinigame();
+                _target = p;
+                _forcedOutcome = minigame >= 0 ? minigame : -1; // no minigames enabled -> just scare
+                StartJumpScare();
+                return true;
+            }
+            return false;
+        }
+
         // ---------------- ambush + jump scare ----------------
 
         private bool TryStartAmbush()
         {
-            if (Time.time < _cooldownUntil || _target == null || !_target.ServerCanBeHazed) return false;
-            if (!KnowsWhere(_target, 1.5f, out _)) return false;
+            if (_target == null) { _lastWhyNot = "doesn't know where anyone is"; return false; }
+            if (Time.time < _cooldownUntil) { _lastWhyNot = $"cooldown {_cooldownUntil - Time.time:0}s"; return false; }
+            if (!_target.ServerCanBeHazed) { _lastWhyNot = "target busy/dead"; return false; }
+            if (!KnowsWhere(_target, 1.5f, out _)) { _lastWhyNot = "lost track (can't see/hear you)"; return false; }
 
             float d = Vector3.Distance(transform.position, _target.transform.position);
-            if (d > ambushStartDistance || PlayerSeesMe(_target, d)) return false;
+            if (d > ambushStartDistance) { _lastWhyNot = $"too far ({d:0.0}m > {ambushStartDistance}m)"; return false; }
+            if (PlayerSeesMe(_target, d)) { _lastWhyNot = "you're looking at him"; return false; }
+            _lastWhyNot = "";
 
             SetState(State.Ambushing);
             _agent.speed = runSpeed;
@@ -466,7 +538,7 @@ namespace DonkaPhiPisa.NPC
                 // scare and run
                 Vector3 threat = _target.transform.position;
                 _target.ServerRelease();
-                _cooldownUntil = Time.time + Random.Range(scareCooldown.x, scareCooldown.y);
+                _cooldownUntil = Time.time + RollCooldown();
                 Flee(threat);
             }
         }
@@ -476,9 +548,11 @@ namespace DonkaPhiPisa.NPC
         public void ServerOnMinigameFinished(PlayerHazing player, bool success)
         {
             if (player != _target || state != State.Hazing) return;
-            _cooldownUntil = Time.time + Random.Range(scareCooldown.x, scareCooldown.y);
+            _cooldownUntil = Time.time + RollCooldown();
             Flee(player.transform.position);
         }
+
+        private float RollCooldown() => testMode ? Random.Range(5f, 8f) : Random.Range(scareCooldown.x, scareCooldown.y);
 
         private int PickMinigame()
         {
@@ -527,11 +601,14 @@ namespace DonkaPhiPisa.NPC
         [ContextMenu("Debug: Jump Scare Nearest Player (then run)")]
         private void DebugScareRun() => DebugForce(-1);
 
-        [ContextMenu("Debug: Haze Nearest Player (Timing minigame)")]
+        [ContextMenu("Debug: Haze Nearest Player (Push-ups minigame)")]
         private void DebugHazeTiming() => DebugForce(0);
 
         [ContextMenu("Debug: Haze Nearest Player (Chug minigame)")]
         private void DebugHazeChug() => DebugForce(1);
+
+        [ContextMenu("Debug: Haze Nearest Player (Rock Paper Scissors)")]
+        private void DebugHazeRps() => DebugForce(2);
 
         private void DebugForce(int outcome)
         {
@@ -562,7 +639,8 @@ namespace DonkaPhiPisa.NPC
             if (screen.z < 0f) return;
             _debugStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
             _debugStyle.normal.textColor = Color.yellow;
-            GUI.Label(new Rect(screen.x - 60f, Screen.height - screen.y - 10f, 120f, 20f), state.ToString(), _debugStyle);
+            string text = (testMode ? "[TEST] " : "") + state + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo);
+            GUI.Label(new Rect(screen.x - 150f, Screen.height - screen.y - 30f, 300f, 60f), text, _debugStyle);
         }
 
         private void OnDrawGizmosSelected()
