@@ -84,8 +84,22 @@ namespace StarterAssets
         [Tooltip("Root of the visible body meshes (the 'Geometry' object). Leave empty to hide every renderer on the player except the camera.")]
         public Transform BodyRoot;
 
+        [Header("Crouching")]
+
+        //sets crouching speed to 1 m/s
+        public float CrouchSpeed = 1.0f;
+
+        //sets desired crouching height
+        public float CrouchHeight = 1.0f; 
+        public bool IsCrouching = false;
+
         // camera
         private float _cameraPitch;
+
+        private float _standingHeight;
+        private Vector3 _standingCenter;
+        private Vector3 _standingCameraPosition;
+
 
         public bool IsRespawning { get; set; } = false;
 
@@ -155,6 +169,10 @@ namespace StarterAssets
         {
             _hasAnimator = TryGetComponent(out _animator);
             _controller = GetComponent<CharacterController>();
+            _standingHeight = _controller.height;
+            _standingCenter = _controller.center;
+            _standingCameraPosition = CinemachineCameraTarget.transform.localPosition;
+
             _input = GetComponent<StarterAssetsInputs>();
 #if ENABLE_INPUT_SYSTEM
             _playerInput = GetComponent<PlayerInput>();
@@ -177,6 +195,7 @@ namespace StarterAssets
 
             _hasAnimator = TryGetComponent(out _animator);
 
+            Crouch();
             JumpAndGravity();
             GroundedCheck();
             Move();
@@ -248,10 +267,36 @@ namespace StarterAssets
 
             CinemachineCameraTarget.transform.localRotation = Quaternion.Euler(_cameraPitch, 0.0f, 0.0f);
         }
+        
+        // Crouching function that calculates the players new height and height difference and changes the controller
+        private void Crouch() {
+            #if ENABLE_INPUT_SYSTEM
+
+            IsCrouching = Keyboard.current != null && Keyboard.current.cKey.isPressed;
+
+            #endif
+
+            float targetHeight = IsCrouching ? Mathf.Max(CrouchHeight, _controller.radius * 2f) : _standingHeight;
+
+            float heightDifference = _standingHeight - targetHeight;
+
+            _controller.height = targetHeight;
+
+            _controller.center = _standingCenter - new Vector3(0f, heightDifference / 2f, 0f);
+
+            // lowers the camera when crouching
+            CinemachineCameraTarget.transform.localPosition = _standingCameraPosition - new Vector3(0f, heightDifference, 0f);
+        }
 
         private void Move()
         {
-            float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+            float targetSpeed;
+
+            if (IsCrouching) {
+                targetSpeed = CrouchSpeed;
+            } else {
+                targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+            }
 
             if (_input.move == Vector2.zero) targetSpeed = 0.0f;
 
