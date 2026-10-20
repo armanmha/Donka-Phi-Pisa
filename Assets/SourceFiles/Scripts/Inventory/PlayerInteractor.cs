@@ -105,6 +105,9 @@ namespace DonkaPhiPisa.Inventory
 
         private void HandleDropKey()
         {
+            // G drops a carried teammate's paddle first (RevivePaddle handles that itself)
+            if (DonkaPhiPisa.Revive.RevivePaddle.CarriedByLocalPlayer != null) return;
+
             // only bother the server if we're actually holding something
             if (DropPressed() && !_inventory.SelectedSlotData.IsEmpty)
                 _inventory.CmdDropSelected();

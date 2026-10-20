@@ -2197,6 +2197,9 @@ MonoBehaviour:
   LookSensitivity: {x: 7.5, y: 5}
   HideOwnBody: 1
   BodyRoot: {fileID: 1575952543968664446}
+  CrouchSpeed: 1
+  CrouchHeight: 1
+  IsCrouching: 0
 --- !u!114 &1923121504253304553
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2267,7 +2270,10 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   maxHealth: 100
+  autoRespawn: 0
   respawnDelay: 5
+  revivePaddlePrefab: {fileID: 7437195880866405449, guid: 4d6c9b1783524479a944ba13016cebb1, type: 3}
+  teamWipeRestartDelay: 6
   disableWhenDead: []
   debugKeys: 1
   health: 100
