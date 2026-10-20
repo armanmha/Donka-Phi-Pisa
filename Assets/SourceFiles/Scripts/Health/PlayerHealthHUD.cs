@@ -78,7 +78,13 @@ namespace DonkaPhiPisa.Health
             float hit = Mathf.Clamp01(1f - (Time.time - _health.LastHitTime) / hitFlashTime);
 
             DrawVignette(stage, hit);
-            if (_health.isDead) { DrawDeathScreen(scale); return; }
+            if (_health.isDead)
+            {
+                // while watching a teammate, PlayerSpectator draws its own lighter overlay instead
+                PlayerSpectator spectator = GetComponent<PlayerSpectator>();
+                if (spectator == null || !spectator.IsSpectating) DrawDeathScreen(scale);
+                return;
+            }
             DrawPaddle(stage, hit, scale);
         }
 
