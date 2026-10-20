@@ -1,3 +1,4 @@
+using DonkaPhiPisa.UI;
 using UnityEngine;
 
 namespace DonkaPhiPisa.Health
@@ -7,12 +8,15 @@ namespace DonkaPhiPisa.Health
     /// The paddle breaks in 5 stages as health drops (a letter snaps off at 60% and 40%),
     /// the screen flashes red on every hit, a red vignette pulses at critical health,
     /// and a death screen counts down to respawn.
-    /// Images and font load from Assets/SourceFiles/Resources/HUD.
+    /// Images load from Assets/SourceFiles/Resources/HUD; text is styled by HudTheme.
     /// Uses OnGUI like InventoryHUD, so it needs no Canvas setup.
     /// </summary>
     [RequireComponent(typeof(PlayerHealth))]
     public class PlayerHealthHUD : MonoBehaviour
     {
+        [Tooltip("Show the breaking pledge-paddle art in the bottom-left, as well as the holographic health number in the top-left.")]
+        public bool showPaddleArt = true;
+
         [Tooltip("Show blood on the paddle. Turn off for a clean version.")]
         public bool showBlood = true;
 
@@ -45,9 +49,6 @@ namespace DonkaPhiPisa.Health
         private PlayerHealth _health;
         private Texture2D[] _bloody, _clean;
         private Texture2D _vignette, _white;
-        private Font _font;
-        private GUIStyle _hpStyle, _hpLabelStyle, _deathStyle, _countdownStyle;
-        private float _styleScale = -1f;
 
         private void Awake()
         {
@@ -61,7 +62,6 @@ namespace DonkaPhiPisa.Health
                 _clean[i] = Resources.Load<Texture2D>("HUD/" + StageNames[i] + "_Clean");
             }
             _vignette = Resources.Load<Texture2D>("HUD/Vignette");
-            _font = Resources.Load<Font>("HUD/Graduate-Regular");
 
             if (_bloody[0] == null)
                 Debug.LogWarning("[PlayerHealthHUD] Paddle images not found in a Resources/HUD folder.");
@@ -85,7 +85,17 @@ namespace DonkaPhiPisa.Health
                 if (spectator == null || !spectator.IsSpectating) DrawDeathScreen(scale);
                 return;
             }
-            DrawPaddle(stage, hit, scale);
+            if (showPaddleArt) DrawPaddle(stage, hit, scale);
+            DrawHealthStat(hit);
+        }
+
+        /// <summary>Top-left "+ 26 /100": green when healthy, yellow when hurt, pulsing red when critical; jolts when hit.</summary>
+        private void DrawHealthStat(float hit)
+        {
+            float fraction = _health.Fraction;
+            Color color = fraction > 0.6f ? HudTheme.Green : fraction > 0.3f ? HudTheme.Yellow : HudTheme.Red;
+            if (fraction <= 0.2f) color.a = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
+            HudTheme.Stat(0, HudTheme.Icon.Health, _health.health, _health.maxHealth, color, shake: 6f * hit);
         }
 
         // ---------------- pieces ----------------
@@ -129,34 +139,29 @@ namespace DonkaPhiPisa.Health
             }
 
             GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.StretchToFill, true);
-
-            // HP number above the paddle; turns red at critical
-            _hpStyle.normal.textColor = stage >= 4 ? new Color(0.88f, 0.28f, 0.31f) : new Color(0.97f, 0.95f, 0.89f);
-            Rect number = new Rect(x + 10f * scale, y - 34f * scale, 90f * scale, 36f * scale);
-            GUI.Label(number, _health.health.ToString(), _hpStyle);
-            Vector2 size = _hpStyle.CalcSize(new GUIContent(_health.health.ToString()));
-            GUI.Label(new Rect(number.x + size.x + 6f * scale, number.y + 12f * scale, 40f * scale, 20f * scale), "HP", _hpLabelStyle);
+            // the health number is shown holographically in the top-left (DrawHealthStat)
         }
 
         private void DrawDeathScreen(float scale)
         {
-            DrawTinted(new Rect(0, 0, Screen.width, Screen.height), _white, new Color(0f, 0f, 0f, 0.7f));
-            GUI.Label(new Rect(0, Screen.height * 0.38f, Screen.width, 80f * scale), "YOU DIED", _deathStyle);
-            Rect line = new Rect(0, Screen.height * 0.38f + 84f * scale, Screen.width, 30f * scale);
+            DrawTinted(new Rect(0, 0, Screen.width, Screen.height), _white, new Color(0f, 0f, 0f, 0.75f));
+            HudTheme.Text(new Rect(0, Screen.height * 0.34f, Screen.width, 120f * scale), "YOU DIED", HudTheme.Heading(110f), HudTheme.Red);
+            Rect line = new Rect(0, Screen.height * 0.34f + 128f * scale, Screen.width, 32f * scale);
+            GUIStyle lineStyle = HudTheme.Body(24f);
             if (_health.autoRespawn)
             {
                 int seconds = Mathf.Max(0, Mathf.CeilToInt(_health.RespawnAt - Time.time));
-                GUI.Label(line, seconds > 0 ? $"Respawning in {seconds}" : "Respawning...", _countdownStyle);
+                HudTheme.Text(line, seconds > 0 ? $"Respawning in {seconds}" : "Respawning...", lineStyle, HudTheme.White);
             }
             else if (PlayerHealth.EveryoneDead)
             {
-                GUI.Label(line, "Everyone is dead. Starting over...", _countdownStyle);
+                HudTheme.Text(line, "Everyone is dead. Starting over...", lineStyle, HudTheme.White);
             }
             else
             {
-                GUI.Label(line, "Your paddle fell where you died.", _countdownStyle);
-                line.y += 34f * scale;
-                GUI.Label(line, "A teammate has to carry it to a respawn point to bring you back.", _countdownStyle);
+                HudTheme.Text(line, "Your paddle fell where you died.", lineStyle, HudTheme.White);
+                line.y += 36f * scale;
+                HudTheme.Text(line, "A teammate has to carry it to a respawn point to bring you back.", lineStyle, HudTheme.WhiteDim);
             }
         }
 
@@ -179,16 +184,6 @@ namespace DonkaPhiPisa.Health
                 _white.SetPixel(0, 0, Color.white);
                 _white.Apply();
             }
-            if (Mathf.Approximately(scale, _styleScale) && _hpStyle != null) return;
-            _styleScale = scale;
-
-            _hpStyle = new GUIStyle(GUI.skin.label) { font = _font, fontSize = Mathf.RoundToInt(30 * scale), alignment = TextAnchor.LowerLeft };
-            _hpLabelStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(12 * scale) };
-            _hpLabelStyle.normal.textColor = new Color(0.73f, 0.76f, 0.75f);
-            _deathStyle = new GUIStyle(GUI.skin.label) { font = _font, fontSize = Mathf.RoundToInt(64 * scale), alignment = TextAnchor.MiddleCenter };
-            _deathStyle.normal.textColor = new Color(0.8f, 0.12f, 0.16f);
-            _countdownStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18 * scale), alignment = TextAnchor.MiddleCenter };
-            _countdownStyle.normal.textColor = new Color(0.85f, 0.85f, 0.85f);
         }
 
         private void OnDestroy()

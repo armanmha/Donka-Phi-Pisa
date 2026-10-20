@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -56,7 +57,6 @@ namespace DonkaPhiPisa.Revive
         private bool _wasCarried;           // server: notices a carrier who disconnected
         private Collider[] _colliders;
         private bool _collidersOn = true;
-        private GUIStyle _hintStyle;
 
         private void Awake()
         {
@@ -183,7 +183,7 @@ namespace DonkaPhiPisa.Revive
             if (mine) CarriedByLocalPlayer = this;
             else if (CarriedByLocalPlayer == this) CarriedByLocalPlayer = null;
 
-            if (mine && DropPressed()) CmdDrop();
+            if (mine && !PauseMenu.IsOpen && DropPressed()) CmdDrop();
         }
 
         [Server]
@@ -243,16 +243,25 @@ namespace DonkaPhiPisa.Revive
         {
             if (CarriedByLocalPlayer != this) return;
 
-            float scale = Screen.height / 1080f;
-            if (_hintStyle == null)
-            {
-                _hintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-                _hintStyle.normal.textColor = new Color(0.97f, 0.95f, 0.89f);
-            }
-            _hintStyle.fontSize = Mathf.RoundToInt(22f * scale);
+            // a board just above the hotbar: what you're carrying, where to take it, how to drop it
+            float s = HudTheme.Scale;
+            InventoryHUD hud = carrier != null ? carrier.GetComponentInChildren<InventoryHUD>() : null;
+            float bottom = hud != null ? hud.AboveHeldName - 46f * s : Screen.height - 220f * s;
 
-            var rect = new Rect(0f, Screen.height - 190f * scale, Screen.width, 60f * scale);
-            GUI.Label(rect, $"Carrying {ownerName}'s paddle — bring it to a respawn point\n[G] Drop", _hintStyle);
+            string line = $"Carrying {ownerName}'s paddle";
+            GUIStyle titleStyle = HudTheme.Heading(24f);
+            GUIStyle hintStyle = HudTheme.Body(17f);
+            string hint = "Bring it to a respawn point";
+            float w = Mathf.Max(HudTheme.Width(line, titleStyle), HudTheme.Width(hint, hintStyle)) + 160f * s;
+            Rect panel = new Rect((Screen.width - w) / 2f, bottom - 74f * s, w, 74f * s);
+            HudTheme.Panel(panel);
+
+            HudTheme.Text(new Rect(panel.x, panel.y + 8f * s, panel.width, 30f * s), line, titleStyle, HudTheme.Yellow);
+            float hintWidth = HudTheme.Width(hint, hintStyle);
+            float rowWidth = hintWidth + 24f * s + 90f * s;
+            float left = Screen.width / 2f - rowWidth / 2f;
+            HudTheme.Text(new Rect(left, panel.y + 42f * s, hintWidth, 24f * s), hint, HudTheme.Body(17f, TextAnchor.MiddleLeft), HudTheme.White);
+            HudTheme.Prompts(left + hintWidth + 24f * s, panel.y + 42f * s, 24f, TextAnchor.MiddleLeft, "G", "Drop");
         }
 
         private static bool DropPressed()

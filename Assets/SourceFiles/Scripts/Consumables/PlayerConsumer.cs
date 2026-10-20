@@ -1,5 +1,6 @@
 using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -46,8 +47,6 @@ namespace DonkaPhiPisa.Consumables
         private float _elapsed;
         private bool _waitForRelease; // after finishing one, you have to let go of F to start the next
 
-        private GUIStyle _style;
-        private Texture2D _white;
 
         private void Awake()
         {
@@ -80,7 +79,7 @@ namespace DonkaPhiPisa.Consumables
             TrackDeath();
             if (!isLocalPlayer) return;
 
-            bool held = ConsumeHeld() && !(_fpc != null && _fpc.InputLocked);
+            bool held = ConsumeHeld() && !(_fpc != null && _fpc.InputLocked) && !PauseMenu.IsOpen;
             if (!held) _waitForRelease = false;
 
             ItemData item = _inventory.SelectedItem;
@@ -196,57 +195,28 @@ namespace DonkaPhiPisa.Consumables
                 _effects.AddDose(item.intoxication, item.effectDuration);
         }
 
-        // ---------------- HUD (placeholder, matches InventoryHUD) ----------------
+        // ---------------- HUD (styled by HudTheme) ----------------
 
         private void OnGUI()
         {
             if (!isLocalPlayer) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.consumable) return;
-            EnsureStyles();
 
-            float slotSize = _inventoryHud != null ? _inventoryHud.slotSize : 64f;
-            float hotbarTop = Screen.height - slotSize - 20f;
-            float y = hotbarTop - 54f; // just above InventoryHUD's "Item   [G] Drop" line
+            // just above InventoryHUD's "Item   [G] Drop" line
+            float s = HudTheme.Scale;
+            float y = _inventoryHud != null ? _inventoryHud.AboveHeldName - 30f * s : Screen.height - 160f * s;
 
             if (IsConsuming)
             {
-                const float w = 160f, h = 8f;
-                Rect bar = new Rect((Screen.width - w) / 2f, y + 8f, w, h);
-                DrawRect(bar, new Color(0f, 0f, 0f, 0.6f));
-                DrawRect(new Rect(bar.x, bar.y, bar.width * Progress01, bar.height), Color.white);
+                float w = 200f * s, h = 12f * s;
+                HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), Progress01, HudTheme.Green);
             }
             else
             {
                 string verb = string.IsNullOrEmpty(item.consumeVerb) ? "Use" : item.consumeVerb;
-                GUI.Label(new Rect(0, y, Screen.width, 24f), $"[Hold F]  {verb}", _style);
+                HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold F", verb);
             }
-        }
-
-        private void EnsureStyles()
-        {
-            if (_white == null)
-            {
-                _white = new Texture2D(1, 1);
-                _white.SetPixel(0, 0, Color.white);
-                _white.Apply();
-            }
-            if (_style != null) return;
-            _style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14 };
-            _style.normal.textColor = new Color(1f, 1f, 1f, 0.85f);
-        }
-
-        private void DrawRect(Rect r, Color c)
-        {
-            Color old = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, _white);
-            GUI.color = old;
-        }
-
-        private void OnDestroy()
-        {
-            if (_white != null) Destroy(_white);
         }
     }
 }

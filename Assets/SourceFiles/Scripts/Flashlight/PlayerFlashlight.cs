@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.UI;
 using Mirror;
 using StarterAssets;
 using UnityEngine;
@@ -146,8 +147,6 @@ namespace DonkaPhiPisa.Flashlight
         private float _nextPitchSend;
         private float _flickerUntil, _nextFlicker;
 
-        private GUIStyle _style;
-        private Texture2D _white;
 
         /// <summary>Can the light be on right now? Always for the built-in tool, otherwise only while holding the item.</summary>
         public bool CanUse
@@ -355,6 +354,8 @@ namespace DonkaPhiPisa.Flashlight
             if (isServer) ServerUpdate();
             if (!isLocalPlayer) return;
 
+            if (PauseMenu.IsOpen) { SendPitch(); return; }
+
             if (CanUse && TogglePressed())
             {
                 // a dead battery just clicks (the server will refuse to turn it on)
@@ -363,7 +364,12 @@ namespace DonkaPhiPisa.Flashlight
             }
             if (CanUse && BatteryPressed()) CmdSwapBattery();
 
-            // let other players know where we're aiming, ~10 times a second when it changes
+            SendPitch();
+        }
+
+        /// <summary>Lets other players know where we're aiming, ~10 times a second when it changes.</summary>
+        private void SendPitch()
+        {
             float pitch = OwnerPitch();
             if (Time.time >= _nextPitchSend && Mathf.Abs(pitch - _lastSentPitch) > 0.5f)
             {
@@ -453,58 +459,30 @@ namespace DonkaPhiPisa.Flashlight
             return b;
         }
 
-        // ---------------- HUD (placeholder, matches InventoryHUD) ----------------
+        // ---------------- HUD (styled by HudTheme) ----------------
 
         private void OnGUI()
         {
             if (!isLocalPlayer || !CanUse || IsDead) return;
-            EnsureStyles();
 
-            // bottom-right corner, mirroring the health paddle in the bottom-left
-            float scale = Screen.height / 1080f;
-            float w = 200f * scale, margin = 20f * scale;
-            float x = Screen.width - w - margin;
-            float barY = Screen.height - margin - 10f * scale;
+            // R.E.P.O.-style row under the health number: battery icon, "85 /100", and the state next to it
+            float s = HudTheme.Scale;
+            Color color = charge < flickerBelow ? HudTheme.Red : charge < dimBelow ? HudTheme.Orange : HudTheme.Yellow;
+            if (!isOn && chargingAt == null) color.a = 0.6f; // dimmer while the light is off
+            Rect row = HudTheme.Stat(1, HudTheme.Icon.Battery, Mathf.RoundToInt(charge * 100f), 100, color, charge);
 
-            Rect bar = new Rect(x, barY, w, 10f * scale);
-            DrawRect(bar, new Color(0f, 0f, 0f, 0.6f));
-            Color fill = charge < flickerBelow ? new Color(0.9f, 0.25f, 0.2f)
-                : charge < dimBelow ? new Color(0.95f, 0.75f, 0.25f)
-                : new Color(0.95f, 0.95f, 0.85f);
-            DrawRect(new Rect(bar.x, bar.y, bar.width * charge, bar.height), fill);
+            string state = chargingAt != null ? "CHARGING" : isOn ? "ON" : "OFF";
+            Color stateColor = chargingAt != null ? HudTheme.Green : isOn ? HudTheme.White : HudTheme.WhiteDim;
+            HudTheme.Text(new Rect(row.xMax + 14f * s, row.y + 8f * s, 140f * s, row.height), state,
+                HudTheme.Heading(22f, TextAnchor.MiddleLeft), stateColor, 0.1f);
 
-            _style.fontSize = Mathf.RoundToInt(16f * scale);
-            string title = chargingAt != null ? "On the charger" : $"Flashlight {(isOn ? "ON" : "OFF")}";
-            GUI.Label(new Rect(x, barY - 50f * scale, w, 24f * scale), $"{title}   {Mathf.RoundToInt(charge * 100f)}%", _style);
-
+            // small key hints under it
             int batteries = _inventory.CountOf(batteryItemId);
-            GUI.Label(new Rect(x, barY - 28f * scale, w, 24f * scale), $"[F] Light    [R] Battery x{batteries}", _style);
-        }
-
-        private void EnsureStyles()
-        {
-            if (_white == null)
-            {
-                _white = new Texture2D(1, 1);
-                _white.SetPixel(0, 0, Color.white);
-                _white.Apply();
-            }
-            if (_style != null) return;
-            _style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontSize = 16 };
-            _style.normal.textColor = new Color(1f, 1f, 1f, 0.85f);
-        }
-
-        private void DrawRect(Rect r, Color c)
-        {
-            Color old = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, _white);
-            GUI.color = old;
+            HudTheme.Prompts(row.x + 2f * s, row.yMax + 2f * s, 22f, TextAnchor.MiddleLeft, "F", "Light", "R", $"Battery x{batteries}");
         }
 
         private void OnDestroy()
         {
-            if (_white != null) Destroy(_white);
             if (_lensMaterial != null) Destroy(_lensMaterial);
         }
 
