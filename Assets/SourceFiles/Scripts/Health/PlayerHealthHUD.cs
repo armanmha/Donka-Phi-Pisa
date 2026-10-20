@@ -136,9 +136,22 @@ namespace DonkaPhiPisa.Health
         {
             DrawTinted(new Rect(0, 0, Screen.width, Screen.height), _white, new Color(0f, 0f, 0f, 0.7f));
             GUI.Label(new Rect(0, Screen.height * 0.38f, Screen.width, 80f * scale), "YOU DIED", _deathStyle);
-            int seconds = Mathf.Max(0, Mathf.CeilToInt(_health.RespawnAt - Time.time));
-            GUI.Label(new Rect(0, Screen.height * 0.38f + 84f * scale, Screen.width, 30f * scale),
-                seconds > 0 ? $"Respawning in {seconds}" : "Respawning...", _countdownStyle);
+            Rect line = new Rect(0, Screen.height * 0.38f + 84f * scale, Screen.width, 30f * scale);
+            if (_health.autoRespawn)
+            {
+                int seconds = Mathf.Max(0, Mathf.CeilToInt(_health.RespawnAt - Time.time));
+                GUI.Label(line, seconds > 0 ? $"Respawning in {seconds}" : "Respawning...", _countdownStyle);
+            }
+            else if (PlayerHealth.EveryoneDead)
+            {
+                GUI.Label(line, "Everyone is dead. Starting over...", _countdownStyle);
+            }
+            else
+            {
+                GUI.Label(line, "Your paddle fell where you died.", _countdownStyle);
+                line.y += 34f * scale;
+                GUI.Label(line, "A teammate has to carry it to a respawn point to bring you back.", _countdownStyle);
+            }
         }
 
         // ---------------- helpers ----------------
