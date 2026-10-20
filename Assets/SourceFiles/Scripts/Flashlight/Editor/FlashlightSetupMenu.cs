@@ -68,9 +68,22 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
                 Debug.LogWarning("[Flashlight] Leave Play mode first: anything added during Play is thrown away when it stops.");
                 return;
             }
-            if (Object.FindFirstObjectByType<RechargeStation>() != null)
+            RechargeStation[] existing = Object.FindObjectsByType<RechargeStation>(FindObjectsSortMode.None);
+            if (existing.Length > 0)
             {
-                Debug.Log("[Flashlight] The scene already has a RechargeStation; skipping. Duplicate it to add more.");
+                // stations made before charging needed E: they're missing the NetworkIdentity that lets E target them
+                int upgraded = 0;
+                foreach (RechargeStation old in existing)
+                {
+                    if (old.GetComponent<NetworkIdentity>() != null) continue;
+                    Undo.AddComponent<NetworkIdentity>(old.gameObject);
+                    EditorSceneManager.MarkSceneDirty(old.gameObject.scene);
+                    upgraded++;
+                }
+                Selection.activeGameObject = existing[0].gameObject;
+                Debug.Log(upgraded > 0
+                    ? $"[Flashlight] Upgraded {upgraded} Recharge Station(s) so players press E to charge. Save the scene (Ctrl+S)."
+                    : "[Flashlight] The scene already has a RechargeStation; skipping. Duplicate it to add more.");
                 return;
             }
 
@@ -93,7 +106,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
 
             GameObject station = new GameObject("Recharge Station");
             station.transform.position = position;
-            station.AddComponent<RechargeStation>();
+            station.AddComponent<RechargeStation>(); // also adds the NetworkIdentity E needs to target it
 
             // a dark pedestal with a glowing amber panel, so it's findable in the dark
             GameObject pedestal = GameObject.CreatePrimitive(PrimitiveType.Cube);
