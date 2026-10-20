@@ -1908,6 +1908,7 @@ GameObject:
   - component: {fileID: 626519547399832030}
   - component: {fileID: 3093232078743316595}
   - component: {fileID: 6529485765798635117}
+  - component: {fileID: 6047214620953460382}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2244,6 +2245,7 @@ MonoBehaviour:
   CrouchSpeed: 1
   CrouchHeight: 1
   IsCrouching: 0
+  ExtraVelocity: {x: 0, y: 0, z: 0}
 --- !u!114 &1923121504253304553
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2384,6 +2386,42 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+--- !u!114 &6047214620953460382
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 481ba41ec91494cac88b691481403e0e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Flashlight.PlayerFlashlight
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  builtInTool: 1
+  flashlightItemId: flashlight
+  batteryItemId: battery
+  batteryLife: 150
+  dimBelow: 0.3
+  flickerBelow: 0.12
+  intensity: 6
+  range: 25
+  spotAngle: 55
+  color: {r: 1, g: 0.95, b: 0.82, a: 1}
+  followSpeed: 14
+  heldModelPrefab: {fileID: 3240345088093859573, guid: eafd54730ef614a2299b9f36c32d4356, type: 3}
+  beamStart: 0.11
+  raisedOffset: {x: 0.2, y: -0.17, z: 0.32}
+  loweredOffset: {x: 0.26, y: -0.55, z: 0.12}
+  loweredTilt: 60
+  raiseTime: 0.3
+  clickSound: {fileID: 0}
+  isOn: 0
+  charge: 1
+  isCharging: 0
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
