@@ -1861,6 +1861,8 @@ GameObject:
   - component: {fileID: 1923121504253304553}
   - component: {fileID: 4652454807757980653}
   - component: {fileID: 7905822061538348430}
+  - component: {fileID: 1455386900663798153}
+  - component: {fileID: 626519547399832030}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2210,6 +2212,8 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   slotCount: 4
+  dropDistance: 0
+  dropHeight: 1.2
   selectedSlot: 0
 --- !u!114 &4652454807757980653
 MonoBehaviour:
@@ -2246,6 +2250,43 @@ MonoBehaviour:
   slotSize: 64
   slotSpacing: 8
   messageDuration: 2
+--- !u!114 &1455386900663798153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de2e61a0dfa457a42a9bda4f6cb096b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerHealth
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  maxHealth: 100
+  respawnDelay: 5
+  disableWhenDead: []
+  debugKeys: 1
+  health: 100
+  isDead: 0
+--- !u!114 &626519547399832030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7444e2b9ad3130449b57bee43029240e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerHealthHUD
+  showBlood: 1
+  paddleWidth: 226
+  margin: 20
+  hitFlashTime: 0.35
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
