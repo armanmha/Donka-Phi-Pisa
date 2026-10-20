@@ -1,0 +1,210 @@
+using Mirror;
+using StarterAssets;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace DonkaPhiPisa.NPC.EditorTools
+{
+    /// <summary>
+    /// One-click setup under  Tools > Donka Phi Pisa > Frat Brother NPC.
+    /// Builds a placeholder frat brother prefab, adds PlayerHazing to the player, and puts him in the open scene.
+    /// Safe to run more than once: skips anything that already exists.
+    /// </summary>
+    public static class FratBrotherSetupMenu
+    {
+        private const string PrefabFolder = "Assets/Prefabs/NPC";
+        private const string PrefabPath = PrefabFolder + "/FratBrother.prefab";
+        private const string MaterialsFolder = "Assets/SourceFiles/Materials/NPC";
+        private const string PlayerPrefabPath = "Assets/Prefabs/PlayerRobot.prefab";
+        private const string Menu = "Tools/Donka Phi Pisa/Frat Brother NPC/";
+
+        [MenuItem(Menu + "Set Up Everything", priority = 0)]
+        public static void SetUpEverything()
+        {
+            AddHazingToPlayerPrefab();
+            CreatePrefab();
+            RegisterWithNetworkManager();
+            AddToScene();
+        }
+
+        // ------------------------------------------------------------------
+
+        [MenuItem(Menu + "1. Add PlayerHazing To PlayerRobot Prefab", priority = 20)]
+        public static void AddHazingToPlayerPrefab()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            if (root == null) { Debug.LogError($"[FratBrother] Couldn't open {PlayerPrefabPath}"); return; }
+            try
+            {
+                FirstPersonController controller = root.GetComponentInChildren<FirstPersonController>(true);
+                if (controller == null) { Debug.LogError("[FratBrother] No FirstPersonController in PlayerRobot prefab."); return; }
+
+                if (controller.GetComponent<PlayerHazing>() != null)
+                {
+                    Debug.Log("[FratBrother] PlayerRobot already has PlayerHazing.");
+                    return;
+                }
+                controller.gameObject.AddComponent<PlayerHazing>();
+                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+                Debug.Log("[FratBrother] Added PlayerHazing to Robot in PlayerRobot.prefab.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        [MenuItem(Menu + "2. Create Placeholder Frat Brother Prefab", priority = 21)]
+        public static GameObject CreatePrefab()
+        {
+            GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (existing != null) return existing;
+            EnsureFolder(PrefabFolder);
+
+            GameObject root = new GameObject("FratBrother");
+
+            // networking: server moves him, everyone sees it
+            root.AddComponent<NetworkIdentity>();
+            NetworkTransformReliable nt = root.AddComponent<NetworkTransformReliable>();
+            nt.target = root.transform;
+
+            // walking (server only; FratBrotherNPC turns it on)
+            NavMeshAgent agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = 0.4f;
+            agent.height = 1.9f;
+            agent.enabled = false;
+
+            // one capsule for the whole body (so players bump into him)
+            CapsuleCollider body = root.AddComponent<CapsuleCollider>();
+            body.center = new Vector3(0f, 0.95f, 0f);
+            body.height = 1.9f;
+            body.radius = 0.35f;
+
+            // placeholder look: maroon tank-top body, head, glowing eyes
+            GameObject model = new GameObject("Model (placeholder)");
+            model.transform.SetParent(root.transform, false);
+            Part(model.transform, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.74f, 0f), new Vector3(0.7f, 0.74f, 0.55f),
+                Mat("FratBrother_Body", new Color(0.35f, 0.07f, 0.1f), 0f));
+            Part(model.transform, "Head", PrimitiveType.Sphere, new Vector3(0f, 1.66f, 0f), Vector3.one * 0.4f,
+                Mat("FratBrother_Skin", new Color(0.78f, 0.6f, 0.5f), 0f));
+            Material eye = Mat("FratBrother_Eyes", Color.white, 4f);
+            Part(model.transform, "Eye_L", PrimitiveType.Sphere, new Vector3(-0.08f, 1.7f, 0.17f), Vector3.one * 0.06f, eye);
+            Part(model.transform, "Eye_R", PrimitiveType.Sphere, new Vector3(0.08f, 1.7f, 0.17f), Vector3.one * 0.06f, eye);
+
+            GameObject faceGo = new GameObject("Face");
+            faceGo.transform.SetParent(root.transform, false);
+            faceGo.transform.localPosition = new Vector3(0f, 1.68f, 0.15f);
+
+            FratBrotherNPC npc = root.AddComponent<FratBrotherNPC>();
+            npc.face = faceGo.transform;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            Object.DestroyImmediate(root);
+            Debug.Log($"[FratBrother] Created {PrefabPath}. Swap 'Model (placeholder)' for the real model later.");
+            return prefab;
+        }
+
+        [MenuItem(Menu + "3. Register With NetworkManager (open scene)", priority = 22)]
+        public static void RegisterWithNetworkManager()
+        {
+            GameObject prefab = CreatePrefab();
+            NetworkManager manager = Object.FindFirstObjectByType<NetworkManager>();
+            if (manager == null) { Debug.LogWarning("[FratBrother] No NetworkManager in the open scene. Open GetStarted_Scene and run this again."); return; }
+            if (manager.spawnPrefabs.Contains(prefab)) return;
+
+            Undo.RecordObject(manager, "Register Frat Brother");
+            manager.spawnPrefabs.Add(prefab);
+            EditorUtility.SetDirty(manager);
+            EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);
+            Debug.Log("[FratBrother] Registered with the NetworkManager.");
+        }
+
+        [MenuItem(Menu + "4. Add Frat Brother To Open Scene", priority = 23)]
+        public static void AddToScene()
+        {
+            GameObject prefab = CreatePrefab();
+            if (Object.FindFirstObjectByType<FratBrotherNPC>() != null)
+            {
+                Debug.Log("[FratBrother] The scene already has a frat brother; skipping.");
+                return;
+            }
+
+            Vector3 origin = Vector3.zero, forward = Vector3.forward;
+            GameObject spawn = GameObject.Find("SpawnPoint_1");
+            if (spawn != null)
+            {
+                origin = spawn.transform.position;
+                forward = spawn.transform.forward;
+                forward.y = 0f;
+                if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+                forward.Normalize();
+            }
+            else if (SceneView.lastActiveSceneView != null) origin = SceneView.lastActiveSceneView.pivot;
+
+            // a spot in front of (or behind) the spawn that actually has ground under it
+            Vector3 pos = origin;
+            bool found = false;
+            foreach (float d in new[] { 10f, -10f, 7f, -7f, 5f, -5f, 3f })
+            {
+                Vector3 test = origin + forward * d;
+                if (!Physics.Raycast(test + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (hit.collider.GetComponentInParent<NetworkIdentity>() != null) continue; // landed on an item
+                pos = hit.point;
+                if (d < 0f) forward = -forward;
+                found = true;
+                break;
+            }
+            if (!found) Debug.LogWarning("[FratBrother] Couldn't find ground near the spawn; placed him at the spawn point. Move him somewhere sensible.");
+
+            GameObject npc = (GameObject)PrefabUtility.InstantiatePrefab(prefab, EditorSceneManager.GetActiveScene());
+            npc.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(-forward));
+            Undo.RegisterCreatedObjectUndo(npc, "Add Frat Brother");
+            EditorSceneManager.MarkSceneDirty(npc.scene);
+            Selection.activeGameObject = npc;
+            Debug.Log("[FratBrother] Added to the scene. Save the scene (Ctrl/Cmd+S) so Mirror assigns his scene ID.");
+        }
+
+        // ------------------------------------------------------------------
+
+        private static void Part(Transform parent, string partName, PrimitiveType shape, Vector3 pos, Vector3 scale, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(shape);
+            go.name = partName;
+            Object.DestroyImmediate(go.GetComponent<Collider>()); // the root capsule is the only collider
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        private static Material Mat(string matName, Color color, float emission)
+        {
+            EnsureFolder(MaterialsFolder);
+            string path = $"{MaterialsFolder}/{matName}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null) return mat;
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) return null;
+            mat = new Material(shader);
+            mat.SetColor("_BaseColor", color);
+            if (emission > 0f)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", color * emission);
+            }
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+    }
+}

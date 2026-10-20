@@ -1908,6 +1908,7 @@ GameObject:
   - component: {fileID: 626519547399832030}
   - component: {fileID: 3093232078743316595}
   - component: {fileID: 6529485765798635117}
+  - component: {fileID: 9164173210556498815}
   - component: {fileID: 6047214620953460382}
   m_Layer: 8
   m_Name: Robot
@@ -2246,6 +2247,7 @@ MonoBehaviour:
   CrouchHeight: 1
   IsCrouching: 0
   ExtraVelocity: {x: 0, y: 0, z: 0}
+  InputLocked: 0
 --- !u!114 &1923121504253304553
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2386,6 +2388,29 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+--- !u!114 &9164173210556498815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2c5799b729dd43a184571b4b3cbcf7a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerHazing
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  scareShake: 0.12
+  scareFov: 45
+  scareVolume: 1
+  cutsceneSideDistance: 3.4
+  cutsceneHeight: 1.8
+  cutsceneBlendTime: 0.8
+  cutsceneFov: 50
+  state: 0
 --- !u!114 &6047214620953460382
 MonoBehaviour:
   m_ObjectHideFlags: 0

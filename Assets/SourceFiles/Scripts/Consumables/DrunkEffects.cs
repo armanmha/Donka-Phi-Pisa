@@ -80,6 +80,9 @@ namespace DonkaPhiPisa.Consumables
         /// <summary>Current level on this player (0-1).</summary>
         public float Level => _level;
 
+        /// <summary>Local player: fired when the last drink has completely worn off (or SoberUp() was called).</summary>
+        public event System.Action SoberedUp;
+
         private NetworkIdentity _identity;
         private FirstPersonController _fpc;
         private CharacterController _cc;
@@ -125,6 +128,7 @@ namespace DonkaPhiPisa.Consumables
         /// <summary>Instantly sober (e.g. on respawn).</summary>
         public void SoberUp()
         {
+            bool wasDrunk = _level > 0f || _target > 0f;
             _level = _target = 0f;
             _holdUntil = 0f;
             _lurch = Vector3.zero;
@@ -132,6 +136,7 @@ namespace DonkaPhiPisa.Consumables
             if (IsLocal) LocalLevel = 0f;
             ApplyScreen(0f, Time.time);
             ApplyAudio(0f);
+            if (wasDrunk) SoberedUp?.Invoke();
         }
 
         [ContextMenu("Test: One Drink")]
@@ -154,7 +159,9 @@ namespace DonkaPhiPisa.Consumables
 
             // after the buzz runs out, slowly sober up
             if (t > _holdUntil) _target = Mathf.MoveTowards(_target, 0f, soberSpeed * dt);
+            bool wasDrunk = _level > 0f;
             _level = _level < _target ? Mathf.MoveTowards(_level, _target, kickInSpeed * dt) : _target;
+            if (wasDrunk && _level <= 0f && _target <= 0f) SoberedUp?.Invoke();
 
             float L = _level * GlobalScale;
             LocalLevel = L;
@@ -168,7 +175,7 @@ namespace DonkaPhiPisa.Consumables
         {
             if (_fpc != null) _fpc.ExtraVelocity = Vector3.zero;
             if (L <= 0.001f || _cc == null || !_cc.enabled) return;
-            if (_fpc != null && (!_fpc.enabled || _fpc.IsRespawning)) return;
+            if (_fpc != null && (!_fpc.enabled || _fpc.IsRespawning || _fpc.InputLocked)) return;
 
             Vector3 v = _cc.velocity;
             float speed = new Vector3(v.x, 0f, v.z).magnitude;
@@ -185,11 +192,11 @@ namespace DonkaPhiPisa.Consumables
             float swayAmount = Mathf.Lerp(0.5f, 1.2f, Mathf.PerlinNoise(t * 0.3f, 4.4f));
             float sway = Mathf.Sin(_swayPhase * Mathf.PI * 2f) * swayAmount;
 
-            // plus slow random wandering, mostly sideways, a little forward/back
+            // plus slow random wandering side to side
             float wanderSide = (Mathf.PerlinNoise(t * 0.35f, 7.1f) - 0.5f) * 2f;
-            float wanderFwd = (Mathf.PerlinNoise(t * 0.27f, 2.3f) - 0.5f) * 0.8f;
 
-            Vector3 drift = transform.right * (sway * swayStrength + wanderSide * staggerSpeed) + transform.forward * (wanderFwd * staggerSpeed);
+            // sideways only, so it never adds to your walking/running speed
+            Vector3 drift = transform.right * (sway * swayStrength + wanderSide * staggerSpeed);
             drift *= feel * movingScale;
 
             // every so often, a sudden stumble to one side (bigger while walking)
