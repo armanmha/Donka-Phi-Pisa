@@ -2401,6 +2401,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+  builtInTool: 1
   flashlightItemId: flashlight
   batteryItemId: battery
   batteryLife: 150
@@ -2410,8 +2411,14 @@ MonoBehaviour:
   range: 25
   spotAngle: 55
   color: {r: 1, g: 0.95, b: 0.82, a: 1}
-  beamOffset: {x: 0.22, y: -0.2, z: 0.15}
   followSpeed: 14
+  heldModelPrefab: {fileID: 3240345088093859573, guid: eafd54730ef614a2299b9f36c32d4356, type: 3}
+  beamStart: 0.11
+  raisedOffset: {x: 0.2, y: -0.17, z: 0.32}
+  loweredOffset: {x: 0.26, y: -0.55, z: 0.12}
+  loweredTilt: 60
+  raiseTime: 0.3
+  clickSound: {fileID: 0}
   isOn: 0
   charge: 1
   isCharging: 0
