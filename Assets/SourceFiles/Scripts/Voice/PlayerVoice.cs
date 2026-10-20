@@ -1,0 +1,491 @@
+using System;
+using System.Collections.Generic;
+using Concentus;
+using Concentus.Enums;
+using DonkaPhiPisa.Consumables;
+using DonkaPhiPisa.NPC;
+using Mirror;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.Voice
+{
+    /// <summary>
+    /// Proximity voice chat. Lives on the "Robot" object of the player prefab.
+    ///
+    /// LOCAL PLAYER: records the microphone, decides whether you're talking (voice activation, or hold V in
+    /// push-to-talk mode; press N to switch), warbles your voice if you're drunk, compresses it with Opus
+    /// (~24 kbps) and sends 20 ms packets to the server.
+    /// SERVER: remembers how loud you are (the frat brother can hear you) and forwards each packet only to
+    /// players within hearing range.
+    /// EVERYONE ELSE: decodes it and plays it in 3D from your head, muffled if a wall is in the way.
+    /// </summary>
+    [AddComponentMenu("Donka Phi Pisa/Player Voice")]
+    public class PlayerVoice : NetworkBehaviour
+    {
+        /// <summary>Server: every player's voice, for relaying and for the frat brother's hearing.</summary>
+        public static readonly HashSet<PlayerVoice> ServerVoices = new HashSet<PlayerVoice>();
+
+        private const string PrefPushToTalk = "voice.pushToTalk";
+
+        /// <summary>Push-to-talk (hold V) instead of voice activation. Saved on this computer. N toggles it in game.</summary>
+        public static bool PushToTalk
+        {
+            get => PlayerPrefs.GetInt(PrefPushToTalk, 0) == 1;
+            set { PlayerPrefs.SetInt(PrefPushToTalk, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        private const int SampleRate = 24000;          // Opus rate we encode at (good for speech, light on CPU)
+        private const int FrameSize = SampleRate / 50; // 20 ms frames
+        private const int MaxPacketBytes = 400;
+
+        [Header("Hearing")]
+        [Tooltip("Voices fade out completely at this distance (metres).")]
+        public float hearingRange = 25f;
+        [Tooltip("Full volume up to this distance.")]
+        public float fullVolumeDistance = 1.5f;
+        [Range(0f, 2f)] public float voiceVolume = 1f;
+
+        [Header("Microphone")]
+        [Tooltip("Voice activation: how loud you have to be to transmit (RMS 0-1). Raise it if background noise keeps your mic open.")]
+        [Range(0.001f, 0.2f)] public float activationThreshold = 0.015f;
+        [Tooltip("Keep transmitting this long after you stop talking, so the ends of words don't get cut off.")]
+        public float activationHold = 0.4f;
+        [Range(0f, 4f)] public float micGain = 1f;
+        [Tooltip("Opus bitrate in bits per second. 24000 is clear speech; lower saves bandwidth.")]
+        public int bitrate = 24000;
+
+        [Header("Walls")]
+        public bool muffleThroughWalls = true;
+        [Tooltip("Low-pass cutoff (Hz) when a wall is between you.")]
+        public float muffledCutoff = 900f;
+        [Range(0f, 1f)] public float muffledVolume = 0.55f;
+
+        [Header("Drunk voice")]
+        public bool drunkVoice = true;
+        [Tooltip("How much your voice warbles at full drunkenness.")]
+        [Range(0f, 1f)] public float drunkWarble = 1f;
+
+        [Header("Testing")]
+        [Tooltip("Hear your own voice (after compression and drunk effects). Handy for testing alone. Wear headphones.")]
+        public bool hearMyself;
+
+        /// <summary>Local player: is your mic sending right now?</summary>
+        public bool IsTransmitting { get; private set; }
+
+        /// <summary>Server: how loud this player is talking (0 = quiet, 1 = yelling), fades when they stop.</summary>
+        public float ServerLoudness { get; private set; }
+
+        /// <summary>Server: talked within the last moment.</summary>
+        public bool ServerIsTalking => Time.time - _serverLastVoice < 0.3f;
+
+        // ---- capture (local) ----
+        private string _device;
+        private AudioClip _micClip;
+        private int _micRate, _micReadPos;
+        private float[] _micChunk = new float[4096];
+        private double _resamplePhase;
+        private float _prevMicSample;
+        private readonly float[] _frame = new float[FrameSize];
+        private int _frameFill;
+        private readonly short[] _pcmOut = new short[FrameSize];
+        private readonly byte[] _packet = new byte[MaxPacketBytes];
+        private IOpusEncoder _encoder;
+        private ushort _sendSeq;
+        private float _holdUntil;
+        private bool _micFailed;
+
+        // drunk warble (modulated delay line)
+        private readonly float[] _warble = new float[2048];
+        private int _warbleWrite;
+        private double _wobblePhase, _wowPhase, _swayPhase;
+
+        // ---- playback (everyone else, or yourself with hearMyself) ----
+        private IOpusDecoder _decoder;
+        private readonly short[] _pcmIn = new short[5760];
+        private readonly float[] _floatIn = new float[5760];
+        private VoiceJitterBuffer _buffer;
+        private AudioSource _source;
+        private AudioLowPassFilter _lowPass;
+        private ushort _lastSeq;
+        private bool _hasLastSeq;
+        private float _nextWallCheck, _wallBlend;
+
+        // ---- server ----
+        private float _serverLastVoice;
+
+        // ---- toast ----
+        private string _toast;
+        private float _toastUntil;
+        private GUIStyle _toastStyle;
+
+        // =====================================================================
+        // Lifecycle
+        // =====================================================================
+
+        public override void OnStartServer() => ServerVoices.Add(this);
+        public override void OnStopServer() => ServerVoices.Remove(this);
+
+        public override void OnStartLocalPlayer() => StartMicrophone();
+
+        private void OnDestroy()
+        {
+            if (_micClip != null) Microphone.End(_device);
+        }
+
+        private void Update()
+        {
+            if (isServer) ServerLoudness = Mathf.MoveTowards(ServerLoudness, 0f, Time.deltaTime * 2f);
+
+            if (isLocalPlayer)
+            {
+                HandleModeToggle();
+                CaptureMicrophone();
+            }
+
+            UpdateWallMuffle();
+        }
+
+        // =====================================================================
+        // Microphone -> packets (local player)
+        // =====================================================================
+
+        private void StartMicrophone()
+        {
+            if (Microphone.devices.Length == 0)
+            {
+                Debug.LogWarning("[PlayerVoice] No microphone found, so you can hear others but they can't hear you.");
+                _micFailed = true;
+                return;
+            }
+
+            _device = null; // system default mic
+            Microphone.GetDeviceCaps(_device, out int minRate, out int maxRate);
+            _micRate = (minRate == 0 && maxRate == 0) ? 48000 : Mathf.Clamp(48000, minRate, maxRate);
+            _micClip = Microphone.Start(_device, true, 1, _micRate);
+            if (_micClip == null)
+            {
+                Debug.LogWarning("[PlayerVoice] Couldn't start the microphone (permission denied?).");
+                _micFailed = true;
+                return;
+            }
+            _micRate = _micClip.frequency;
+            _micReadPos = 0;
+
+            _encoder = OpusCodecFactory.CreateEncoder(SampleRate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+            _encoder.Bitrate = bitrate;
+            _encoder.Complexity = 5;
+            _encoder.UseInbandFEC = true;
+            _encoder.PacketLossPercent = 10;
+            _encoder.SignalType = OpusSignal.OPUS_SIGNAL_VOICE;
+        }
+
+        private void CaptureMicrophone()
+        {
+            if (_micFailed || _micClip == null) return;
+
+            int pos = Microphone.GetPosition(_device);
+            if (pos < 0 || pos == _micReadPos) return;
+
+            int total = _micClip.samples;
+            int available = pos > _micReadPos ? pos - _micReadPos : total - _micReadPos + pos;
+            if (available > _micChunk.Length) _micChunk = new float[Mathf.NextPowerOfTwo(available)];
+
+            // read up to the end of the looping clip, then from the start
+            int first = Mathf.Min(available, total - _micReadPos);
+            ReadMic(_micReadPos, first, 0);
+            if (available > first) ReadMic(0, available - first, first);
+            _micReadPos = pos;
+
+            Resample(_micChunk, available);
+        }
+
+        private float[] _readTemp = new float[1];
+
+        private void ReadMic(int offset, int count, int into)
+        {
+            if (count <= 0) return;
+            if (_readTemp.Length != count) _readTemp = new float[count];
+            _micClip.GetData(_readTemp, offset);
+            Array.Copy(_readTemp, 0, _micChunk, into, count);
+        }
+
+        /// <summary>Streams mic audio at whatever rate the mic gives us down to 24 kHz (linear interpolation).</summary>
+        private void Resample(float[] src, int count)
+        {
+            double step = (double)_micRate / SampleRate;
+            while (true)
+            {
+                int i0 = (int)Math.Floor(_resamplePhase);
+                if (i0 + 1 >= count) break;
+                float a = i0 < 0 ? _prevMicSample : src[i0];
+                float b = src[i0 + 1];
+                float s = a + (b - a) * (float)(_resamplePhase - i0);
+
+                _frame[_frameFill++] = s * micGain;
+                if (_frameFill == FrameSize) { _frameFill = 0; ProcessFrame(); }
+
+                _resamplePhase += step;
+            }
+            _resamplePhase -= count;
+            _prevMicSample = src[count - 1];
+        }
+
+        private void ProcessFrame()
+        {
+            float sum = 0f;
+            for (int i = 0; i < FrameSize; i++) sum += _frame[i] * _frame[i];
+            float rms = Mathf.Sqrt(sum / FrameSize);
+
+            bool talking;
+            if (PushToTalk) talking = PushToTalkHeld();
+            else
+            {
+                if (rms >= activationThreshold) _holdUntil = Time.time + activationHold;
+                talking = Time.time < _holdUntil;
+            }
+
+            // always run the warble so the delay line stays continuous
+            float drunk = drunkVoice ? DrunkEffects.LocalLevel * drunkWarble : 0f;
+            if (drunk > 0.001f) Warble(_frame, drunk);
+
+            IsTransmitting = talking;
+            if (!talking) return;
+
+            for (int i = 0; i < FrameSize; i++)
+                _pcmOut[i] = (short)Mathf.Clamp(Mathf.RoundToInt(_frame[i] * 32767f), short.MinValue, short.MaxValue);
+
+            int length = _encoder.Encode(_pcmOut, FrameSize, _packet, _packet.Length);
+            if (length <= 0) return;
+
+            byte[] data = new byte[length];
+            Buffer.BlockCopy(_packet, 0, data, 0, length);
+            _sendSeq++;
+            byte loudness = (byte)Mathf.RoundToInt(Loudness01(rms) * 255f);
+
+            CmdVoice(data, _sendSeq, loudness);
+            if (hearMyself) ReceivePacket(data, _sendSeq);
+        }
+
+        /// <summary>Drunk voice: a wobbling delay line bends the pitch up and down (vibrato + slow "wow").</summary>
+        private void Warble(float[] samples, float amount)
+        {
+            double wobbleStep = 2.0 * Math.PI * 5.5 / SampleRate;
+            double wowStep = 2.0 * Math.PI * 0.6 / SampleRate;
+            double swayStep = 2.0 * Math.PI * 1.3 / SampleRate;
+            int n = _warble.Length;
+
+            for (int i = 0; i < samples.Length; i++)
+            {
+                _warble[_warbleWrite] = samples[i];
+
+                // delay always stays positive: base grows with how drunk you are
+                double delayMs = 2.0 + 10.0 * amount + amount * (3.5 * Math.Sin(_wobblePhase) + 6.0 * Math.Sin(_wowPhase));
+                double delay = delayMs * SampleRate / 1000.0;
+                double readPos = _warbleWrite - delay;
+                while (readPos < 0) readPos += n;
+                int r0 = (int)readPos;
+                int r1 = (r0 + 1) % n;
+                float frac = (float)(readPos - r0);
+                float delayed = _warble[r0] + (_warble[r1] - _warble[r0]) * frac;
+
+                // and a little slurred volume sway
+                float sway = 1f - 0.15f * amount * (0.5f + 0.5f * (float)Math.Sin(_swayPhase));
+                samples[i] = delayed * sway;
+
+                _warbleWrite = (_warbleWrite + 1) % n;
+                _wobblePhase += wobbleStep;
+                _wowPhase += wowStep;
+                _swayPhase += swayStep;
+            }
+            if (_wobblePhase > 2 * Math.PI) _wobblePhase -= 2 * Math.PI;
+            if (_wowPhase > 2 * Math.PI) _wowPhase -= 2 * Math.PI;
+            if (_swayPhase > 2 * Math.PI) _swayPhase -= 2 * Math.PI;
+        }
+
+        /// <summary>Maps loudness to 0 (quiet talking, about -40 dB) .. 1 (yelling, about -8 dB).</summary>
+        private static float Loudness01(float rms)
+        {
+            float db = 20f * Mathf.Log10(Mathf.Max(rms, 1e-5f));
+            return Mathf.InverseLerp(-40f, -8f, db);
+        }
+
+        // =====================================================================
+        // Network
+        // =====================================================================
+
+        [Command(channel = Channels.Unreliable)]
+        private void CmdVoice(byte[] data, ushort seq, byte loudness)
+        {
+            if (data == null || data.Length == 0 || data.Length > MaxPacketBytes) return;
+
+            _serverLastVoice = Time.time;
+            ServerLoudness = Mathf.Max(ServerLoudness, loudness / 255f);
+
+            // only send it to people close enough to hear it
+            float range = hearingRange + 5f;
+            foreach (PlayerVoice other in ServerVoices)
+            {
+                if (other == null || other == this || other.connectionToClient == null) continue;
+                if (Vector3.Distance(other.transform.position, transform.position) > range) continue;
+                TargetVoice(other.connectionToClient, data, seq);
+            }
+        }
+
+        [TargetRpc(channel = Channels.Unreliable)]
+        private void TargetVoice(NetworkConnectionToClient target, byte[] data, ushort seq) => ReceivePacket(data, seq);
+
+        // =====================================================================
+        // Packets -> speaker (everyone who hears this player)
+        // =====================================================================
+
+        private void ReceivePacket(byte[] data, ushort seq)
+        {
+            EnsurePlayback();
+
+            if (_hasLastSeq)
+            {
+                int gap = (short)(seq - _lastSeq);
+                if (gap <= 0) return; // late or duplicate
+                // a few packets lost: let Opus fill the hole instead of clicking
+                if (gap > 1 && gap <= 4)
+                    for (int k = 1; k < gap; k++)
+                        PushDecoded(_decoder.Decode(ReadOnlySpan<byte>.Empty, _pcmIn.AsSpan(0, FrameSize), FrameSize));
+            }
+            _lastSeq = seq;
+            _hasLastSeq = true;
+
+            PushDecoded(_decoder.Decode(data, _pcmIn.AsSpan(), _pcmIn.Length));
+        }
+
+        private void PushDecoded(int samples)
+        {
+            if (samples <= 0) return;
+            float gain = voiceVolume / 32768f;
+            for (int i = 0; i < samples; i++) _floatIn[i] = _pcmIn[i] * gain;
+            _buffer.Write(_floatIn, samples);
+        }
+
+        private void EnsurePlayback()
+        {
+            if (_decoder == null) _decoder = OpusCodecFactory.CreateDecoder(SampleRate, 1);
+            if (_source != null) return;
+
+            _buffer = new VoiceJitterBuffer(SampleRate);
+
+            // the voice comes out of a point at head height
+            GameObject go = new GameObject("Voice");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+
+            _source = go.AddComponent<AudioSource>();
+            int outRate = AudioSettings.outputSampleRate;
+            AudioClip carrier = AudioClip.Create("VoiceCarrier", outRate, 1, outRate, false);
+            float[] ones = new float[outRate];
+            for (int i = 0; i < ones.Length; i++) ones[i] = 1f;
+            carrier.SetData(ones, 0);
+            _source.clip = carrier;
+            _source.loop = true;
+            _source.playOnAwake = false;
+            _source.dopplerLevel = 0f;
+            _source.spread = 0f;
+            bool self = isLocalPlayer; // hearMyself: in your head, not in 3D
+            _source.spatialBlend = self ? 0f : 1f;
+            _source.rolloffMode = AudioRolloffMode.Linear;
+            _source.minDistance = fullVolumeDistance;
+            _source.maxDistance = hearingRange;
+
+            VoiceOutput output = go.AddComponent<VoiceOutput>(); // after the AudioSource...
+            output.Buffer = _buffer;
+            output.SourceRate = SampleRate;
+
+            _lowPass = go.AddComponent<AudioLowPassFilter>();   // ...and before the low-pass, so walls muffle the voice
+            _lowPass.cutoffFrequency = 22000f;
+
+            _source.Play();
+        }
+
+        /// <summary>Muffle the voice when there's a wall between the speaker and whoever is listening.</summary>
+        private void UpdateWallMuffle()
+        {
+            if (_source == null || _lowPass == null) return;
+            bool self = isLocalPlayer;
+
+            if (Time.time >= _nextWallCheck)
+            {
+                _nextWallCheck = Time.time + 0.2f;
+                bool blocked = false;
+                if (muffleThroughWalls && !self)
+                {
+                    AudioListener listener = FindListener();
+                    if (listener != null) blocked = !NPCVision.Clear(listener.transform.position, _source.transform.position);
+                }
+                _wallTarget = blocked ? 1f : 0f;
+            }
+
+            _wallBlend = Mathf.MoveTowards(_wallBlend, _wallTarget, Time.deltaTime * 4f);
+            _lowPass.cutoffFrequency = Mathf.Lerp(22000f, muffledCutoff, _wallBlend);
+            _source.volume = Mathf.Lerp(1f, muffledVolume, _wallBlend);
+        }
+
+        private float _wallTarget;
+        private static AudioListener _listener;
+
+        private static AudioListener FindListener()
+        {
+            if (_listener != null && _listener.isActiveAndEnabled) return _listener;
+            foreach (AudioListener l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if (l.isActiveAndEnabled) { _listener = l; break; }
+            return _listener;
+        }
+
+        // =====================================================================
+        // Input + toast
+        // =====================================================================
+
+        private void HandleModeToggle()
+        {
+            if (!ModeTogglePressed()) return;
+            PushToTalk = !PushToTalk;
+            _holdUntil = 0f;
+            Toast(PushToTalk ? "Voice: push-to-talk (hold V)" : "Voice: open mic");
+        }
+
+        private static bool PushToTalkHeld()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.vKey.isPressed;
+#else
+            return Input.GetKey(KeyCode.V);
+#endif
+        }
+
+        private static bool ModeTogglePressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.N);
+#endif
+        }
+
+        private void Toast(string text)
+        {
+            _toast = text;
+            _toastUntil = Time.time + 2f;
+        }
+
+        private void OnGUI()
+        {
+            if (!isLocalPlayer) return;
+            if (_micFailed && Time.time < 8f) Toast("No microphone: others can't hear you");
+            if (string.IsNullOrEmpty(_toast) || Time.time > _toastUntil) return;
+
+            _toastStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 14 };
+            _toastStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(0, 40f, Screen.width, 24f), _toast, _toastStyle);
+        }
+    }
+}
