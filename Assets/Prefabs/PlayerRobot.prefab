@@ -1539,6 +1539,7 @@ GameObject:
   - component: {fileID: 6518318217412876499}
   - component: {fileID: 8936964559952981815}
   - component: {fileID: 7349215804461920517}
+  - component: {fileID: 6069039103100629292}
   m_Layer: 0
   m_Name: PlayerFollowCamera
   m_TagString: Untagged
@@ -1647,6 +1648,47 @@ MonoBehaviour:
   AmplitudeGain: 0.5
   FrequencyGain: 0.3
   m_NoiseOffsets: {x: -451.37964, y: 684.7062, z: 648.0488}
+--- !u!114 &7349215804461920517
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5dceec62debf44c891553ec854053857, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  stepsPerMetre: 0.9
+  verticalAmount: 0.035
+  sideAmount: 0.025
+  rollAmount: 0.6
+  pitchAmount: 0.4
+  sprintMultiplier: 1.15
+  sprintStepRate: 0.7
+  crouchMultiplier: 0.6
+  blendSpeed: 6
+  landingDip: 0.08
+  landingRecovery: 8
+--- !u!114 &6069039103100629292
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ce49b76d9124471e99df06322df6082, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.CameraEffects.DrunkCameraSway
+  maxRoll: 7
+  maxPitch: 2.5
+  maxYaw: 3
+  maxDrift: 0.05
+  maxFovPulse: 5
+  swaySpeed: 0.6
 --- !u!1 &4861241860270245870
 GameObject:
   m_ObjectHideFlags: 0
@@ -1864,6 +1906,8 @@ GameObject:
   - component: {fileID: 7905822061538348430}
   - component: {fileID: 1455386900663798153}
   - component: {fileID: 626519547399832030}
+  - component: {fileID: 3093232078743316595}
+  - component: {fileID: 6529485765798635117}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2294,6 +2338,52 @@ MonoBehaviour:
   paddleWidth: 226
   margin: 20
   hitFlashTime: 0.35
+--- !u!114 &3093232078743316595
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aaf579ab354054df48d7df411fa70ab3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Consumables.DrunkEffects
+  kickInSpeed: 0.25
+  soberSpeed: 0.04
+  maxHoldTime: 150
+  maxLensWobble: 0.45
+  maxChromatic: 1
+  maxHueShift: 35
+  blurStartLevel: 0.3
+  maxMotionBlur: 0.6
+  maxVignette: 0.35
+  swayStrength: 1.8
+  swayPeriod: 2.6
+  standingSway: 0.3
+  staggerSpeed: 0.6
+  yawDrift: 22
+  lurchStrength: 3
+  lurchStartLevel: 0.25
+  lurchInterval: {x: 3, y: 7}
+  muffleAudio: 1
+  minCutoff: 1500
+--- !u!114 &6529485765798635117
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 081f2b93c598f414ea9b570cae6e740b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Consumables.PlayerConsumer
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
@@ -3169,15 +3259,3 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 51c206fca38fb1942be8799cf6689314, type: 3}
   m_PrefabInstance: {fileID: 4142708828198682822}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7349215804461920517
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4635943162753486610}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5dceec62debf44c891553ec854053857, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 

@@ -103,6 +103,9 @@ namespace StarterAssets
 
         public bool IsRespawning { get; set; } = false;
 
+        /// <summary>Extra sideways push other scripts can add (m/s), e.g. drunk stumbling. Applied in the same Move() as walking.</summary>
+        [HideInInspector] public Vector3 ExtraVelocity;
+
         // player
         private float _speed;
         private float _animationBlend;
@@ -329,7 +332,8 @@ namespace StarterAssets
             }
 
             _controller.Move(moveDirection.normalized * (_speed * Time.deltaTime) +
-                             new Vector3(0.0f, _verticalVelocity, 0.0f) * Time.deltaTime);
+                             new Vector3(0.0f, _verticalVelocity, 0.0f) * Time.deltaTime +
+                             ExtraVelocity * Time.deltaTime);
 
             if (_hasAnimator)
             {
