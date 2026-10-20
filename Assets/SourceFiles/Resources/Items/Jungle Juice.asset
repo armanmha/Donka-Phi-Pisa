@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0eaccdc78a7cbe4992d1e23c73a8e91, type: 3}
+  m_Name: Jungle Juice
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemData
+  itemId: jungle_juice
+  displayName: Jungle Juice
+  icon: {fileID: 0}
+  maxStack: 1
+  description: Mystery punch from the frat house. Nobody knows what's in it.
+  worldPrefab: {fileID: 4913465816690294359, guid: 104959cf2276747baa227be708672d74, type: 3}
+  consumable: 1
+  consumeVerb: Chug
+  consumeTime: 1.2
+  intoxication: 0.4
+  effectDuration: 80
+  consumeMessage: 

@@ -29,6 +29,25 @@ namespace DonkaPhiPisa.Inventory
                  "and must be in the NetworkManager's 'Registered Spawnable Prefabs' list). Empty = can't be dropped.")]
         public GameObject worldPrefab;
 
+        [Header("Consuming (hold F)")]
+        [Tooltip("Can the player eat/drink this from the hotbar?")]
+        public bool consumable;
+
+        [Tooltip("Word shown in the HUD: 'Drink', 'Eat', 'Chug'...")]
+        public string consumeVerb = "Drink";
+
+        [Tooltip("Seconds you have to hold F to finish it.")]
+        [Min(0.05f)] public float consumeTime = 1.2f;
+
+        [Tooltip("How drunk this makes you (0-1). Stacks with more drinks, capped at 1.")]
+        [Range(0f, 1f)] public float intoxication = 0.4f;
+
+        [Tooltip("Seconds the buzz lasts at full strength before you start sobering up.")]
+        [Min(0f)] public float effectDuration = 40f;
+
+        [Tooltip("Short message shown after consuming. Empty = none.")]
+        public string consumeMessage = "";
+
         private void OnValidate()
         {
             if (string.IsNullOrWhiteSpace(itemId)) itemId = name.ToLowerInvariant().Replace(" ", "_");
