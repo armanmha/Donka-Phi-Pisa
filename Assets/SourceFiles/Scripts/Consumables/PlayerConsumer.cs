@@ -28,6 +28,7 @@ namespace DonkaPhiPisa.Consumables
         private PlayerInventory _inventory;
         private DrunkEffects _effects;
         private InventoryHUD _inventoryHud;
+        private StarterAssets.FirstPersonController _fpc;
 
         private int _consumingSlot = -1;
         private string _consumingItemId;
@@ -42,13 +43,14 @@ namespace DonkaPhiPisa.Consumables
             _inventory = GetComponent<PlayerInventory>();
             _effects = GetComponent<DrunkEffects>();
             _inventoryHud = GetComponent<InventoryHUD>();
+            _fpc = GetComponent<StarterAssets.FirstPersonController>();
         }
 
         private void Update()
         {
             if (!isLocalPlayer) return;
 
-            bool held = ConsumeHeld();
+            bool held = ConsumeHeld() && !(_fpc != null && _fpc.InputLocked);
             if (!held) _waitForRelease = false;
 
             ItemData item = _inventory.SelectedItem;

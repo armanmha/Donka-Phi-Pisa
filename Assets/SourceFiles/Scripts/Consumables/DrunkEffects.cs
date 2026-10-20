@@ -168,7 +168,7 @@ namespace DonkaPhiPisa.Consumables
         {
             if (_fpc != null) _fpc.ExtraVelocity = Vector3.zero;
             if (L <= 0.001f || _cc == null || !_cc.enabled) return;
-            if (_fpc != null && (!_fpc.enabled || _fpc.IsRespawning)) return;
+            if (_fpc != null && (!_fpc.enabled || _fpc.IsRespawning || _fpc.InputLocked)) return;
 
             Vector3 v = _cc.velocity;
             float speed = new Vector3(v.x, 0f, v.z).magnitude;

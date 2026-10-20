@@ -106,6 +106,11 @@ namespace StarterAssets
         /// <summary>Extra sideways push other scripts can add (m/s), e.g. drunk stumbling. Applied in the same Move() as walking.</summary>
         [HideInInspector] public Vector3 ExtraVelocity;
 
+        /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
+        [HideInInspector] public bool InputLocked;
+
+        private Vector2 MoveInput => InputLocked ? Vector2.zero : _input.move;
+
         // player
         private float _speed;
         private float _animationBlend;
@@ -198,6 +203,9 @@ namespace StarterAssets
 
             _hasAnimator = TryGetComponent(out _animator);
 
+            // SPACE is used by minigames while locked; don't let it queue up a jump for afterwards
+            if (InputLocked) _input.jump = false;
+
             Crouch();
             JumpAndGravity();
             GroundedCheck();
@@ -255,7 +263,7 @@ namespace StarterAssets
                 return;
             }
 
-            if (_input.look.sqrMagnitude >= _threshold)
+            if (!InputLocked && _input.look.sqrMagnitude >= _threshold)
             {
                 float deltaTimeMultiplier = IsCurrentDeviceMouse ? 1.0f : Time.deltaTime;
 
@@ -275,7 +283,7 @@ namespace StarterAssets
         private void Crouch() {
             #if ENABLE_INPUT_SYSTEM
 
-            IsCrouching = Keyboard.current != null && Keyboard.current.cKey.isPressed;
+            IsCrouching = !InputLocked && Keyboard.current != null && Keyboard.current.cKey.isPressed;
 
             #endif
 
@@ -298,15 +306,15 @@ namespace StarterAssets
             if (IsCrouching) {
                 targetSpeed = CrouchSpeed;
             } else {
-                targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+                targetSpeed = (_input.sprint && !InputLocked) ? SprintSpeed : MoveSpeed;
             }
 
-            if (_input.move == Vector2.zero) targetSpeed = 0.0f;
+            if (MoveInput == Vector2.zero) targetSpeed = 0.0f;
 
             float currentHorizontalSpeed = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z).magnitude;
 
             float speedOffset = 0.1f;
-            float inputMagnitude = _input.analogMovement ? _input.move.magnitude : 1f;
+            float inputMagnitude = _input.analogMovement ? MoveInput.magnitude : 1f;
 
             if (currentHorizontalSpeed < targetSpeed - speedOffset ||
                 currentHorizontalSpeed > targetSpeed + speedOffset)
@@ -324,9 +332,9 @@ namespace StarterAssets
             if (_animationBlend < 0.01f) _animationBlend = 0f;
 
             // move relative to where the body is facing: W/S forward/back, A/D strafe
-            Vector3 inputDirection = new Vector3(_input.move.x, 0.0f, _input.move.y).normalized;
+            Vector3 inputDirection = new Vector3(MoveInput.x, 0.0f, MoveInput.y).normalized;
             Vector3 moveDirection = Vector3.zero;
-            if (_input.move != Vector2.zero)
+            if (MoveInput != Vector2.zero)
             {
                 moveDirection = transform.right * inputDirection.x + transform.forward * inputDirection.z;
             }
@@ -359,7 +367,7 @@ namespace StarterAssets
                     _verticalVelocity = -2f;
                 }
 
-                if (_input.jump && _jumpTimeoutDelta <= 0.0f)
+                if (_input.jump && !InputLocked && _jumpTimeoutDelta <= 0.0f)
                 {
                     _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
 

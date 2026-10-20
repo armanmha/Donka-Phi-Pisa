@@ -31,11 +31,13 @@ namespace DonkaPhiPisa.Inventory
         private PlayerInventory _inventory;
         private Transform _playerRoot;
         private Camera _camera;
+        private StarterAssets.FirstPersonController _fpc;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
 
         private void Awake()
         {
             _inventory = GetComponent<PlayerInventory>();
+            _fpc = GetComponent<StarterAssets.FirstPersonController>();
             NetworkIdentity rootIdentity = GetComponentInParent<NetworkIdentity>();
             _playerRoot = rootIdentity != null ? rootIdentity.transform : transform.root;
         }
@@ -43,6 +45,7 @@ namespace DonkaPhiPisa.Inventory
         private void Update()
         {
             if (!isLocalPlayer) return;
+            if (_fpc != null && _fpc.InputLocked) { CurrentTarget = null; CurrentPrompt = null; _currentTargetIdentity = null; return; }
 
             FindTarget();
             HandleInteractKey();
