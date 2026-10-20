@@ -29,6 +29,17 @@ namespace DonkaPhiPisa.Voice
         public static readonly HashSet<PlayerVoice> ServerVoices = new HashSet<PlayerVoice>();
 
         private const string PrefPushToTalk = "voice.pushToTalk";
+        private const string PrefMic = "voice.microphone";
+
+        /// <summary>Saved microphone name ("" = automatic). M cycles through microphones in game.</summary>
+        public static string ChosenMicrophone
+        {
+            get => PlayerPrefs.GetString(PrefMic, "");
+            set { PlayerPrefs.SetString(PrefMic, value ?? ""); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>F8 toggles the voice debug overlay (mic level, packets sent/received).</summary>
+        public static bool ShowDebugOverlay;
 
         /// <summary>Push-to-talk (hold V) instead of voice activation. Saved on this computer. N toggles it in game.</summary>
         public static bool PushToTalk
@@ -116,6 +127,10 @@ namespace DonkaPhiPisa.Voice
         // ---- server ----
         private float _serverLastVoice;
 
+        // ---- debug ----
+        private float _lastLevel;
+        private int _packetsSent, _packetsReceived;
+
         // ---- toast ----
         private string _toast;
         private float _toastUntil;
@@ -141,6 +156,8 @@ namespace DonkaPhiPisa.Voice
 
             if (isLocalPlayer)
             {
+                if (KeyPressed(KeyMic)) CycleMicrophone();
+                if (KeyPressed(KeyDebug)) ShowDebugOverlay = !ShowDebugOverlay;
                 HandleModeToggle();
                 CaptureMicrophone();
             }
@@ -161,7 +178,7 @@ namespace DonkaPhiPisa.Voice
                 return;
             }
 
-            _device = null; // system default mic
+            _device = PickMicrophone();
             Microphone.GetDeviceCaps(_device, out int minRate, out int maxRate);
             _micRate = (minRate == 0 && maxRate == 0) ? 48000 : Mathf.Clamp(48000, minRate, maxRate);
             _micClip = Microphone.Start(_device, true, 1, _micRate);
@@ -173,13 +190,53 @@ namespace DonkaPhiPisa.Voice
             }
             _micRate = _micClip.frequency;
             _micReadPos = 0;
+            _resamplePhase = 0;
+            _frameFill = 0;
+            Debug.Log($"[PlayerVoice] Using microphone '{_device}' at {_micRate} Hz.");
 
+            if (_encoder != null) return;
             _encoder = OpusCodecFactory.CreateEncoder(SampleRate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
             _encoder.Bitrate = bitrate;
             _encoder.Complexity = 5;
             _encoder.UseInbandFEC = true;
             _encoder.PacketLossPercent = 10;
             _encoder.SignalType = OpusSignal.OPUS_SIGNAL_VOICE;
+        }
+
+        /// <summary>
+        /// The saved mic if it's still plugged in; otherwise avoid Bluetooth headsets (AirPods etc.): opening their mic
+        /// switches them to low-quality "headset" mode, and on macOS that can silence Unity's audio output completely.
+        /// </summary>
+        private static string PickMicrophone()
+        {
+            string[] devices = Microphone.devices;
+            string saved = ChosenMicrophone;
+            if (!string.IsNullOrEmpty(saved) && Array.IndexOf(devices, saved) >= 0) return saved;
+
+            foreach (string d in devices) if (!LooksBluetooth(d)) return d;
+            return devices.Length > 0 ? devices[0] : null;
+        }
+
+        private static bool LooksBluetooth(string name)
+        {
+            string n = name.ToLowerInvariant();
+            return n.Contains("airpods") || n.Contains("bluetooth") || n.Contains("headset") || n.Contains("beats") ||
+                   n.Contains("buds") || n.Contains("hands-free") || n.Contains("handsfree") || n.Contains("bose") || n.Contains("sony wh");
+        }
+
+        /// <summary>M: switch to the next microphone.</summary>
+        private void CycleMicrophone()
+        {
+            string[] devices = Microphone.devices;
+            if (devices.Length == 0) { Toast("No microphones found"); return; }
+            int i = Array.IndexOf(devices, _device);
+            string next = devices[(i + 1 + devices.Length) % devices.Length];
+            ChosenMicrophone = next;
+            if (_micClip != null) Microphone.End(_device);
+            _micClip = null;
+            _micFailed = false;
+            StartMicrophone();
+            Toast($"Mic: {next}" + (LooksBluetooth(next) ? "  (Bluetooth mics can mute game audio on Mac)" : ""));
         }
 
         private void CaptureMicrophone()
@@ -251,6 +308,7 @@ namespace DonkaPhiPisa.Voice
             float drunk = drunkVoice ? DrunkEffects.LocalLevel * drunkWarble : 0f;
             if (drunk > 0.001f) Warble(_frame, drunk);
 
+            _lastLevel = rms;
             IsTransmitting = talking;
             if (!talking) return;
 
@@ -266,6 +324,7 @@ namespace DonkaPhiPisa.Voice
             byte loudness = (byte)Mathf.RoundToInt(Loudness01(rms) * 255f);
 
             CmdVoice(data, _sendSeq, loudness);
+            _packetsSent++;
             if (hearMyself) ReceivePacket(data, _sendSeq);
         }
 
@@ -343,6 +402,7 @@ namespace DonkaPhiPisa.Voice
 
         private void ReceivePacket(byte[] data, ushort seq)
         {
+            _packetsReceived++;
             EnsurePlayback();
 
             if (_hasLastSeq)
@@ -436,7 +496,7 @@ namespace DonkaPhiPisa.Voice
         private static AudioListener FindListener()
         {
             if (_listener != null && _listener.isActiveAndEnabled) return _listener;
-            foreach (AudioListener l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+            foreach (AudioListener l in FindObjectsByType<AudioListener>())
                 if (l.isActiveAndEnabled) { _listener = l; break; }
             return _listener;
         }
@@ -447,7 +507,7 @@ namespace DonkaPhiPisa.Voice
 
         private void HandleModeToggle()
         {
-            if (!ModeTogglePressed()) return;
+            if (!KeyPressed(KeyMode)) return;
             PushToTalk = !PushToTalk;
             _holdUntil = 0f;
             Toast(PushToTalk ? "Voice: push-to-talk (hold V)" : "Voice: open mic");
@@ -462,12 +522,27 @@ namespace DonkaPhiPisa.Voice
 #endif
         }
 
-        private static bool ModeTogglePressed()
+        private enum VoiceKey { Mode, Mic, Debug }
+        private const VoiceKey KeyMode = VoiceKey.Mode, KeyMic = VoiceKey.Mic, KeyDebug = VoiceKey.Debug;
+
+        private static bool KeyPressed(VoiceKey key)
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame;
+            Keyboard k = Keyboard.current;
+            if (k == null) return false;
+            switch (key)
+            {
+                case VoiceKey.Mode: return k.nKey.wasPressedThisFrame;
+                case VoiceKey.Mic: return k.mKey.wasPressedThisFrame;
+                default: return k.f8Key.wasPressedThisFrame;
+            }
 #else
-            return Input.GetKeyDown(KeyCode.N);
+            switch (key)
+            {
+                case VoiceKey.Mode: return Input.GetKeyDown(KeyCode.N);
+                case VoiceKey.Mic: return Input.GetKeyDown(KeyCode.M);
+                default: return Input.GetKeyDown(KeyCode.F8);
+            }
 #endif
         }
 
@@ -479,6 +554,7 @@ namespace DonkaPhiPisa.Voice
 
         private void OnGUI()
         {
+            if (ShowDebugOverlay) DrawDebugLine();
             if (!isLocalPlayer) return;
             if (_micFailed && Time.time < 8f) Toast("No microphone: others can't hear you");
             if (string.IsNullOrEmpty(_toast) || Time.time > _toastUntil) return;
@@ -486,6 +562,34 @@ namespace DonkaPhiPisa.Voice
             _toastStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 14 };
             _toastStyle.normal.textColor = Color.white;
             GUI.Label(new Rect(0, 40f, Screen.width, 24f), _toast, _toastStyle);
+        }
+
+        // ---------------- debug overlay (F8) ----------------
+
+        private static GUIStyle _debugStyle;
+        private static int _debugFrame = -1, _debugRow;
+
+        private void DrawDebugLine()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (_debugFrame != Time.frameCount) { _debugFrame = Time.frameCount; _debugRow = 0; }
+            _debugStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 12 };
+            _debugStyle.normal.textColor = Color.yellow;
+
+            string line;
+            if (isLocalPlayer)
+            {
+                string mic = _micFailed ? "NO MIC" : $"'{_device}' {_micRate}Hz";
+                string level = new string('|', Mathf.Clamp(Mathf.RoundToInt(_lastLevel / 0.005f), 0, 40));
+                line = $"YOU  mic {mic}  {(PushToTalk ? "PTT(V)" : "open")}  level {_lastLevel:0.000} (needs {activationThreshold:0.000}) {level}  " +
+                       $"{(IsTransmitting ? "SENDING" : "quiet")}  sent {_packetsSent}  heard-self {(hearMyself ? _packetsReceived.ToString() : "off")}";
+            }
+            else
+            {
+                line = $"{name} (netId {netId})  received {_packetsReceived} packets" + (_source != null ? $"  playing:{_source.isPlaying}" : "  (no audio yet)");
+            }
+            GUI.Label(new Rect(10f, 120f + 18f * _debugRow, Screen.width - 20f, 18f), line, _debugStyle);
+            _debugRow++;
         }
     }
 }
