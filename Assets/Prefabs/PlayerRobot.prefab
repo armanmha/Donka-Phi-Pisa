@@ -1910,6 +1910,7 @@ GameObject:
   - component: {fileID: 6529485765798635117}
   - component: {fileID: 9164173210556498815}
   - component: {fileID: 6047214620953460382}
+  - component: {fileID: 4941189995620029513}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2443,10 +2444,46 @@ MonoBehaviour:
   loweredOffset: {x: 0.26, y: -0.55, z: 0.12}
   loweredTilt: 60
   raiseTime: 0.3
-  clickSound: {fileID: 0}
+  clickSound: {fileID: 8300000, guid: 130bfa4296ee245c392d5c0918bcc109, type: 3}
+  clickOffSound: {fileID: 8300000, guid: 2a5b3865c75714f1c99d59c07e95f179, type: 3}
+  deadClickSound: {fileID: 0}
+  raiseSound: {fileID: 0}
+  lowerSound: {fileID: 0}
+  batterySwapSound: {fileID: 8300000, guid: a17789522596a4eb780528c268e8d6cb, type: 3}
+  flickerSound: {fileID: 0}
+  batteryDeadSound: {fileID: 8300000, guid: ec0a238bf92b14740b8c15176fd5ebc0, type: 3}
+  plugInSound: {fileID: 8300000, guid: a17789522596a4eb780528c268e8d6cb, type: 3}
+  soundVolume: 0.8
   isOn: 0
   charge: 1
   isCharging: 0
+  chargingAt: {fileID: 0}
+--- !u!114 &4941189995620029513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6509da29d3cc9476797dc02200855857, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerDamageSounds
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  impactSounds:
+  - {fileID: 8300000, guid: 83b858245f9af4430867e247d9a91d5c, type: 3}
+  impactVolume: 0.8
+  impactPitchVariation: 0.08
+  deathSound: {fileID: 8300000, guid: 9c0ecc1daee3b49dfa4293bbaa922491, type: 3}
+  deathVolume: 0.9
+  heartbeatLoop: {fileID: 8300000, guid: a2452fdab5bec4146838ac0a439ec4db, type: 3}
+  heartbeatBelow: 0.3
+  heartbeatVolume: 0.9
+  heartbeatMaxSpeed: 1.4
+  heartbeatFade: 1
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0

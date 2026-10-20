@@ -82,8 +82,35 @@ namespace DonkaPhiPisa.Flashlight
         [Tooltip("Seconds to raise or lower the flashlight.")]
         [Min(0.01f)] public float raiseTime = 0.3f;
 
-        [Tooltip("Optional click when the beam switches on or off.")]
+        [Header("Sounds (all optional)")]
+        [Tooltip("Click when the beam switches on (and off, if Click Off Sound is empty).")]
         public AudioClip clickSound;
+
+        [Tooltip("Click when the beam switches off. Empty = uses Click Sound.")]
+        public AudioClip clickOffSound;
+
+        [Tooltip("Pressing F with a dead battery. Empty = uses the off click.")]
+        public AudioClip deadClickSound;
+
+        [Tooltip("Handling / cloth whoosh as the flashlight is raised.")]
+        public AudioClip raiseSound;
+
+        [Tooltip("As it's lowered. Empty = uses Raise Sound.")]
+        public AudioClip lowerSound;
+
+        [Tooltip("Swapping in a new battery.")]
+        public AudioClip batterySwapSound;
+
+        [Tooltip("Electrical crackle each time a low battery makes the beam flicker.")]
+        public AudioClip flickerSound;
+
+        [Tooltip("The battery running out completely.")]
+        public AudioClip batteryDeadSound;
+
+        [Tooltip("Plugging the flashlight into a Recharge Station.")]
+        public AudioClip plugInSound;
+
+        [Range(0f, 1f)] public float soundVolume = 0.8f;
 
         /// <summary>Is the light on? (synced)</summary>
         [SyncVar] public bool isOn;
@@ -93,6 +120,9 @@ namespace DonkaPhiPisa.Flashlight
 
         /// <summary>True while a RechargeStation is charging this player (synced, for the HUD).</summary>
         [SyncVar] public bool isCharging;
+
+        /// <summary>The RechargeStation this player's flashlight is plugged into, or null (synced).</summary>
+        [SyncVar] public NetworkIdentity chargingAt;
 
         // owner's look pitch, so other players see the beam aimed up/down too (the camera tilt itself isn't synced)
         [SyncVar] private float _pitch;
@@ -108,6 +138,9 @@ namespace DonkaPhiPisa.Flashlight
         private Material _lensMaterial;        // built-in model only: glows while lit
         private float _raise;                  // 0 = lowered out of view, 1 = raised
         private bool _wasLit;
+        private bool _wasOn;
+        private bool _wasPluggedIn;
+        private AudioSource _audio;            // 3D, at the player's head, so teammates hear it nearby
         private float _lastRechargeTime = -100f;
         private float _lastSentPitch;
         private float _nextPitchSend;
@@ -131,6 +164,10 @@ namespace DonkaPhiPisa.Flashlight
         public bool HasFlashlight => builtInTool || (_inventory != null && _inventory.Has(flashlightItemId));
 
         public bool IsDead => _health != null && _health.isDead;
+
+        /// <summary>Shows a short message on this player's screen (server only).</summary>
+        [Server]
+        public void ServerMessage(string message) => _inventory.TargetShowMessage(message);
 
         private void Awake()
         {
@@ -180,6 +217,21 @@ namespace DonkaPhiPisa.Flashlight
             _light.enabled = false;
 
             _rig.gameObject.SetActive(false);
+
+            // its own audio source rather than the rig's, because the rig is switched off when lowered
+            GameObject audioObject = new GameObject("Flashlight Audio");
+            audioObject.transform.SetParent(_eyes, false);
+            _audio = audioObject.AddComponent<AudioSource>();
+            _audio.playOnAwake = false;
+            _audio.spatialBlend = 1f;
+            _audio.minDistance = 1f;
+            _audio.maxDistance = 20f;
+            _audio.rolloffMode = AudioRolloffMode.Linear;
+        }
+
+        private void Play(AudioClip clip, float volume = 1f)
+        {
+            if (clip != null && _audio != null) _audio.PlayOneShot(clip, volume * soundVolume);
         }
 
         /// <summary>A plain flashlight from primitives: black handle, metal head, glowing lens. Points along +Z.</summary>
@@ -231,7 +283,8 @@ namespace DonkaPhiPisa.Flashlight
         private void ServerUpdate()
         {
             // the light only works while the flashlight is in your hand, and you're alive
-            if (isOn && (!CanUse || IsDead)) isOn = false;
+            if (isOn && (!CanUse || IsDead || chargingAt != null)) isOn = false;
+            if (IsDead && chargingAt != null) chargingAt = null;
 
             if (isOn)
             {
@@ -240,6 +293,7 @@ namespace DonkaPhiPisa.Flashlight
                 {
                     isOn = false;
                     _inventory.TargetShowMessage("Flashlight died");
+                    RpcBatteryDied();
                 }
             }
 
@@ -253,6 +307,11 @@ namespace DonkaPhiPisa.Flashlight
         private void CmdToggle()
         {
             if (!CanUse || IsDead) return;
+            if (chargingAt != null)
+            {
+                _inventory.TargetShowMessage("Your flashlight is on the charger. [E] Take it back");
+                return;
+            }
             if (!isOn && charge <= 0f)
             {
                 _inventory.TargetShowMessage("Battery's dead. [R] Swap in a battery or find a charging station");
@@ -277,7 +336,14 @@ namespace DonkaPhiPisa.Flashlight
             }
             charge = 1f;
             _inventory.TargetShowMessage("New battery in");
+            RpcBatterySwapped();
         }
+
+        [ClientRpc]
+        private void RpcBatterySwapped() => Play(batterySwapSound);
+
+        [ClientRpc]
+        private void RpcBatteryDied() => Play(batteryDeadSound);
 
         [Command(channel = Channels.Unreliable)]
         private void CmdSetPitch(float pitch) => _pitch = Mathf.Clamp(pitch, -90f, 90f);
@@ -289,7 +355,12 @@ namespace DonkaPhiPisa.Flashlight
             if (isServer) ServerUpdate();
             if (!isLocalPlayer) return;
 
-            if (CanUse && TogglePressed()) CmdToggle();
+            if (CanUse && TogglePressed())
+            {
+                // a dead battery just clicks (the server will refuse to turn it on)
+                if (!isOn && charge <= 0f) Play(deadClickSound != null ? deadClickSound : clickOffSound != null ? clickOffSound : clickSound);
+                CmdToggle();
+            }
             if (CanUse && BatteryPressed()) CmdSwapBattery();
 
             // let other players know where we're aiming, ~10 times a second when it changes
@@ -305,6 +376,21 @@ namespace DonkaPhiPisa.Flashlight
         private void LateUpdate()
         {
             if (_rig == null) return;
+
+            // click into the charger
+            bool pluggedIn = chargingAt != null;
+            if (pluggedIn != _wasPluggedIn)
+            {
+                _wasPluggedIn = pluggedIn;
+                if (pluggedIn) Play(plugInSound);
+            }
+
+            // whoosh as it starts to come up or go down
+            if (isOn != _wasOn)
+            {
+                _wasOn = isOn;
+                Play(isOn ? raiseSound : lowerSound != null ? lowerSound : raiseSound, 0.6f);
+            }
 
             // raise when switched on, lower when switched off
             _raise = Mathf.MoveTowards(_raise, isOn ? 1f : 0f, Time.deltaTime / raiseTime);
@@ -325,7 +411,7 @@ namespace DonkaPhiPisa.Flashlight
             if (lit != _wasLit)
             {
                 _wasLit = lit;
-                if (clickSound != null) AudioSource.PlayClipAtPoint(clickSound, _rig.position, 0.6f);
+                Play(lit || clickOffSound == null ? clickSound : clickOffSound);
             }
 
             float brightness = lit ? Brightness() : 0f;
@@ -360,6 +446,7 @@ namespace DonkaPhiPisa.Flashlight
                 {
                     _flickerUntil = Time.time + Random.Range(0.04f, 0.12f + 0.25f * nearlyDead);
                     _nextFlicker = _flickerUntil + Random.Range(0.1f, 2.5f * (1f - nearlyDead) + 0.15f);
+                    Play(flickerSound, Random.Range(0.4f, 0.8f));
                 }
                 if (Time.time < _flickerUntil) b *= Random.Range(0f, 0.3f);
             }
@@ -387,7 +474,7 @@ namespace DonkaPhiPisa.Flashlight
             DrawRect(new Rect(bar.x, bar.y, bar.width * charge, bar.height), fill);
 
             _style.fontSize = Mathf.RoundToInt(16f * scale);
-            string title = isCharging ? "Charging..." : $"Flashlight {(isOn ? "ON" : "OFF")}";
+            string title = chargingAt != null ? "On the charger" : $"Flashlight {(isOn ? "ON" : "OFF")}";
             GUI.Label(new Rect(x, barY - 50f * scale, w, 24f * scale), $"{title}   {Mathf.RoundToInt(charge * 100f)}%", _style);
 
             int batteries = _inventory.CountOf(batteryItemId);
