@@ -64,6 +64,10 @@ namespace DonkaPhiPisa.Voice
         [Range(0.001f, 0.2f)] public float activationThreshold = 0.015f;
         [Tooltip("Keep transmitting this long after you stop talking, so the ends of words don't get cut off.")]
         public float activationHold = 0.4f;
+        [Tooltip("Boost quiet microphones so everyone sounds about equally loud.")]
+        public bool autoGain = true;
+        [Tooltip("Most that auto gain will boost a quiet mic.")]
+        [Range(1f, 12f)] public float maxAutoGain = 8f;
         [Range(0f, 4f)] public float micGain = 1f;
         [Tooltip("Opus bitrate in bits per second. 24000 is clear speech; lower saves bandwidth.")]
         public int bitrate = 24000;
@@ -135,6 +139,10 @@ namespace DonkaPhiPisa.Voice
 
         // ---- debug ----
         private float _lastLevel;
+        private float _noiseFloor = 0.003f;   // background level of this mic, tracked over time
+        private float _effectiveThreshold;
+        private float _agcGain = 1f;
+        private const float AgcTargetRms = 0.12f;
         private int _packetsSent, _packetsReceived;
 
         // ---- toast ----
@@ -149,7 +157,12 @@ namespace DonkaPhiPisa.Voice
         public override void OnStartServer() => ServerVoices.Add(this);
         public override void OnStopServer() => ServerVoices.Remove(this);
 
-        public override void OnStartLocalPlayer() => StartMicrophone();
+        public override void OnStartLocalPlayer()
+        {
+            StartMicrophone();
+            // push-to-talk is remembered per computer, so make it obvious when it's on
+            if (PushToTalk) Toast("Push-to-talk is ON (hold V to talk). Press N for open mic.", 6f);
+        }
 
         private void OnDestroy()
         {
@@ -302,11 +315,24 @@ namespace DonkaPhiPisa.Voice
                 return;
             }
 
-            int pos = Microphone.GetPosition(_device);
-            if (pos < 0 || pos == _micReadPos) return;
-
             int total = _micClip.samples;
-            int available = pos > _micReadPos ? pos - _micReadPos : total - _micReadPos + pos;
+            if (total <= 0) return;
+
+            int pos = Microphone.GetPosition(_device);
+            if (pos < 0) return;
+            // Unity can briefly report positions outside the clip (right after a mic starts or switches): wrap them
+            pos %= total;
+            if (_micReadPos < 0 || _micReadPos >= total) _micReadPos = pos;
+            if (pos == _micReadPos) return;
+
+            int available = (pos - _micReadPos + total) % total;
+            // fell far behind (a hitch): skip to the most recent 100 ms so the voice stays live
+            int maxBacklog = Mathf.Max(_micRate / 10, FrameSize);
+            if (available > maxBacklog)
+            {
+                _micReadPos = (pos - maxBacklog + total) % total;
+                available = maxBacklog;
+            }
             if (available > _micChunk.Length) _micChunk = new float[Mathf.NextPowerOfTwo(available)];
 
             // read up to the end of the looping clip, then from the start
@@ -337,6 +363,7 @@ namespace DonkaPhiPisa.Voice
         /// <summary>Streams mic audio at whatever rate the mic gives us down to 24 kHz (linear interpolation).</summary>
         private void Resample(float[] src, int count)
         {
+            if (count <= 0) return;
             double step = (double)_micRate / SampleRate;
             while (true)
             {
@@ -361,12 +388,30 @@ namespace DonkaPhiPisa.Voice
             for (int i = 0; i < FrameSize; i++) sum += _frame[i] * _frame[i];
             float rms = Mathf.Sqrt(sum / FrameSize);
 
+            // learn this mic's background noise: drop quickly to quiet moments, rise slowly
+            _noiseFloor = rms < _noiseFloor ? Mathf.Lerp(_noiseFloor, rms, 0.2f) : Mathf.Lerp(_noiseFloor, rms, 0.002f);
+            // talk trigger: the set threshold, lowered for quiet mics (but always well above their background noise)
+            _effectiveThreshold = Mathf.Min(activationThreshold, Mathf.Max(_noiseFloor * 4f, 0.004f));
+
             bool talking;
             if (PushToTalk) talking = PushToTalkHeld();
             else
             {
-                if (rms >= activationThreshold) _holdUntil = Time.time + activationHold;
+                if (rms >= _effectiveThreshold) _holdUntil = Time.time + activationHold;
                 talking = Time.time < _holdUntil;
+            }
+
+            // auto gain: while speaking, steer the volume toward a steady level so quiet mics are audible
+            if (autoGain)
+            {
+                if (talking && rms >= _effectiveThreshold)
+                {
+                    float desired = Mathf.Clamp(AgcTargetRms / Mathf.Max(rms, 1e-4f), 1f, maxAutoGain);
+                    _agcGain = Mathf.Lerp(_agcGain, desired, desired < _agcGain ? 0.5f : 0.05f); // duck fast, rise slowly
+                }
+                if (_agcGain > 1.001f)
+                    for (int i = 0; i < FrameSize; i++)
+                        _frame[i] = Mathf.Clamp(_frame[i] * _agcGain, -1f, 1f);
             }
 
             // always run the warble so the delay line stays continuous
@@ -664,7 +709,7 @@ namespace DonkaPhiPisa.Voice
             {
                 string mic = _micFailed ? "NO WORKING MIC" : $"'{_device}' {_micRate}Hz{(_micHasSignal ? "" : " (no signal yet)")}";
                 string level = new string('|', Mathf.Clamp(Mathf.RoundToInt(_lastLevel / 0.005f), 0, 40));
-                line = $"YOU  mic {mic}  {(PushToTalk ? "PTT(V)" : "open")}  level {_lastLevel:0.000} (needs {activationThreshold:0.000}) {level}  " +
+                line = $"YOU  mic {mic}  {(PushToTalk ? "PTT(hold V)" : "open")}  level {_lastLevel:0.000} (needs {_effectiveThreshold:0.000}) boost x{_agcGain:0.0} {level}  " +
                        $"{(IsTransmitting ? "SENDING" : "quiet")}  sent {_packetsSent}  heard-self {(hearMyself ? _packetsReceived.ToString() : "off")}";
             }
             else
