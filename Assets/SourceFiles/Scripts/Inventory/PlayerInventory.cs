@@ -180,6 +180,62 @@ namespace DonkaPhiPisa.Inventory
             NetworkServer.Spawn(dropped);
         }
 
+        /// <summary>
+        /// Shoots ONE of the held (throwable) item from the player's eyes. The client sends where it's looking
+        /// (the server doesn't know the camera's up/down angle); the server checks it, spawns the item and
+        /// launches it. power = 0 (tap) .. 1 (fully charged).
+        /// </summary>
+        [Command]
+        public void CmdThrowSelected(Vector3 eye, Vector3 direction, float power)
+        {
+            InventorySlot slot = SelectedSlotData;
+            if (slot.IsEmpty) return;
+            ItemData item = ItemDatabase.Get(slot.itemId);
+            if (item == null || !item.throwable || item.worldPrefab == null) return; // the client only sends this for throwables
+
+            // don't trust the client: the eye must be roughly where this player's head is
+            if (Vector3.Distance(eye, transform.position + Vector3.up * 1.5f) > 2f) eye = transform.position + Vector3.up * 1.5f;
+            if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
+            power = Mathf.Clamp01(power);
+
+            // aim a little up for an arc, like a shot
+            Vector3 dir = (direction.normalized + Vector3.up * item.throwArc).normalized;
+
+            // start just in front of the face, but never inside a wall
+            float spawnDistance = 0.5f;
+            if (Physics.Raycast(eye, dir, out RaycastHit wall, spawnDistance + 0.2f, ~0, QueryTriggerInteraction.Ignore) &&
+                wall.collider.GetComponentInParent<NetworkIdentity>() == null)
+                spawnDistance = Mathf.Max(0.05f, wall.distance - 0.2f);
+            Vector3 start = eye + dir * spawnDistance;
+
+            if (!TryRemoveFromSlot(selectedSlot, 1)) return;
+
+            GameObject thrown = Instantiate(item.worldPrefab, start, Quaternion.LookRotation(Flat(dir)));
+            if (thrown.TryGetComponent(out WorldItem worldItem))
+            {
+                worldItem.item = item;
+                worldItem.amount = 1;
+            }
+            // the prefab's pivot is at its bottom: move it so its middle is at the start point
+            Renderer[] renderers = thrown.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0) thrown.transform.position += start - renderers[0].bounds.center;
+
+            NetworkServer.Spawn(thrown);
+
+            if (thrown.TryGetComponent(out Rigidbody body))
+            {
+                body.isKinematic = false;
+                body.linearVelocity = dir * Mathf.Lerp(item.minThrowSpeed, item.maxThrowSpeed, power);
+                body.angularVelocity = -Vector3.Cross(Vector3.up, Flat(dir)) * item.throwSpin; // backspin
+            }
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude < 0.0001f ? Vector3.forward : v.normalized;
+        }
+
         // ---------------- server helpers for dropping ----------------
 
         /// <summary>A spot about 1 m in front of the player, pulled back if a wall is in the way, then down onto the floor.</summary>

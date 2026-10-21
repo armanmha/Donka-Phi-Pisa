@@ -114,9 +114,67 @@ namespace DonkaPhiPisa.Inventory
             // G drops a carried teammate's paddle first (RevivePaddle handles that itself)
             if (DonkaPhiPisa.Revive.RevivePaddle.CarriedByLocalPlayer != null) return;
 
+            InventorySlot held = _inventory.SelectedSlotData;
+            if (held.IsEmpty) { _chargeStart = -1f; return; }
+
+            // throwable items (the basketball): hold G to charge, let go to shoot where you're looking
+            ItemData item = held.Item;
+            if (item != null && item.throwable)
+            {
+                if (DropPressed()) { _chargeStart = Time.time; _chargingItemId = held.itemId; }
+                if (_chargeStart >= 0f && held.itemId != _chargingItemId) _chargeStart = -1f; // switched item mid-charge
+                if (_chargeStart >= 0f && DropReleased())
+                {
+                    Camera cam = GetCamera();
+                    if (cam != null) _inventory.CmdThrowSelected(cam.transform.position, cam.transform.forward, ThrowPower(item));
+                    else _inventory.CmdDropSelected();
+                    _chargeStart = -1f;
+                }
+                return;
+            }
+
+            _chargeStart = -1f;
             // only bother the server if we're actually holding something
-            if (DropPressed() && !_inventory.SelectedSlotData.IsEmpty)
-                _inventory.CmdDropSelected();
+            if (DropPressed()) _inventory.CmdDropSelected();
+        }
+
+        // ---------------- throwing ----------------
+
+        private float _chargeStart = -1f;
+        private string _chargingItemId;
+        private InventoryHUD _hud;
+
+        /// <summary>0..1 how charged the current throw is (local player).</summary>
+        public float ThrowPower(ItemData item) =>
+            _chargeStart < 0f || item == null ? 0f : Mathf.Clamp01((Time.time - _chargeStart) / Mathf.Max(0.05f, item.chargeTime));
+
+        private static bool DropReleased()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.gKey.wasReleasedThisFrame;
+#else
+            return Input.GetKeyUp(KeyCode.G);
+#endif
+        }
+
+        private void OnGUI()
+        {
+            if (!isLocalPlayer || (_fpc != null && _fpc.InputLocked)) return;
+            ItemData item = _inventory.SelectedItem;
+            if (item == null || !item.throwable) return;
+
+            // same spot as the consumable hint: just above the held item's name
+            if (_hud == null) _hud = GetComponent<InventoryHUD>();
+            float s = DonkaPhiPisa.UI.HudTheme.Scale;
+            float y = _hud != null ? _hud.AboveHeldName - 30f * s : Screen.height - 160f * s;
+
+            if (_chargeStart >= 0f)
+            {
+                float w = 220f * s, h = 12f * s, power = ThrowPower(item);
+                Color c = power >= 1f ? DonkaPhiPisa.UI.HudTheme.Red : DonkaPhiPisa.UI.HudTheme.Orange;
+                DonkaPhiPisa.UI.HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), power, c);
+            }
+            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold G", "Shoot");
         }
 
         private void HandleHotbarKeys()

@@ -1,6 +1,7 @@
 using System.Linq;
 using DonkaPhiPisa.Consumables.EditorTools;
 using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.Items.EditorTools;
 using DonkaPhiPisa.NPC;
 using DonkaPhiPisa.NPC.EditorTools;
 using Mirror;
@@ -114,6 +115,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         {
             CreateMaterials();
             ConsumableSetupMenu.CreateItemAndPrefab(); // make sure Jungle Juice exists
+            BasketballSetupMenu.CreateItemAndPrefab();
 
             // house-local (0,0,0) = front-left corner; centred on the world origin
             var rootGo = new GameObject(RootName);
@@ -727,6 +729,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // items: batteries + a flare on the foyer table, Jungle Juice on the kitchen island
             Item(p, "Battery", new Vector3(7.45f, G + 0.8f, 9.1f), 2);
             Item(p, "Flare", new Vector3(7.45f, G + 0.8f, 9.8f));
+            Item(p, "Basketball", new Vector3(5.9f, G, 9.6f)); // by the beer pong table, no use yet
             foreach (float z in new[] { 5.2f, 5.75f, 6.3f, 6.85f }) // one per pledge (up to 4)
                 Item(p, "Jungle Juice", new Vector3(16.5f, G + 0.95f, z));
 
