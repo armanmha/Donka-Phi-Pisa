@@ -3419,6 +3419,6 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  maxStrikes: 10
+  maxStrikes: 4
   dropWhenFull: 1
   strikes: 0
