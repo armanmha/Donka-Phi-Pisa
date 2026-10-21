@@ -217,6 +217,50 @@ namespace DonkaPhiPisa.UI
             GUI.color = old;
         }
 
+        /// <summary>A filled circle (soft edge) inside r.</summary>
+        public static void Disc(Rect r, Color c) => DrawRound(r, DiscTexture, c);
+
+        /// <summary>A thin circular outline inside r.</summary>
+        public static void Ring(Rect r, Color c) => DrawRound(r, RingTexture, c);
+
+        private static void DrawRound(Rect r, Texture2D texture, Color c)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Color old = GUI.color;
+            GUI.color = old * c;
+            GUI.DrawTexture(r, texture, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+        }
+
+        private static Texture2D _disc, _ring;
+        private static Texture2D DiscTexture => _disc != null ? _disc : _disc = MakeCircle(1f);
+        private static Texture2D RingTexture => _ring != null ? _ring : _ring = MakeCircle(0.06f);
+
+        /// <summary>A white anti-aliased circle; thickness is a fraction of the radius (1 = filled).</summary>
+        private static Texture2D MakeCircle(float thickness)
+        {
+            const int size = 128;
+            float outer = size / 2f - 1f, inner = outer * (1f - thickness);
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size / 2f, size / 2f));
+                float a = Mathf.Clamp01(outer - d + 0.5f);
+                if (thickness < 1f) a *= Mathf.Clamp01(d - inner + 0.5f);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
         private static Texture2D _white;
 
         public static Texture2D WhiteTexture
