@@ -269,11 +269,14 @@ namespace StarterAssets
                 float deltaTimeMultiplier = IsCurrentDeviceMouse ? 1.0f : Time.deltaTime;
 
                 // up/down: tilt only the camera pivot
-                _cameraPitch += _input.look.y * deltaTimeMultiplier * LookSensitivity.y;
+                // the player's Mouse Sensitivity / Invert Y settings scale this
+                float sensitivity = DonkaPhiPisa.UI.GameSettings.MouseSensitivity;
+                float invert = DonkaPhiPisa.UI.GameSettings.InvertY ? -1f : 1f;
+                _cameraPitch += _input.look.y * deltaTimeMultiplier * LookSensitivity.y * sensitivity * invert;
                 _cameraPitch = ClampAngle(_cameraPitch, BottomClamp, TopClamp);
 
                 // left/right: turn the whole body (Mirror syncs this to other players)
-                float yawDelta = _input.look.x * deltaTimeMultiplier * LookSensitivity.x;
+                float yawDelta = _input.look.x * deltaTimeMultiplier * LookSensitivity.x * sensitivity;
                 transform.Rotate(Vector3.up * yawDelta);
             }
 
@@ -284,7 +287,7 @@ namespace StarterAssets
         private void Crouch() {
             #if ENABLE_INPUT_SYSTEM
 
-            IsCrouching = !InputLocked && Keyboard.current != null && Keyboard.current.cKey.isPressed;
+            IsCrouching = !InputLocked && !DonkaPhiPisa.UI.PauseMenu.IsOpen && Keyboard.current != null && Keyboard.current.cKey.isPressed;
 
             #endif
 

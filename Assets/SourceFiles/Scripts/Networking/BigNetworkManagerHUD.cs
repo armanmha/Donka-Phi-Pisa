@@ -1,10 +1,12 @@
+using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
 
 namespace DonkaPhiPisa.Networking
 {
     /// <summary>
-    /// Mirror's NetworkManagerHUD (Host / Client / Server buttons), but scaled up so it's easy to click while testing.
+    /// Mirror's NetworkManagerHUD (Host / Client / Server buttons), but scaled up and on a rugged wooden board (MenuTheme).
+    /// Shown only until you're in a game; after that, the pause menu (Esc) has Leave Game.
     /// Same buttons and behaviour as Mirror's version; Mirror's own file is left untouched so updates don't wipe this.
     /// Temporary until the main menu (#8) replaces it.
     /// </summary>
@@ -20,6 +22,7 @@ namespace DonkaPhiPisa.Networking
         public int offsetY;
 
         private NetworkManager manager;
+        private GUIStyle _button, _field, _label;
 
         private void Awake()
         {
@@ -28,12 +31,28 @@ namespace DonkaPhiPisa.Networking
 
         private void OnGUI()
         {
+            // once you're in a game (host or client), the pause menu (Esc) has Leave Game, so this board hides.
+            // A dedicated "Server Only" has no player and no pause menu, so it keeps the board and its Stop button.
+            bool inGame = NetworkClient.isConnected && NetworkClient.ready;
+            if (inGame || SettingsMenu.IsOpen) return;
+
             // scale everything (buttons, text, spacing) together, relative to a 1080p screen
-            float s = scale * Mathf.Max(0.5f, Screen.height / 1080f);
+            float s = scale * MenuTheme.MenuScale;
             Matrix4x4 oldMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
 
-            GUILayout.BeginArea(new Rect(10 + offsetX, 40 + offsetY, 300, 9999));
+            // rugged wooden board from MenuTheme (sizes here are raw: GUI.matrix does the scaling)
+            _button = MenuTheme.Button(17);
+            _field = MenuTheme.Field(15);
+            _label = MenuTheme.Label(15);
+
+            const float width = 340f;
+            float x = (Screen.width / s - width) / 2f + offsetX;
+            float y = Screen.height / s * 0.28f + offsetY;
+            GUILayout.BeginArea(new Rect(x, y, width, 9999));
+            GUILayout.BeginVertical(MenuTheme.Panel);
+            GUILayout.Label("DONKA PHI PISA", MenuTheme.Title(34));
+            GUILayout.Space(6);
 
             if (!NetworkClient.isConnected && !NetworkServer.active)
                 StartButtons();
@@ -42,7 +61,7 @@ namespace DonkaPhiPisa.Networking
 
             if (NetworkClient.isConnected && !NetworkClient.ready)
             {
-                if (GUILayout.Button("Client Ready"))
+                if (GUILayout.Button("Client Ready", _button))
                 {
                     NetworkClient.Ready();
                     if (NetworkClient.localPlayer == null)
@@ -52,6 +71,7 @@ namespace DonkaPhiPisa.Networking
 
             StopButtons();
 
+            GUILayout.EndVertical();
             GUILayout.EndArea();
             GUI.matrix = oldMatrix;
         }
@@ -61,32 +81,38 @@ namespace DonkaPhiPisa.Networking
             if (!NetworkClient.active)
             {
                 // Server + Client
-                if (GUILayout.Button("Host (Server + Client)"))
+                if (GUILayout.Button("Host (Server + Client)", _button))
                     manager.StartHost();
 
                 // Client + IP (+ port)
                 GUILayout.BeginHorizontal();
 
-                if (GUILayout.Button("Client"))
+                if (GUILayout.Button("Client", _button))
                     manager.StartClient();
 
-                manager.networkAddress = GUILayout.TextField(manager.networkAddress);
+                manager.networkAddress = GUILayout.TextField(manager.networkAddress, _field);
                 if (Transport.active is PortTransport portTransport)
                 {
                     // TryParse in case someone types non-numeric characters
-                    if (ushort.TryParse(GUILayout.TextField(portTransport.Port.ToString()), out ushort port))
+                    if (ushort.TryParse(GUILayout.TextField(portTransport.Port.ToString(), _field), out ushort port))
                         portTransport.Port = port;
                 }
 
                 GUILayout.EndHorizontal();
 
-                if (GUILayout.Button("Server Only"))
+                if (GUILayout.Button("Server Only", _button))
                     manager.StartServer();
+
+                GUILayout.Space(8);
+                if (GUILayout.Button("Settings", _button))
+                    SettingsMenu.Open();
+                if (GUILayout.Button("Exit Game", _button))
+                    PauseMenu.QuitGame();
             }
             else
             {
-                GUILayout.Label($"Connecting to {manager.networkAddress}..");
-                if (GUILayout.Button("Cancel Connection Attempt"))
+                GUILayout.Label($"Connecting to {manager.networkAddress}..", _label);
+                if (GUILayout.Button("Cancel Connection Attempt", _button))
                     manager.StopClient();
             }
         }
@@ -94,11 +120,11 @@ namespace DonkaPhiPisa.Networking
         private void StatusLabels()
         {
             if (NetworkServer.active && NetworkClient.active)
-                GUILayout.Label($"<b>Host</b>: running via {Transport.active}");
+                GUILayout.Label($"<b>Host</b>: running via {Transport.active}", _label);
             else if (NetworkServer.active)
-                GUILayout.Label($"<b>Server</b>: running via {Transport.active}");
+                GUILayout.Label($"<b>Server</b>: running via {Transport.active}", _label);
             else if (NetworkClient.isConnected)
-                GUILayout.Label($"<b>Client</b>: connected to {manager.networkAddress} via {Transport.active}");
+                GUILayout.Label($"<b>Client</b>: connected to {manager.networkAddress} via {Transport.active}", _label);
         }
 
         private void StopButtons()
@@ -106,20 +132,20 @@ namespace DonkaPhiPisa.Networking
             if (NetworkServer.active && NetworkClient.isConnected)
             {
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Stop Host"))
+                if (GUILayout.Button("Stop Host", _button))
                     manager.StopHost();
-                if (GUILayout.Button("Stop Client"))
+                if (GUILayout.Button("Stop Client", _button))
                     manager.StopClient();
                 GUILayout.EndHorizontal();
             }
             else if (NetworkClient.isConnected)
             {
-                if (GUILayout.Button("Stop Client"))
+                if (GUILayout.Button("Stop Client", _button))
                     manager.StopClient();
             }
             else if (NetworkServer.active)
             {
-                if (GUILayout.Button("Stop Server"))
+                if (GUILayout.Button("Stop Server", _button))
                     manager.StopServer();
             }
         }

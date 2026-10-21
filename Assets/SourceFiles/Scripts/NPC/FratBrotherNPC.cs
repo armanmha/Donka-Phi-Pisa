@@ -615,6 +615,22 @@ namespace DonkaPhiPisa.NPC
             if (dir.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(dir);
         }
 
+        /// <summary>
+        /// Server: make him jump scare this player right now, then do <paramref name="outcome"/>
+        /// (-1 = run off, 0+ = that minigame, -2 = his usual coin flip). Used by scripted moments like the tutorial intro.
+        /// Returns false if he can't right now (not ready, already busy, or the player is busy).
+        /// </summary>
+        [Server]
+        public bool ServerForceEncounter(PlayerHazing player, int outcome)
+        {
+            if (!_ready || player == null || !player.ServerCanBeHazed) return false;
+            if (state == State.JumpScaring || state == State.Hazing) return false;
+            _target = player;
+            _forcedOutcome = outcome;
+            StartJumpScare();
+            return true;
+        }
+
         // ---------------- debug ----------------
 
         [ContextMenu("Debug: Jump Scare Nearest Player (then run)")]

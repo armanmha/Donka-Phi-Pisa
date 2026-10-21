@@ -1,0 +1,297 @@
+using System.Collections.Generic;
+using DonkaPhiPisa.Revive;
+using DonkaPhiPisa.UI;
+using Mirror;
+using StarterAssets;
+using Unity.Cinemachine;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.Health
+{
+    /// <summary>
+    /// Spectating while dead (issue #46), like R.E.P.O.: a moment after you die, your camera follows a
+    /// living teammate from over their shoulder. Move the mouse to look around them, left/right click to
+    /// switch teammate. The HUD shows who you're watching and where your paddle is. Being revived snaps
+    /// you back to your own eyes.
+    ///
+    /// Purely on your own screen: it just moves your own camera (and your ears) to someone else, using
+    /// positions that are already synced, so nothing here is networked.
+    /// Lives on the "Robot" object next to PlayerHealth.
+    /// </summary>
+    [RequireComponent(typeof(PlayerHealth))]
+    [AddComponentMenu("Donka Phi Pisa/Player Spectator")]
+    public class PlayerSpectator : MonoBehaviour
+    {
+        [Tooltip("Seconds of the 'YOU DIED' screen before spectating starts.")]
+        public float startDelay = 2.5f;
+
+        [Tooltip("How far behind the teammate the camera sits, in metres.")]
+        public float distance = 3f;
+
+        [Tooltip("How high above their eyes the camera's pivot sits, in metres.")]
+        public float height = 0.3f;
+
+        [Tooltip("Degrees the view turns per pixel of mouse movement.")]
+        public float mouseSensitivity = 0.15f;
+
+        [Tooltip("How far you can look down (positive) and up (negative), in degrees.")]
+        public Vector2 pitchLimits = new Vector2(60f, -30f);
+
+        /// <summary>True while this (local) player is watching a teammate. Read by PlayerHealthHUD.</summary>
+        public bool IsSpectating => _target != null;
+
+        private PlayerHealth _health;
+        private NetworkIdentity _me;
+        private CinemachineCamera _camera;
+        private CinemachineThirdPersonFollow _follow;
+        private Transform _ownEyes;
+        private Transform _pivot;              // what our camera follows while spectating: at the teammate, turned by our mouse
+        private AudioListener _ownEars;        // on our own (dead) head
+        private AudioListener _spectatorEars;  // on our camera while spectating
+
+        private PlayerHealth _target;
+        private float _deadSince = -1f;
+        private float _yaw, _pitch;
+
+        // the follow camera's own settings, put back when we stop spectating
+        private Transform _savedFollow;
+        private float _savedDistance, _savedArm;
+        private bool _savedAvoid;
+
+
+        private void Awake()
+        {
+            _health = GetComponent<PlayerHealth>();
+            _me = GetComponentInParent<NetworkIdentity>();
+        }
+
+        private void Start()
+        {
+            if (_me == null || !_me.isLocalPlayer) { enabled = false; return; }
+
+            _camera = _me.GetComponentInChildren<CinemachineCamera>(true);
+            _follow = _camera != null ? _camera.GetComponent<CinemachineThirdPersonFollow>() : null;
+            FirstPersonController controller = GetComponent<FirstPersonController>();
+            _ownEyes = controller != null && controller.CinemachineCameraTarget != null ? controller.CinemachineCameraTarget.transform : null;
+
+            foreach (AudioListener listener in _me.GetComponentsInChildren<AudioListener>(true))
+                if (listener.enabled) { _ownEars = listener; break; }
+
+            _pivot = new GameObject("Spectator Pivot").transform;
+
+            if (_camera == null || _follow == null || _ownEyes == null)
+                Debug.LogWarning("[Spectator] Couldn't find the player's follow camera, so spectating is off.");
+        }
+
+        private void OnDestroy()
+        {
+            if (_pivot != null) Destroy(_pivot.gameObject);
+        }
+
+        private void Update()
+        {
+            if (_follow == null) return;
+
+            // alive: make sure we're looking through our own eyes
+            if (!_health.isDead)
+            {
+                _deadSince = -1f;
+                if (IsSpectating) StopSpectating();
+                return;
+            }
+
+            if (_deadSince < 0f) _deadSince = Time.time;
+            if (Time.time - _deadSince < startDelay) return;
+
+            // keep watching someone who's alive; if nobody is, fall back to the death screen
+            if (_target == null || _target.isDead)
+            {
+                PlayerHealth next = NextLivingTeammate(_target, 1);
+                if (next == null)
+                {
+                    if (IsSpectating) StopSpectating();
+                    return;
+                }
+                Watch(next);
+            }
+
+            if (PauseMenu.IsOpen) return;
+
+            if (NextPressed()) Watch(NextLivingTeammate(_target, 1));
+            if (PreviousPressed()) Watch(NextLivingTeammate(_target, -1));
+
+            Vector2 look = MouseDelta() * mouseSensitivity;
+            _yaw += look.x;
+            _pitch = Mathf.Clamp(_pitch - look.y, pitchLimits.y, pitchLimits.x);
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsSpectating) return;
+
+            Transform eyes = EyesOf(_target);
+            _pivot.SetPositionAndRotation(eyes.position + Vector3.up * height, Quaternion.Euler(_pitch, _yaw, 0f));
+        }
+
+        // ---------------- switching camera ----------------
+
+        private void Watch(PlayerHealth teammate)
+        {
+            if (teammate == null || teammate == _target) return;
+
+            if (!IsSpectating)
+            {
+                // pull our first-person camera back into an over-the-shoulder camera that dodges walls
+                _savedFollow = _camera.Follow;
+                _savedDistance = _follow.CameraDistance;
+                _savedArm = _follow.VerticalArmLength;
+                _savedAvoid = _follow.AvoidObstacles.Enabled;
+                _follow.CameraDistance = distance;
+                _follow.VerticalArmLength = 0f;
+                _follow.AvoidObstacles.Enabled = true;
+
+                // hear the world from the camera, not from our own body back where we died
+                if (_ownEars != null) _ownEars.enabled = false;
+                Camera view = _camera.GetComponentInParent<NetworkIdentity>().GetComponentInChildren<Camera>();
+                if (view != null && view.GetComponent<AudioListener>() == null) _spectatorEars = view.gameObject.AddComponent<AudioListener>();
+            }
+
+            _target = teammate;
+            _yaw = EyesOf(teammate).eulerAngles.y;   // start behind them, looking where they look
+            _pitch = 15f;
+            _camera.Follow = _pivot;
+            _camera.PreviousStateIsValid = false;     // jump straight there rather than sweeping across the map
+        }
+
+        private void StopSpectating()
+        {
+            _target = null;
+            _follow.CameraDistance = _savedDistance;
+            _follow.VerticalArmLength = _savedArm;
+            _follow.AvoidObstacles.Enabled = _savedAvoid;
+            _camera.Follow = _savedFollow != null ? _savedFollow : _ownEyes;
+            _camera.PreviousStateIsValid = false;
+
+            if (_spectatorEars != null) Destroy(_spectatorEars);
+            if (_ownEars != null) _ownEars.enabled = true;
+        }
+
+        /// <summary>The living teammate after (dir = 1) or before (dir = -1) `current`, in a fixed order everyone shares.</summary>
+        private PlayerHealth NextLivingTeammate(PlayerHealth current, int dir)
+        {
+            List<PlayerHealth> living = new List<PlayerHealth>();
+            foreach (PlayerHealth player in OrderedPlayers())
+                if (player != _health && !player.isDead) living.Add(player);
+            if (living.Count == 0) return null;
+
+            int index = current != null ? living.IndexOf(current) : -1;
+            if (index < 0) return living[0];
+            return living[((index + dir) % living.Count + living.Count) % living.Count];
+        }
+
+        /// <summary>Every player, sorted by network id so "Player 2" is the same person on everyone's screen.</summary>
+        private static List<PlayerHealth> OrderedPlayers()
+        {
+            var players = new List<PlayerHealth>();
+            foreach (PlayerHealth player in PlayerHealth.ClientPlayers)
+                if (player != null) players.Add(player);
+            players.Sort((a, b) => a.netId.CompareTo(b.netId));
+            return players;
+        }
+
+        private static Transform EyesOf(PlayerHealth player)
+        {
+            FirstPersonController controller = player.GetComponent<FirstPersonController>();
+            return controller != null && controller.CinemachineCameraTarget != null
+                ? controller.CinemachineCameraTarget.transform
+                : player.transform;
+        }
+
+        private static string NameOf(PlayerHealth player) => $"Player {OrderedPlayers().IndexOf(player) + 1}";
+
+        // ---------------- HUD ----------------
+
+        private void OnGUI()
+        {
+            if (!IsSpectating) return;
+            float s = HudTheme.Scale;
+
+            // top: who you're watching
+            HudTheme.Text(new Rect(0, 26f * s, Screen.width, 34f * s), "YOU ARE DEAD", HudTheme.Heading(28f), HudTheme.Red);
+            RevivePaddle paddle = MyPaddle();
+            HudTheme.Text(new Rect(0, 62f * s, Screen.width, 50f * s), $"SPECTATING  {NameOf(_target).ToUpperInvariant()}",
+                HudTheme.Heading(44f), HudTheme.White);
+            if (paddle != null && paddle.carrier == _target.netIdentity)
+                HudTheme.Text(new Rect(0, 112f * s, Screen.width, 28f * s), "carrying your paddle", HudTheme.Body(20f), HudTheme.Green);
+
+            // bottom: a board with where your paddle is, and the controls
+            string paddleLine = PaddleStatus(paddle);
+            GUIStyle lineStyle = HudTheme.Body(19f);
+            float w = Mathf.Max(paddleLine != null ? HudTheme.Width(paddleLine, lineStyle) : 0f, 560f * s) + 60f * s;
+            float h = (paddleLine != null ? 88f : 52f) * s;
+            Rect panel = new Rect((Screen.width - w) / 2f, Screen.height - h - 30f * s, w, h);
+            HudTheme.Panel(panel);
+            float y = panel.y + 12f * s;
+            if (paddleLine != null)
+            {
+                HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, paddle.carrier != null ? HudTheme.Yellow : HudTheme.White);
+                y += 36f * s;
+            }
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around");
+        }
+
+        private RevivePaddle MyPaddle()
+        {
+            foreach (RevivePaddle paddle in FindObjectsByType<RevivePaddle>(FindObjectsSortMode.None))
+                if (paddle.owner == _me) return paddle;
+            return null;
+        }
+
+        private static string PaddleStatus(RevivePaddle paddle)
+        {
+            if (paddle == null) return null;
+
+            string where = "";
+            float nearest = float.MaxValue;
+            foreach (RevivePoint point in RevivePoint.All)
+                if (point != null) nearest = Mathf.Min(nearest, Vector3.Distance(point.transform.position, paddle.transform.position));
+            if (nearest < float.MaxValue) where = $"  —  {Mathf.RoundToInt(nearest)} m from a respawn point";
+
+            return paddle.carrier != null
+                ? $"A teammate is carrying your paddle{where}"
+                : $"Your paddle is lying where you died{where}";
+        }
+
+        // ---------------- input ----------------
+
+        private static bool NextPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+#else
+            return Input.GetMouseButtonDown(0);
+#endif
+        }
+
+        private static bool PreviousPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+#else
+            return Input.GetMouseButtonDown(1);
+#endif
+        }
+
+        private static Vector2 MouseDelta()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+#else
+            return new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f;
+#endif
+        }
+    }
+}

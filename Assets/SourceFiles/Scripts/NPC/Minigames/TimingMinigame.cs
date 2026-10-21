@@ -1,3 +1,4 @@
+using DonkaPhiPisa.UI;
 using UnityEngine;
 
 namespace DonkaPhiPisa.NPC.Minigames
@@ -104,7 +105,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             _speed = Mathf.Min(maxSpeed, _speed + speedUpPerRep);
             _zoneSize = Mathf.Max(minZone, _zoneSize - zoneShrinkPerRep);
             BrotherLine = Pick(Good);
-            ShowFeedback("GOOD", Color.white);
+            ShowFeedback("GOOD", HudTheme.Green);
 
             if (_reps >= pushUpsToWin) { ResultLine = "\"...Fine. Get up.\""; Finish(true); }
         }
@@ -113,7 +114,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         {
             _misses++;
             BrotherLine = Pick(Bad);
-            ShowFeedback(why, new Color(1f, 0.3f, 0.25f));
+            ShowFeedback(why, HudTheme.Red);
             if (_misses >= maxMisses) { ResultLine = "\"You'll pay for that.\""; Finish(false); }
         }
 
@@ -129,18 +130,20 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         protected override void DrawGame(Rect area)
         {
-            const float size = 120f;
-            Vector2 center = new Vector2(area.center.x, area.y + size * 0.5f - 4f);
+            float s = S;
+            float size = 150f * s;
+            Vector2 center = new Vector2(area.center.x, area.y + size * 0.5f + 4f * s);
             Rect wheelRect = new Rect(center.x - size / 2f, center.y - size / 2f, size, size);
 
             if (_phase == Phase.Spinning || _phase == Phase.Feedback)
             {
                 if (_wheel != null) GUI.DrawTexture(wheelRect, _wheel);
 
-                // needle: a thin bar from the centre to the rim, rotated clockwise from the top
+                // needle: a thin glowing bar from the centre to the rim, rotated clockwise from the top
                 Matrix4x4 old = GUI.matrix;
                 GUIUtility.RotateAroundPivot(Mathf.Min(_needle, 360f), center);
-                DrawRect(new Rect(center.x - 1.5f, center.y - size * 0.5f, 3f, size * 0.5f), new Color(1f, 0.2f, 0.15f));
+                DrawRect(new Rect(center.x - 4f * s, center.y - size * 0.5f, 8f * s, size * 0.5f), new Color(1f, 0.33f, 0.28f, 0.3f));
+                DrawRect(new Rect(center.x - 1.5f * s, center.y - size * 0.5f, 3f * s, size * 0.5f), HudTheme.Red);
                 GUI.matrix = old;
             }
             else
@@ -151,14 +154,16 @@ namespace DonkaPhiPisa.NPC.Minigames
             }
 
             if (_phase == Phase.Feedback)
-            {
-                Color c = GUI.contentColor;
-                GUI.contentColor = _feedbackColor;
-                Label(new Rect(center.x - 60f, center.y - 12f, 120f, 24f), _feedback);
-                GUI.contentColor = c;
-            }
+                BigLabel(new Rect(center.x - 120f * s, center.y - 22f * s, 240f * s, 44f * s), _feedback.ToUpperInvariant(), _feedbackColor, 34f);
 
-            Label(new Rect(area.x, area.y + size + 2f, area.width, 20f), $"Push-ups {_reps}/{pushUpsToWin}      Misses {_misses}/{maxMisses}", true);
+            // counters either side of the wheel
+            BigLabel(new Rect(area.x, center.y - 40f * s, area.width / 2f - size / 2f - 10f * s, 40f * s), $"{_reps}/{pushUpsToWin}", HudTheme.White, 40f);
+            Label(new Rect(area.x, center.y + 2f * s, area.width / 2f - size / 2f - 10f * s, 26f * s), "PUSH-UPS", true);
+            BigLabel(new Rect(center.x + size / 2f + 10f * s, center.y - 40f * s, area.xMax - center.x - size / 2f - 10f * s, 40f * s),
+                $"{_misses}/{maxMisses}", _misses > 0 ? HudTheme.Red : HudTheme.White, 40f);
+            Label(new Rect(center.x + size / 2f + 10f * s, center.y + 2f * s, area.xMax - center.x - size / 2f - 10f * s, 26f * s), "MISSES", true);
+
+            Keys(area.yMax - 32f * s, "Space", "Push up");
         }
 
         /// <summary>Draws the ring with the zone baked in (once per check).</summary>
@@ -172,8 +177,8 @@ namespace DonkaPhiPisa.NPC.Minigames
             var pixels = new Color32[WheelRes * WheelRes];
             float half = WheelRes * 0.5f;
             Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 ring = new Color32(255, 255, 255, 70);
-            Color32 good = new Color32(255, 255, 255, 235);
+            Color32 ring = new Color32(255, 255, 255, 55);
+            Color32 good = new Color32(255, 255, 255, 240);
 
             for (int y = 0; y < WheelRes; y++)
             for (int x = 0; x < WheelRes; x++)

@@ -1,3 +1,4 @@
+using DonkaPhiPisa.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -294,7 +295,7 @@ namespace DonkaPhiPisa.Health
 
         private void Update()
         {
-            if (!isLocalPlayer || !debugKeys || !DebugAllowed) return;
+            if (!isLocalPlayer || !debugKeys || !DebugAllowed || PauseMenu.IsOpen) return;
             if (KeyPressed(KeyCodeHurt)) CmdDebugDamage(10);
             if (KeyPressed(KeyCodeHeal)) CmdDebugHeal(10);
         }

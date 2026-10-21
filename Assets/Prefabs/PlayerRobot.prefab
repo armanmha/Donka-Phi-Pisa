@@ -1910,6 +1910,9 @@ GameObject:
   - component: {fileID: 6529485765798635117}
   - component: {fileID: 9164173210556498815}
   - component: {fileID: 6047214620953460382}
+  - component: {fileID: 4941189995620029513}
+  - component: {fileID: 3541315012416244433}
+  - component: {fileID: 5699940673575012821}
   - component: {fileID: 822059567349136190}
   m_Layer: 8
   m_Name: Robot
@@ -2300,7 +2303,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a5a6593a80ab594e98a0873f006b320, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.InventoryHUD
-  slotSize: 64
+  slotSize: 72
   slotSpacing: 8
   messageDuration: 2
 --- !u!114 &1455386900663798153
@@ -2446,10 +2449,46 @@ MonoBehaviour:
   loweredOffset: {x: 0.26, y: -0.55, z: 0.12}
   loweredTilt: 60
   raiseTime: 0.3
-  clickSound: {fileID: 0}
+  clickSound: {fileID: 8300000, guid: 130bfa4296ee245c392d5c0918bcc109, type: 3}
+  clickOffSound: {fileID: 8300000, guid: 2a5b3865c75714f1c99d59c07e95f179, type: 3}
+  deadClickSound: {fileID: 0}
+  raiseSound: {fileID: 0}
+  lowerSound: {fileID: 0}
+  batterySwapSound: {fileID: 8300000, guid: a17789522596a4eb780528c268e8d6cb, type: 3}
+  flickerSound: {fileID: 0}
+  batteryDeadSound: {fileID: 8300000, guid: ec0a238bf92b14740b8c15176fd5ebc0, type: 3}
+  plugInSound: {fileID: 8300000, guid: a17789522596a4eb780528c268e8d6cb, type: 3}
+  soundVolume: 0.8
   isOn: 0
   charge: 1
   isCharging: 0
+  chargingAt: {fileID: 0}
+--- !u!114 &4941189995620029513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6509da29d3cc9476797dc02200855857, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerDamageSounds
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  impactSounds:
+  - {fileID: 8300000, guid: 83b858245f9af4430867e247d9a91d5c, type: 3}
+  impactVolume: 0.8
+  impactPitchVariation: 0.08
+  deathSound: {fileID: 8300000, guid: 9c0ecc1daee3b49dfa4293bbaa922491, type: 3}
+  deathVolume: 0.9
+  heartbeatLoop: {fileID: 8300000, guid: a2452fdab5bec4146838ac0a439ec4db, type: 3}
+  heartbeatBelow: 0.3
+  heartbeatVolume: 0.9
+  heartbeatMaxSpeed: 1.4
+  heartbeatFade: 1
 --- !u!114 &822059567349136190
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3353,3 +3392,33 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 51c206fca38fb1942be8799cf6689314, type: 3}
   m_PrefabInstance: {fileID: 4142708828198682822}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3541315012416244433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54060f875fbd413e8fe6a1bffdf379c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &5699940673575012821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6de9526d8b364f46ad2fd98be902e226, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  maxStrikes: 10
+  dropWhenFull: 1
+  strikes: 0

@@ -1,3 +1,4 @@
+using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -45,7 +46,7 @@ namespace DonkaPhiPisa.Inventory
         private void Update()
         {
             if (!isLocalPlayer) return;
-            if (_fpc != null && _fpc.InputLocked) { CurrentTarget = null; CurrentPrompt = null; _currentTargetIdentity = null; return; }
+            if ((_fpc != null && _fpc.InputLocked) || PauseMenu.IsOpen) { CurrentTarget = null; CurrentPrompt = null; _currentTargetIdentity = null; return; }
 
             FindTarget();
             HandleInteractKey();
