@@ -1914,6 +1914,7 @@ GameObject:
   - component: {fileID: 3541315012416244433}
   - component: {fileID: 5699940673575012821}
   - component: {fileID: 822059567349136190}
+  - component: {fileID: 3494651251583167746}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -3422,3 +3423,20 @@ MonoBehaviour:
   maxStrikes: 4
   dropWhenFull: 1
   strikes: 0
+--- !u!114 &3494651251583167746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b4c83b2d552403993224ab4bcb5b2b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sprintSeconds: 5
+  refillSeconds: 7
+  refillDelay: 0
+  recoverAt: 0.35
+  windedSound: {fileID: 0}

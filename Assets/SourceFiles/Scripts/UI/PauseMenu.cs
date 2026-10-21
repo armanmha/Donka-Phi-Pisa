@@ -200,7 +200,7 @@ namespace DonkaPhiPisa.UI
         private static readonly string[][] ControlRows =
         {
             new[] { "WASD", "Move" },
-            new[] { "Shift", "Sprint" },
+            new[] { "Shift", "Sprint  (uses stamina)" },
             new[] { "C", "Crouch" },
             new[] { "Space", "Jump" },
             new[] { "Mouse", "Look around" },
