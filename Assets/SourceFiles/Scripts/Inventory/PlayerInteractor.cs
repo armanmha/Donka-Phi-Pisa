@@ -46,7 +46,9 @@ namespace DonkaPhiPisa.Inventory
         private void Update()
         {
             if (!isLocalPlayer) return;
-            if ((_fpc != null && _fpc.InputLocked) || PauseMenu.IsOpen) { CurrentTarget = null; CurrentPrompt = null; _currentTargetIdentity = null; return; }
+            // while riding a donkey, E is "get off" (RidableDonkey handles it), so nothing else is interactable
+            bool riding = DonkaPhiPisa.Donkey.RidableDonkey.LocalRide != null;
+            if ((_fpc != null && _fpc.InputLocked) || PauseMenu.IsOpen || riding) { CurrentTarget = null; CurrentPrompt = null; _currentTargetIdentity = null; return; }
 
             FindTarget();
             HandleInteractKey();
