@@ -108,6 +108,12 @@ namespace DonkaPhiPisa.Voice
         private float _holdUntil;
         private bool _micFailed;
 
+        // silent-mic detection: virtual/disconnected mics (or a Mac without mic permission) record pure zeros
+        private const float SilentMicTimeout = 2f;
+        private float _micStartTime;
+        private bool _micHasSignal;
+        private readonly HashSet<string> _silentDevices = new HashSet<string>();
+
         // drunk warble (modulated delay line)
         private readonly float[] _warble = new float[2048];
         private int _warbleWrite;
@@ -169,7 +175,9 @@ namespace DonkaPhiPisa.Voice
         // Microphone -> packets (local player)
         // =====================================================================
 
-        private void StartMicrophone()
+        private void StartMicrophone() => StartMicrophone(null);
+
+        private void StartMicrophone(string forcedDevice)
         {
             if (Microphone.devices.Length == 0)
             {
@@ -178,7 +186,8 @@ namespace DonkaPhiPisa.Voice
                 return;
             }
 
-            _device = PickMicrophone();
+            _device = forcedDevice ?? PickMicrophone(_silentDevices);
+            Debug.Log("[PlayerVoice] Microphones on this computer: " + string.Join(", ", Microphone.devices));
             Microphone.GetDeviceCaps(_device, out int minRate, out int maxRate);
             _micRate = (minRate == 0 && maxRate == 0) ? 48000 : Mathf.Clamp(48000, minRate, maxRate);
             _micClip = Microphone.Start(_device, true, 1, _micRate);
@@ -192,6 +201,8 @@ namespace DonkaPhiPisa.Voice
             _micReadPos = 0;
             _resamplePhase = 0;
             _frameFill = 0;
+            _micStartTime = Time.time;
+            _micHasSignal = false;
             Debug.Log($"[PlayerVoice] Using microphone '{_device}' at {_micRate} Hz.");
 
             if (_encoder != null) return;
@@ -207,14 +218,54 @@ namespace DonkaPhiPisa.Voice
         /// The saved mic if it's still plugged in; otherwise avoid Bluetooth headsets (AirPods etc.): opening their mic
         /// switches them to low-quality "headset" mode, and on macOS that can silence Unity's audio output completely.
         /// </summary>
-        private static string PickMicrophone()
+        private static string PickMicrophone(HashSet<string> skip)
         {
             string[] devices = Microphone.devices;
             string saved = ChosenMicrophone;
-            if (!string.IsNullOrEmpty(saved) && Array.IndexOf(devices, saved) >= 0) return saved;
+            if (!string.IsNullOrEmpty(saved) && Array.IndexOf(devices, saved) >= 0 && !skip.Contains(saved)) return saved;
 
-            foreach (string d in devices) if (!LooksBluetooth(d)) return d;
-            return devices.Length > 0 ? devices[0] : null;
+            // best: a real, wired/built-in mic; then anything not Bluetooth; then anything at all
+            foreach (string d in devices) if (!skip.Contains(d) && !LooksBluetooth(d) && !LooksVirtual(d)) return d;
+            foreach (string d in devices) if (!skip.Contains(d) && !LooksBluetooth(d)) return d;
+            foreach (string d in devices) if (!skip.Contains(d)) return d;
+            return null;
+        }
+
+        /// <summary>Software "microphones" that usually record nothing (streaming, meeting and routing apps).</summary>
+        private static bool LooksVirtual(string name)
+        {
+            string n = name.ToLowerInvariant();
+            return n.Contains("steam") || n.Contains("nvidia") || n.Contains("broadcast") || n.Contains("virtual") ||
+                   n.Contains("vb-audio") || n.Contains("cable output") || n.Contains("voicemeeter") || n.Contains("zoom") ||
+                   n.Contains("teams") || n.Contains("blackhole") || n.Contains("loopback") || n.Contains("soundflower") ||
+                   n.Contains("aggregate") || n.Contains("oculus") || n.Contains("obs") || n.Contains("discord") ||
+                   n.Contains("krisp") || n.Contains("stereo mix");
+        }
+
+        /// <summary>The current mic recorded pure silence: remember it and try the next one.</summary>
+        private void TrySilentMicFallback()
+        {
+            string silent = _device;
+            if (silent != null) _silentDevices.Add(silent);
+            Debug.LogWarning($"[PlayerVoice] Microphone '{silent}' records only silence.");
+
+            if (_micClip != null) Microphone.End(_device);
+            _micClip = null;
+
+            string next = PickMicrophone(_silentDevices);
+            if (next != null)
+            {
+                Toast($"Mic '{silent}' is silent, trying '{next}'", 3f);
+                StartMicrophone(next);
+                return;
+            }
+
+            _micFailed = true;
+            string help = Application.platform == RuntimePlatform.OSXEditor || Application.platform == RuntimePlatform.OSXPlayer
+                ? "Allow Unity in System Settings > Privacy & Security > Microphone, then restart Unity."
+                : "Check Settings > Privacy & security > Microphone > Let desktop apps access your microphone.";
+            Debug.LogWarning("[PlayerVoice] Every microphone is silent, so nobody can hear you. " + help);
+            Toast("Every microphone is silent. " + help, 10f);
         }
 
         private static bool LooksBluetooth(string name)
@@ -235,13 +286,21 @@ namespace DonkaPhiPisa.Voice
             if (_micClip != null) Microphone.End(_device);
             _micClip = null;
             _micFailed = false;
-            StartMicrophone();
+            _silentDevices.Remove(next); // picking it by hand gives it another chance
+            StartMicrophone(next);
             Toast($"Mic: {next}" + (LooksBluetooth(next) ? "  (Bluetooth mics can mute game audio on Mac)" : ""));
         }
 
         private void CaptureMicrophone()
         {
             if (_micFailed || _micClip == null) return;
+
+            // a mic that never produces a single non-zero sample is dead (virtual device, unplugged, no permission)
+            if (!_micHasSignal && Time.time - _micStartTime > SilentMicTimeout)
+            {
+                TrySilentMicFallback();
+                return;
+            }
 
             int pos = Microphone.GetPosition(_device);
             if (pos < 0 || pos == _micReadPos) return;
@@ -255,6 +314,12 @@ namespace DonkaPhiPisa.Voice
             ReadMic(_micReadPos, first, 0);
             if (available > first) ReadMic(0, available - first, first);
             _micReadPos = pos;
+
+            if (!_micHasSignal)
+            {
+                for (int i = 0; i < available; i++)
+                    if (_micChunk[i] != 0f) { _micHasSignal = true; break; }
+            }
 
             Resample(_micChunk, available);
         }
@@ -323,6 +388,7 @@ namespace DonkaPhiPisa.Voice
             _sendSeq++;
             byte loudness = (byte)Mathf.RoundToInt(Loudness01(rms) * 255f);
 
+            if (_packetsSent == 0) Debug.Log("[PlayerVoice] Your mic picked up your voice; sending it to the server.");
             CmdVoice(data, _sendSeq, loudness);
             _packetsSent++;
             if (hearMyself) ReceivePacket(data, _sendSeq);
@@ -385,13 +451,28 @@ namespace DonkaPhiPisa.Voice
 
             // only send it to people close enough to hear it
             float range = hearingRange + 5f;
+            int sentTo = 0;
+            float nearest = float.MaxValue;
             foreach (PlayerVoice other in ServerVoices)
             {
                 if (other == null || other == this || other.connectionToClient == null) continue;
-                if (Vector3.Distance(other.transform.position, transform.position) > range) continue;
+                float distance = Vector3.Distance(other.transform.position, transform.position);
+                nearest = Mathf.Min(nearest, distance);
+                if (distance > range) continue;
                 TargetVoice(other.connectionToClient, data, seq);
+                sentTo++;
+            }
+
+            // server console: say (at most every 10 s) who this voice reaches, so problems are obvious
+            if (Time.time >= _nextRelayLog)
+            {
+                _nextRelayLog = Time.time + 10f;
+                string where = nearest < float.MaxValue ? $" (nearest player {nearest:0.0} m away, range {range:0} m)" : " (no other players connected)";
+                Debug.Log($"[PlayerVoice] Server: relaying {name} (netId {netId}) to {sentTo} player(s){where}.");
             }
         }
+
+        private float _nextRelayLog;
 
         [TargetRpc(channel = Channels.Unreliable)]
         private void TargetVoice(NetworkConnectionToClient target, byte[] data, ushort seq) => ReceivePacket(data, seq);
@@ -402,6 +483,8 @@ namespace DonkaPhiPisa.Voice
 
         private void ReceivePacket(byte[] data, ushort seq)
         {
+            if (_packetsReceived == 0 && !isLocalPlayer)
+                Debug.Log($"[PlayerVoice] Receiving voice from {name} (netId {netId}); playing it from their head.");
             _packetsReceived++;
             EnsurePlayback();
 
@@ -546,22 +629,22 @@ namespace DonkaPhiPisa.Voice
 #endif
         }
 
-        private void Toast(string text)
+        private void Toast(string text, float seconds = 2f)
         {
             _toast = text;
-            _toastUntil = Time.time + 2f;
+            _toastUntil = Time.time + seconds;
         }
 
         private void OnGUI()
         {
             if (ShowDebugOverlay) DrawDebugLine();
             if (!isLocalPlayer) return;
-            if (_micFailed && Time.time < 8f) Toast("No microphone: others can't hear you");
+            if (_micFailed && Microphone.devices.Length == 0 && Time.time < 8f) Toast("No microphone: others can't hear you");
             if (string.IsNullOrEmpty(_toast) || Time.time > _toastUntil) return;
 
-            _toastStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 14 };
+            _toastStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 14, wordWrap = true };
             _toastStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(0, 40f, Screen.width, 24f), _toast, _toastStyle);
+            GUI.Label(new Rect(20f, 40f, Screen.width - 40f, 44f), _toast, _toastStyle);
         }
 
         // ---------------- debug overlay (F8) ----------------
@@ -579,7 +662,7 @@ namespace DonkaPhiPisa.Voice
             string line;
             if (isLocalPlayer)
             {
-                string mic = _micFailed ? "NO MIC" : $"'{_device}' {_micRate}Hz";
+                string mic = _micFailed ? "NO WORKING MIC" : $"'{_device}' {_micRate}Hz{(_micHasSignal ? "" : " (no signal yet)")}";
                 string level = new string('|', Mathf.Clamp(Mathf.RoundToInt(_lastLevel / 0.005f), 0, 40));
                 line = $"YOU  mic {mic}  {(PushToTalk ? "PTT(V)" : "open")}  level {_lastLevel:0.000} (needs {activationThreshold:0.000}) {level}  " +
                        $"{(IsTransmitting ? "SENDING" : "quiet")}  sent {_packetsSent}  heard-self {(hearMyself ? _packetsReceived.ToString() : "off")}";
