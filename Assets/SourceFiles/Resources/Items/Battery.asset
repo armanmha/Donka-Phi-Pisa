@@ -18,3 +18,16 @@ MonoBehaviour:
   maxStack: 5
   description: Recharges the flashlight.
   worldPrefab: {fileID: 693559959428452172, guid: 6c66ad9e099a60c4683eb88e04cc323f, type: 3}
+  weight: 0.1
+  throwable: 0
+  minThrowSpeed: 4
+  maxThrowSpeed: 13
+  chargeTime: 0.9
+  throwArc: 0.15
+  throwSpin: 8
+  consumable: 0
+  consumeVerb: Drink
+  consumeTime: 1.2
+  intoxication: 0.4
+  effectDuration: 40
+  consumeMessage: 

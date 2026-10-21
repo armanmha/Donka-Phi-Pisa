@@ -18,6 +18,7 @@ MonoBehaviour:
   maxStack: 1
   description: A basketball. Doesn't do anything yet.
   worldPrefab: {fileID: 4514554347195802600, guid: e881f83ec0ce0453f8f4d86f922a9bcb, type: 3}
+  weight: 0.62
   throwable: 1
   minThrowSpeed: 4
   maxThrowSpeed: 13

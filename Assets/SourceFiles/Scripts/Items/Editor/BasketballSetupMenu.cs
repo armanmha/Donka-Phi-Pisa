@@ -66,7 +66,8 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
             if (item.worldPrefab == null) item.worldPrefab = BuildPrefab(item);
 
-            // shooting settings (G)
+            // weight (kg) and shooting settings (G)
+            if (Mathf.Approximately(item.weight, 0.5f)) item.weight = 0.62f; // a real basketball
             item.throwable = true;
             item.minThrowSpeed = 4f;
             item.maxThrowSpeed = 13f;
@@ -107,51 +108,9 @@ namespace DonkaPhiPisa.Items.EditorTools
             return prefab;
         }
 
-        /// <summary>Rigidbody + bouncy collider + NetworkRigidbodyReliable (host simulates, everyone sees it).</summary>
-        private static void AddPhysics(string prefabPath)
-        {
-            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
-            if (root == null) return;
-            try
-            {
-                bool changed = false;
-                if (!root.TryGetComponent(out Rigidbody body))
-                {
-                    body = root.AddComponent<Rigidbody>();
-                    changed = true;
-                }
-                body.mass = 0.62f;                 // a real basketball
-                body.linearDamping = 0.05f;
-                body.angularDamping = 0.3f;
-                body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; // fast shots don't pass through walls
-
-                if (root.GetComponent<NetworkRigidbodyReliable>() == null)
-                {
-                    // replaces a plain NetworkTransform if there is one
-                    foreach (NetworkTransformBase old in root.GetComponents<NetworkTransformBase>()) Object.DestroyImmediate(old, true);
-                    NetworkRigidbodyReliable sync = root.AddComponent<NetworkRigidbodyReliable>();
-                    sync.target = root.transform;
-                    sync.syncDirection = SyncDirection.ServerToClient;
-                    changed = true;
-                }
-
-                PhysicsMaterial bounce = GetOrCreateBounce();
-                foreach (Collider c in root.GetComponentsInChildren<Collider>())
-                {
-                    if (c.sharedMaterial == bounce) continue;
-                    c.sharedMaterial = bounce;
-                    changed = true;
-                }
-
-                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
-                if (changed) Debug.Log("[Basketball] Prefab now has physics (Rigidbody, bounce, NetworkRigidbodyReliable).");
-            }
-            finally
-            {
-                PrefabUtility.UnloadPrefabContents(root);
-            }
-        }
+        /// <summary>Rigidbody + ItemPhysics + NetworkRigidbodyReliable (shared with every item), plus a bouncy collider.</summary>
+        private static void AddPhysics(string prefabPath) =>
+            DonkaPhiPisa.Inventory.EditorTools.ItemPhysicsSetupMenu.AddPhysics(prefabPath, GetOrCreateBounce());
 
         private static PhysicsMaterial GetOrCreateBounce()
         {
