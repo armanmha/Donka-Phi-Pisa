@@ -146,19 +146,27 @@ namespace DonkaPhiPisa.UI
         /// A carved wooden inventory box: a dark recessed centre inside a lighter wooden rim.
         /// The selected one is lighter wood, framed in moss green and nudged up a little.
         /// </summary>
+        /// <summary>How solid inventory slots are (0 = invisible, 1 = solid wood).</summary>
+        public static float SlotAlpha = 0.1f;
+        public static float SlotSelectedAlpha = 0.2f;
+
         public static void Slot(Rect r, bool selected)
         {
             float s = Scale;
             if (selected) r.y -= 4f * s;
 
+            // see-through, like the flashlight gauge: the world shows through; the selected one is a bit more solid
+            float rimAlpha = selected ? SlotSelectedAlpha : SlotAlpha;
+            float wellAlpha = rimAlpha * 0.85f;
+
             // rim
-            Wood(r, selected ? new Color(0.5f, 0.39f, 0.26f, 0.97f) : new Color(0.33f, 0.25f, 0.17f, 0.93f));
-            Border(r, Outline, Mathf.Max(1f, 2f * s));
+            Wood(r, selected ? new Color(0.5f, 0.39f, 0.26f, rimAlpha) : new Color(0.33f, 0.25f, 0.17f, rimAlpha));
+            Border(r, new Color(0f, 0f, 0f, 0.5f), Mathf.Max(1f, 2f * s));
             // recessed centre, shadowed along its top edge like it's carved in
             Rect well = Inset(r, 6f * s);
-            Wood(well, selected ? new Color(0.24f, 0.18f, 0.12f, 0.97f) : new Color(0.14f, 0.1f, 0.07f, 0.95f));
-            Fill(new Rect(well.x, well.y, well.width, Mathf.Max(2f, 3f * s)), new Color(0f, 0f, 0f, 0.45f));
-            Fill(new Rect(well.x, well.yMax - Mathf.Max(1f, s), well.width, Mathf.Max(1f, s)), new Color(1f, 0.95f, 0.85f, 0.12f));
+            Wood(well, selected ? new Color(0.24f, 0.18f, 0.12f, wellAlpha) : new Color(0.14f, 0.1f, 0.07f, wellAlpha));
+            Fill(new Rect(well.x, well.y, well.width, Mathf.Max(2f, 3f * s)), new Color(0f, 0f, 0f, 0.3f));
+            Fill(new Rect(well.x, well.yMax - Mathf.Max(1f, s), well.width, Mathf.Max(1f, s)), new Color(1f, 0.95f, 0.85f, 0.1f));
             if (selected) Border(Grow(r, 2f * s), Green, Mathf.Max(2f, 3f * s));
         }
 
