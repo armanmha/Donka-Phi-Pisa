@@ -462,40 +462,181 @@ namespace DonkaPhiPisa.Flashlight
 
         // ---------------- HUD (styled by HudTheme) ----------------
 
+        [Header("HUD gauge")]
+        [Tooltip("Gauge diameter in pixels at 1080p.")]
+        public float gaugeSize = 116f;
+
         private void OnGUI()
         {
             if (!isLocalPlayer || !CanUse || IsDead) return;
 
-            // full size while the light is on or charging; shrinks and dims while it's off
+            // full size while the light is on or charging; a little smaller and fainter while it's off
             if (Event.current.type == EventType.Repaint)
                 _hudSize = Mathf.MoveTowards(_hudSize, isOn || chargingAt != null ? 1f : 0f, Time.unscaledDeltaTime / 0.35f);
             float k = Mathf.Lerp(0.82f, 1f, Mathf.SmoothStep(0f, 1f, _hudSize));
+            float s = HudTheme.Scale;
 
-            // a wooden board in the bottom-right corner, mirroring the health paddle in the bottom-left
-            float s = HudTheme.Scale * k;
-            float w = 270f * s, h = 86f * s, margin = 20f * HudTheme.Scale;
-            Rect panel = new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
+            // a round badge in the bottom-right corner, mirroring the health paddle in the bottom-left
+            float size = gaugeSize * s * k, margin = 24f * s;
+            Rect gauge = new Rect(Screen.width - size - margin, Screen.height - size - margin, size, size);
+            Vector2 centre = gauge.center;
 
             Color oldColor = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.9f, 1f, _hudSize));
-            HudTheme.Panel(panel);
-            Rect inner = HudTheme.Inset(panel, 14f * s);
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.85f, 1f, _hudSize));
 
-            // title, state, percentage
-            string state = chargingAt != null ? "CHARGING" : isOn ? "ON" : "OFF";
-            Color stateColor = chargingAt != null ? HudTheme.Yellow : isOn ? HudTheme.Green : HudTheme.WhiteDim;
-            GUIStyle titleStyle = HudTheme.Heading(22f * k, TextAnchor.UpperLeft);
-            HudTheme.Text(new Rect(inner.x, inner.y, inner.width, 28f * s), "FLASHLIGHT", titleStyle, HudTheme.White);
-            float titleWidth = HudTheme.Width("FLASHLIGHT", titleStyle);
-            HudTheme.Text(new Rect(inner.x + titleWidth + 10f * s, inner.y + 3f * s, 120f * s, 26f * s), state,
-                HudTheme.Heading(17f * k, TextAnchor.UpperLeft), stateColor);
-            HudTheme.Text(new Rect(inner.x, inner.y, inner.width, 28f * s), $"{Mathf.RoundToInt(charge * 100f)}%",
-                HudTheme.Heading(22f * k, TextAnchor.UpperRight), HudTheme.White);
+            // no badge behind it: a ring of charge segments with the flashlight icon floating inside
+            DrawChargeRing(gauge);
+            float shadowOffset = 2f * s;
+            DrawFlashlightIcon(centre + new Vector2(shadowOffset, shadowOffset), size * 0.46f, isOn && chargingAt == null, s * k, shadow: true);
+            DrawFlashlightIcon(centre, size * 0.46f, isOn && chargingAt == null, s * k);
 
-            // battery bar: bone when healthy, amber when dimming, rust when about to die
-            Color fill = charge < flickerBelow ? HudTheme.Red : charge < dimBelow ? HudTheme.Yellow : HudTheme.White;
-            HudTheme.Bar(new Rect(inner.x, inner.y + 36f * s, inner.width, 16f * s), charge, fill);
+            if (chargingAt != null)
+                HudTheme.Text(new Rect(gauge.x - 40f * s, gauge.y - 28f * s, gauge.width + 80f * s, 24f * s), "CHARGING",
+                    HudTheme.Heading(16f), HudTheme.Yellow);
+
             GUI.color = oldColor;
+        }
+
+        // the arc is drawn as many thin slices, so it grows and shrinks smoothly with the charge
+        private const int ArcSlices = 180; // 2 degrees each
+
+        /// <summary>
+        /// The charge ring: a dark track all the way round, and a lit arc from the top, clockwise,
+        /// covering exactly `charge` of the circle (85% = 85% of the way round).
+        /// </summary>
+        private void DrawChargeRing(Rect gauge)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Vector2 centre = gauge.center;
+
+            Color full = charge < flickerBelow ? HudTheme.Red : charge < dimBelow ? HudTheme.Yellow : HudTheme.White;
+            if (charge < flickerBelow && charge > 0f && Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.3f)
+                full.a *= 0.35f; // blinks when the battery is about to die
+
+            // soft dark halo, then the empty track all the way round
+            HudTheme.Ring(HudTheme.Grow(gauge, 1.5f * HudTheme.Scale), new Color(0f, 0f, 0f, 0.35f));
+            DrawArcTexture(gauge, TrackTexture, 0f, new Color(0f, 0f, 0f, 0.4f));
+
+            // the lit arc: whole slices, then a final partial slice faded in so the end moves smoothly
+            Texture2D slice = SliceTexture;
+            float lit = Mathf.Clamp01(charge) * ArcSlices;
+            int whole = Mathf.FloorToInt(lit);
+            float sweep = Mathf.Repeat(Time.unscaledTime * 0.9f, 1f) * 360f; // charging pulse position
+            for (int i = 0; i <= whole && i < ArcSlices; i++)
+            {
+                float amount = i < whole ? 1f : lit - whole;
+                if (amount <= 0f) break;
+
+                float angle = i * 360f / ArcSlices;
+                Color color = full;
+                if (chargingAt != null)
+                {
+                    float distance = Mathf.Abs(Mathf.DeltaAngle(angle, sweep));
+                    color = Color.Lerp(color, HudTheme.Yellow, Mathf.Clamp01(1f - distance / 40f) * 0.8f);
+                }
+                color.a *= amount;
+                DrawArcTexture(gauge, slice, angle, color);
+            }
+        }
+
+        private static void DrawArcTexture(Rect gauge, Texture2D texture, float angle, Color color)
+        {
+            Vector2 centre = gauge.center;
+            Matrix4x4 before = GUI.matrix;
+            if (angle != 0f)
+                GUI.matrix = before
+                             * Matrix4x4.TRS(centre, Quaternion.Euler(0f, 0f, angle), Vector3.one)
+                             * Matrix4x4.TRS(-centre, Quaternion.identity, Vector3.one);
+            Color oldColor = GUI.color;
+            GUI.color = oldColor * color;
+            GUI.DrawTexture(gauge, texture, ScaleMode.StretchToFill, true);
+            GUI.color = oldColor;
+            GUI.matrix = before;
+        }
+
+        private static Texture2D _slice, _track;
+        private static Texture2D SliceTexture => _slice != null ? _slice : _slice = MakeArc(360f / ArcSlices + 0.25f);
+        private static Texture2D TrackTexture => _track != null ? _track : _track = MakeArc(360f);
+
+        /// <summary>A white arc of the ring starting at the top and going clockwise for `span` degrees.</summary>
+        private static Texture2D MakeArc(float span)
+        {
+            const int size = 256;
+            const float outer = size / 2f - 1f, thickness = size * 0.075f;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x + 0.5f - size / 2f, dy = y + 0.5f - size / 2f; // texture y goes up
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(outer - d + 0.5f) * Mathf.Clamp01(d - (outer - thickness) + 0.5f);
+                float angle = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg; // 0 = top, clockwise
+                if (angle < 0f) angle += 360f;
+                if (span < 360f && angle > span) a = 0f;
+                pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        /// <summary>A little flashlight pointing up and to the right, with beam rays when it's on.</summary>
+        private void DrawFlashlightIcon(Vector2 centre, float length, bool lit, float s, bool shadow = false)
+        {
+            // see-through, like it's painted on the glass
+            Color body = lit ? new Color(HudTheme.White.r, HudTheme.White.g, HudTheme.White.b, 0.8f) : new Color(HudTheme.White.r, HudTheme.White.g, HudTheme.White.b, 0.45f);
+            Color lens = lit ? new Color(1f, 0.95f, 0.75f, 0.85f) : new Color(0.5f, 0.47f, 0.4f, 0.45f);
+            if (shadow) body = lens = new Color(0f, 0f, 0f, 0.3f); // a faint drop shadow so it reads over bright ground
+            const float tilt = -35f; // point up and to the right
+
+            Matrix4x4 before = GUI.matrix;
+            GUI.matrix = before
+                         * Matrix4x4.TRS(centre, Quaternion.Euler(0f, 0f, tilt), Vector3.one)
+                         * Matrix4x4.TRS(-centre, Quaternion.identity, Vector3.one);
+
+            // drawn pointing right, centred a little left so the rays fit
+            float x0 = centre.x - length * 0.55f, cy = centre.y;
+            float handleH = length * 0.24f, headH = length * 0.4f;
+            HudTheme.Fill(new Rect(x0, cy - handleH / 2f, length * 0.62f, handleH), body);                      // handle
+            HudTheme.Fill(new Rect(x0 + length * 0.18f, cy - handleH / 2f - 2f * s, length * 0.1f, 2f * s), body); // button
+            HudTheme.Fill(new Rect(x0 + length * 0.62f, cy - headH / 2f, length * 0.26f, headH), body);         // head
+            HudTheme.Fill(new Rect(x0 + length * 0.88f, cy - headH * 0.42f, length * 0.06f, headH * 0.84f), lens); // lens
+            // grip lines on the handle
+            for (int i = 0; i < 3 && !shadow; i++)
+                HudTheme.Fill(new Rect(x0 + length * (0.08f + i * 0.12f), cy - handleH / 2f, Mathf.Max(1f, 1.5f * s), handleH),
+                    new Color(0f, 0f, 0f, 0.35f));
+
+            if (lit && !shadow)
+            {
+                // three short beam rays fanning out from the lens
+                Vector2 from = new Vector2(x0 + length * 1.0f, cy);
+                for (int i = -1; i <= 1; i++)
+                {
+                    float rayAngle = i * 22f;
+                    Vector2 dir = new Vector2(Mathf.Cos(rayAngle * Mathf.Deg2Rad), Mathf.Sin(rayAngle * Mathf.Deg2Rad));
+                    Vector2 mid = from + dir * length * 0.2f;
+                    Bar(mid, Mathf.Max(2f, 2.5f * s), length * 0.26f, rayAngle + 90f, new Color(1f, 0.9f, 0.55f, 0.9f));
+                }
+            }
+
+            GUI.matrix = before;
+        }
+
+        /// <summary>A bar centred at `at`, `length` long along `angle` (0 = pointing up, clockwise).</summary>
+        private static void Bar(Vector2 at, float width, float length, float angle, Color color)
+        {
+            Matrix4x4 before = GUI.matrix;
+            GUI.matrix = before
+                         * Matrix4x4.TRS(at, Quaternion.Euler(0f, 0f, angle), Vector3.one)
+                         * Matrix4x4.TRS(-at, Quaternion.identity, Vector3.one);
+            HudTheme.Fill(new Rect(at.x - width / 2f, at.y - length / 2f, width, length), color);
+            GUI.matrix = before;
         }
 
         private void OnDestroy()
