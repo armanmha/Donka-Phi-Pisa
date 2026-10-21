@@ -1,3 +1,4 @@
+using DonkaPhiPisa.UI;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -105,40 +106,53 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         protected override void DrawGame(Rect area)
         {
+            float s = S;
             float t = Time.time - _phaseStart;
+
+            // the chant, then SHOOT!
             string header;
+            Color headerColor = HudTheme.Yellow;
             if (_phase == Phase.Countdown)
             {
                 int step = Mathf.Clamp(Mathf.FloorToInt(t / countdownTime * 3f), 0, 2);
-                header = new[] { "Rock...", "Paper...", "Scissors..." }[step];
+                header = new[] { "ROCK...", "PAPER...", "SCISSORS..." }[step];
             }
-            else header = "SHOOT!";
-            Label(new Rect(area.x, area.y - 4f, area.width, 24f), (_draws > 0 ? $"Draws: {_draws}     " : "") + header);
+            else { header = "SHOOT!"; headerColor = HudTheme.Red; }
+            BigLabel(new Rect(area.x, area.y - 6f * s, area.width, 44f * s), header, headerColor, 40f);
+            if (_draws > 0) Label(new Rect(area.x, area.y - 2f * s, 130f * s, 30f * s), $"Draws: {_draws}", true);
 
-            // three choices
-            const float box = 110f, gap = 16f;
+            // three cards: yours lights up green, his gets a red bar on top once revealed
+            float box = 160f * s, gap = 18f * s, cardH = 78f * s;
             float x0 = area.center.x - (box * 3f + gap * 2f) / 2f;
             for (int i = 0; i < 3; i++)
             {
-                Rect r = new Rect(x0 + i * (box + gap), area.y + 26f, box, 56f);
+                Rect r = new Rect(x0 + i * (box + gap), area.y + 48f * s, box, cardH);
                 bool mine = (int)_mine == i;
                 bool his = _phase == Phase.Reveal && (int)_his == i;
 
-                DrawRect(r, mine ? new Color(0.25f, 0.6f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.1f));
-                if (his) DrawRect(new Rect(r.x, r.y - 4f, r.width, 4f), new Color(1f, 0.3f, 0.25f));
-                Label(new Rect(r.x, r.y + 4f, r.width, 24f), HandNames[i]);
-                Label(new Rect(r.x, r.y + 30f, r.width, 20f), $"[{i + 1}]", true);
+                HudTheme.Slot(r, mine);
+                if (mine) HudTheme.RoundedOutline(r, HudTheme.Green);
+                if (his) HudTheme.Rounded(new Rect(r.x + 8f * s, r.y - 7f * s, r.width - 16f * s, 6f * s), HudTheme.Red);
+                BigLabel(new Rect(r.x, r.y + 6f * s, r.width, 38f * s), HandNames[i], mine ? HudTheme.Green : HudTheme.White, 30f);
+                Label(new Rect(r.x, r.y + 44f * s, r.width, 26f * s), $"[{i + 1}]", true);
             }
 
-            string bottom;
-            if (_phase == Phase.Countdown) bottom = _mine == Hand.None ? "Pick now!" : $"You: {HandNames[(int)_mine]}";
+            // what you picked / how it went
+            float y = area.y + 48f * s + cardH + 14f * s;
+            if (_phase == Phase.Countdown)
+            {
+                if (_mine == Hand.None) BigLabel(new Rect(area.x, y, area.width, 34f * s), "PICK NOW!", HudTheme.Orange, 28f);
+                else Label(new Rect(area.x, y, area.width, 34f * s), $"You: {HandNames[(int)_mine]}");
+            }
             else
             {
                 string you = _mine == Hand.None ? "nothing" : HandNames[(int)_mine];
                 int r = Result();
-                bottom = $"You: {you}   vs   Him: {HandNames[(int)_his]}   -   " + (r > 0 ? "YOU WIN" : r < 0 ? "YOU LOSE" : "DRAW");
+                string verdict = r > 0 ? "YOU WIN" : r < 0 ? "YOU LOSE" : "DRAW";
+                Color verdictColor = r > 0 ? HudTheme.Green : r < 0 ? HudTheme.Red : HudTheme.Yellow;
+                Label(new Rect(area.x, y - 2f * s, area.width, 30f * s), $"You: {you}   vs   Him: {HandNames[(int)_his]}", true);
+                BigLabel(new Rect(area.x, y + 22f * s, area.width, 36f * s), verdict, verdictColor, 32f);
             }
-            Label(new Rect(area.x, area.y + 92f, area.width, 24f), bottom, true);
         }
     }
 }

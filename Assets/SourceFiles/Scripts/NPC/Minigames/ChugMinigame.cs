@@ -1,4 +1,5 @@
 using DonkaPhiPisa.Consumables;
+using DonkaPhiPisa.UI;
 using UnityEngine;
 
 namespace DonkaPhiPisa.NPC.Minigames
@@ -65,15 +66,24 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         protected override void DrawGame(Rect area)
         {
-            Label(new Rect(area.x, area.y, 80f, 24f), "Cup", true);
-            DrawBar(new Rect(area.x + 70f, area.y + 4f, area.width - 70f, 18f), _drink, new Color(0.95f, 0.25f, 0.25f));
+            float s = S;
+            float labelW = 90f * s, barH = 22f * s;
 
-            Label(new Rect(area.x, area.y + 34f, 80f, 24f), "Gag", true);
-            Color gagColor = Color.Lerp(new Color(0.4f, 0.9f, 0.4f), new Color(1f, 0.2f, 0.1f), _gag);
-            DrawBar(new Rect(area.x + 70f, area.y + 38f, area.width - 70f, 18f), _gag, gagColor);
+            // time left, top right
+            float left = Mathf.Max(0f, timeLimit - PlayTime);
+            BigLabel(new Rect(area.xMax - 120f * s, area.y - 4f * s, 120f * s, 40f * s), $"{left:0.0}s", left < 3f ? HudTheme.Red : HudTheme.White, 34f);
 
-            Label(new Rect(area.x, area.y + 72f, area.width, 24f), _holding ? "*glug glug glug*" : "(breathing)");
-            Label(new Rect(area.x, area.y + 98f, area.width, 20f), $"{Mathf.Max(0f, timeLimit - PlayTime):0.0}s", true);
+            // the cup (beer-coloured) and the gag meter (green to red)
+            BigLabel(new Rect(area.x, area.y + 36f * s, labelW, 30f * s), "CUP", HudTheme.Yellow, 26f);
+            DrawBar(new Rect(area.x + labelW, area.y + 41f * s, area.width - labelW, barH), _drink, HudTheme.Yellow);
+
+            Color gagColor = Color.Lerp(HudTheme.Green, HudTheme.Red, _gag);
+            BigLabel(new Rect(area.x, area.y + 80f * s, labelW, 30f * s), "GAG", gagColor, 26f);
+            DrawBar(new Rect(area.x + labelW, area.y + 85f * s, area.width - labelW, barH), _gag, gagColor);
+
+            Label(new Rect(area.x, area.y + 124f * s, area.width, 30f * s), _holding ? "*glug glug glug*" : "(catching your breath)");
+
+            Keys(area.yMax - 32f * s, "Hold Space", "Chug", "Let go", "Breathe");
         }
     }
 }

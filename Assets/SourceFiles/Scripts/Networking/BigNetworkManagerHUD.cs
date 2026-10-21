@@ -34,7 +34,7 @@ namespace DonkaPhiPisa.Networking
             // once you're in a game (host or client), the pause menu (Esc) has Leave Game, so this board hides.
             // A dedicated "Server Only" has no player and no pause menu, so it keeps the board and its Stop button.
             bool inGame = NetworkClient.isConnected && NetworkClient.ready;
-            if (inGame) return;
+            if (inGame || SettingsMenu.IsOpen) return;
 
             // scale everything (buttons, text, spacing) together, relative to a 1080p screen
             float s = scale * MenuTheme.MenuScale;
@@ -104,6 +104,8 @@ namespace DonkaPhiPisa.Networking
                     manager.StartServer();
 
                 GUILayout.Space(8);
+                if (GUILayout.Button("Settings", _button))
+                    SettingsMenu.Open();
                 if (GUILayout.Button("Exit Game", _button))
                     PauseMenu.QuitGame();
             }

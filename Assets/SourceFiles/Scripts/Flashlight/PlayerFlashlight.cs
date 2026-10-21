@@ -465,20 +465,27 @@ namespace DonkaPhiPisa.Flashlight
         {
             if (!isLocalPlayer || !CanUse || IsDead) return;
 
-            // R.E.P.O.-style row under the health number: battery icon, "85 /100", and the state next to it
+            // a wooden board in the bottom-right corner, mirroring the health paddle in the bottom-left
             float s = HudTheme.Scale;
-            Color color = charge < flickerBelow ? HudTheme.Red : charge < dimBelow ? HudTheme.Orange : HudTheme.Yellow;
-            if (!isOn && chargingAt == null) color.a = 0.6f; // dimmer while the light is off
-            Rect row = HudTheme.Stat(1, HudTheme.Icon.Battery, Mathf.RoundToInt(charge * 100f), 100, color, charge);
+            float w = 270f * s, h = 86f * s, margin = 20f * s;
+            Rect panel = new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
+            HudTheme.Panel(panel);
+            Rect inner = HudTheme.Inset(panel, 14f * s);
 
+            // title, state, percentage
             string state = chargingAt != null ? "CHARGING" : isOn ? "ON" : "OFF";
-            Color stateColor = chargingAt != null ? HudTheme.Green : isOn ? HudTheme.White : HudTheme.WhiteDim;
-            HudTheme.Text(new Rect(row.xMax + 14f * s, row.y + 8f * s, 140f * s, row.height), state,
-                HudTheme.Heading(22f, TextAnchor.MiddleLeft), stateColor, 0.1f);
+            Color stateColor = chargingAt != null ? HudTheme.Yellow : isOn ? HudTheme.Green : HudTheme.WhiteDim;
+            GUIStyle titleStyle = HudTheme.Heading(22f, TextAnchor.UpperLeft);
+            HudTheme.Text(new Rect(inner.x, inner.y, inner.width, 28f * s), "FLASHLIGHT", titleStyle, HudTheme.White);
+            float titleWidth = HudTheme.Width("FLASHLIGHT", titleStyle);
+            HudTheme.Text(new Rect(inner.x + titleWidth + 10f * s, inner.y + 3f * s, 120f * s, 26f * s), state,
+                HudTheme.Heading(17f, TextAnchor.UpperLeft), stateColor);
+            HudTheme.Text(new Rect(inner.x, inner.y, inner.width, 28f * s), $"{Mathf.RoundToInt(charge * 100f)}%",
+                HudTheme.Heading(22f, TextAnchor.UpperRight), HudTheme.White);
 
-            // small key hints under it
-            int batteries = _inventory.CountOf(batteryItemId);
-            HudTheme.Prompts(row.x + 2f * s, row.yMax + 2f * s, 22f, TextAnchor.MiddleLeft, "F", "Light", "R", $"Battery x{batteries}");
+            // battery bar: bone when healthy, amber when dimming, rust when about to die
+            Color fill = charge < flickerBelow ? HudTheme.Red : charge < dimBelow ? HudTheme.Yellow : HudTheme.White;
+            HudTheme.Bar(new Rect(inner.x, inner.y + 36f * s, inner.width, 16f * s), charge, fill);
         }
 
         private void OnDestroy()
