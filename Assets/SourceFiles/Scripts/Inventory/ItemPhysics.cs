@@ -13,10 +13,16 @@ namespace DonkaPhiPisa.Inventory
     [AddComponentMenu("Donka Phi Pisa/Item Physics")]
     public class ItemPhysics : MonoBehaviour
     {
-        /// <summary>An item this heavy (kg) falls with normal gravity.</summary>
+        /// <summary>
+        /// Multiplies every item's gravity. Real-world gravity looks floaty in games; 1.6 makes drops snappier.
+        /// Raise for faster falls, lower for floatier ones.
+        /// </summary>
+        public const float FallSpeed = 1.6f;
+
+        /// <summary>An item this heavy (kg) falls with normal gravity (times FallSpeed).</summary>
         public const float NormalWeight = 0.5f;
         /// <summary>Gravity multiplier for a weightless item...</summary>
-        public const float LightestGravity = 0.55f;
+        public const float LightestGravity = 0.7f;
         /// <summary>...and for anything this heavy (kg) or heavier.</summary>
         public const float HeavyWeight = 3f;
         public const float HeaviestGravity = 1.6f;
@@ -54,7 +60,7 @@ namespace DonkaPhiPisa.Inventory
         private void FixedUpdate()
         {
             if (_body.isKinematic) return;
-            _body.AddForce(Physics.gravity * _gravityScale, ForceMode.Acceleration);
+            _body.AddForce(Physics.gravity * (_gravityScale * FallSpeed), ForceMode.Acceleration);
         }
     }
 }
