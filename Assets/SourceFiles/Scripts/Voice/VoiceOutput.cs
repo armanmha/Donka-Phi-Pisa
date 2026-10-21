@@ -14,7 +14,7 @@ namespace DonkaPhiPisa.Voice
         private readonly int _startThreshold, _maxLatency;
         private readonly object _lock = new object();
 
-        public VoiceJitterBuffer(int sampleRate, float startDelaySeconds = 0.06f, float maxLatencySeconds = 0.3f)
+        public VoiceJitterBuffer(int sampleRate, float startDelaySeconds = 0.12f, float maxLatencySeconds = 0.5f)
         {
             _buf = new float[sampleRate * 2];
             _startThreshold = Mathf.RoundToInt(sampleRate * startDelaySeconds);

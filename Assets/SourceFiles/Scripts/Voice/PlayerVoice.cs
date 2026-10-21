@@ -17,7 +17,7 @@ namespace DonkaPhiPisa.Voice
     ///
     /// LOCAL PLAYER: records the microphone, decides whether you're talking (voice activation, or hold V in
     /// push-to-talk mode; press N to switch), warbles your voice if you're drunk, compresses it with Opus
-    /// (~24 kbps) and sends 20 ms packets to the server.
+    /// (~24 kbps, 48 kHz) and sends 20 ms packets to the server.
     /// SERVER: remembers how loud you are (the frat brother can hear you) and forwards each packet only to
     /// players within hearing range.
     /// EVERYONE ELSE: decodes it and plays it in 3D from your head, muffled if a wall is in the way.
@@ -48,7 +48,9 @@ namespace DonkaPhiPisa.Voice
             set { PlayerPrefs.SetInt(PrefPushToTalk, value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
-        private const int SampleRate = 24000;          // Opus rate we encode at (good for speech, light on CPU)
+        // Opus rate we encode at. Must NOT be 24000: the bundled Concentus 2.2.2 outputs silence/hiss instead of
+        // the voice at 24 kHz in its speech modes (tested). 48 kHz works and matches what mics record anyway.
+        private const int SampleRate = 48000;
         private const int FrameSize = SampleRate / 50; // 20 ms frames
         private const int MaxPacketBytes = 400;
 
@@ -159,6 +161,8 @@ namespace DonkaPhiPisa.Voice
 
         public override void OnStartLocalPlayer()
         {
+            // keep capturing/playing voice even if this window loses focus (otherwise Unity throttles or pauses)
+            Application.runInBackground = true;
             StartMicrophone();
             // push-to-talk is remembered per computer, so make it obvious when it's on
             if (PushToTalk) Toast("Push-to-talk is ON (hold V to talk). Press N for open mic.", 6f);
@@ -177,6 +181,7 @@ namespace DonkaPhiPisa.Voice
             {
                 if (KeyPressed(KeyMic)) CycleMicrophone();
                 if (KeyPressed(KeyDebug)) ShowDebugOverlay = !ShowDebugOverlay;
+                HandleTestKeys();
                 HandleModeToggle();
                 CaptureMicrophone();
             }
@@ -216,7 +221,7 @@ namespace DonkaPhiPisa.Voice
             _frameFill = 0;
             _micStartTime = Time.time;
             _micHasSignal = false;
-            Debug.Log($"[PlayerVoice] Using microphone '{_device}' at {_micRate} Hz.");
+            Debug.Log($"[PlayerVoice] Using microphone '{_device}' at {_micRate} Hz, {_micClip.channels} channel(s).");
 
             if (_encoder != null) return;
             _encoder = OpusCodecFactory.CreateEncoder(SampleRate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
@@ -355,12 +360,26 @@ namespace DonkaPhiPisa.Voice
         private void ReadMic(int offset, int count, int into)
         {
             if (count <= 0) return;
-            if (_readTemp.Length != count) _readTemp = new float[count];
+            // some USB mics record in stereo: GetData then returns interleaved L,R,L,R... so average to mono
+            int channels = Mathf.Max(1, _micClip.channels);
+            int need = count * channels;
+            if (_readTemp.Length != need) _readTemp = new float[need];
             _micClip.GetData(_readTemp, offset);
-            Array.Copy(_readTemp, 0, _micChunk, into, count);
+
+            if (channels == 1)
+            {
+                Array.Copy(_readTemp, 0, _micChunk, into, count);
+                return;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                float sum = 0f;
+                for (int c = 0; c < channels; c++) sum += _readTemp[i * channels + c];
+                _micChunk[into + i] = sum / channels;
+            }
         }
 
-        /// <summary>Streams mic audio at whatever rate the mic gives us down to 24 kHz (linear interpolation).</summary>
+        /// <summary>Streams mic audio at whatever rate the mic gives us to the voice rate, 48 kHz (linear interpolation).</summary>
         private void Resample(float[] src, int count)
         {
             if (count <= 0) return;
@@ -406,7 +425,9 @@ namespace DonkaPhiPisa.Voice
             {
                 if (talking && rms >= _effectiveThreshold)
                 {
-                    float desired = Mathf.Clamp(AgcTargetRms / Mathf.Max(rms, 1e-4f), 1f, maxAutoGain);
+                    // never boost so much that the mic's background hiss itself becomes audible static
+                    float hissLimit = Mathf.Max(1f, 0.01f / Mathf.Max(_noiseFloor, 1e-4f));
+                    float desired = Mathf.Clamp(AgcTargetRms / Mathf.Max(rms, 1e-4f), 1f, Mathf.Min(maxAutoGain, hissLimit));
                     _agcGain = Mathf.Lerp(_agcGain, desired, desired < _agcGain ? 0.5f : 0.05f); // duck fast, rise slowly
                 }
                 if (_agcGain > 1.001f)
@@ -417,6 +438,13 @@ namespace DonkaPhiPisa.Voice
             // always run the warble so the delay line stays continuous
             float drunk = drunkVoice ? DrunkEffects.LocalLevel * drunkWarble : 0f;
             if (drunk > 0.001f) Warble(_frame, drunk);
+
+            // F9 test: hear exactly what your mic records (after boost), before compression and networking
+            if (_monitorRaw)
+            {
+                EnsurePlayback();
+                _buffer.Write(_frame, FrameSize);
+            }
 
             _lastLevel = rms;
             IsTransmitting = talking;
@@ -650,7 +678,35 @@ namespace DonkaPhiPisa.Voice
 #endif
         }
 
-        private enum VoiceKey { Mode, Mic, Debug }
+        // ---------------- self tests (local player) ----------------
+
+        private bool _monitorRaw;
+
+        /// <summary>
+        /// F9: hear your raw mic (no compression, no network).
+        /// F10: hear yourself after Opus compression + decompression (no network).
+        /// If F9 is static, the mic/device is the problem. If F9 is clean but F10 is static, it's the codec.
+        /// If both are clean but other players hear static, it's the network/playback on their side.
+        /// </summary>
+        private void HandleTestKeys()
+        {
+            if (KeyPressed(VoiceKey.TestRaw))
+            {
+                _monitorRaw = !_monitorRaw;
+                if (_monitorRaw) hearMyself = false;
+                _hasLastSeq = false;
+                Toast(_monitorRaw ? "TEST: hearing your RAW mic (F9 to stop). Wear headphones." : "Raw mic test off", 4f);
+            }
+            if (KeyPressed(VoiceKey.TestCodec))
+            {
+                hearMyself = !hearMyself;
+                if (hearMyself) _monitorRaw = false;
+                _hasLastSeq = false;
+                Toast(hearMyself ? "TEST: hearing yourself through the voice codec (F10 to stop). Wear headphones." : "Codec test off", 4f);
+            }
+        }
+
+        private enum VoiceKey { Mode, Mic, Debug, TestRaw, TestCodec }
         private const VoiceKey KeyMode = VoiceKey.Mode, KeyMic = VoiceKey.Mic, KeyDebug = VoiceKey.Debug;
 
         private static bool KeyPressed(VoiceKey key)
@@ -662,6 +718,8 @@ namespace DonkaPhiPisa.Voice
             {
                 case VoiceKey.Mode: return k.nKey.wasPressedThisFrame;
                 case VoiceKey.Mic: return k.mKey.wasPressedThisFrame;
+                case VoiceKey.TestRaw: return k.f9Key.wasPressedThisFrame;
+                case VoiceKey.TestCodec: return k.f10Key.wasPressedThisFrame;
                 default: return k.f8Key.wasPressedThisFrame;
             }
 #else
@@ -669,6 +727,8 @@ namespace DonkaPhiPisa.Voice
             {
                 case VoiceKey.Mode: return Input.GetKeyDown(KeyCode.N);
                 case VoiceKey.Mic: return Input.GetKeyDown(KeyCode.M);
+                case VoiceKey.TestRaw: return Input.GetKeyDown(KeyCode.F9);
+                case VoiceKey.TestCodec: return Input.GetKeyDown(KeyCode.F10);
                 default: return Input.GetKeyDown(KeyCode.F8);
             }
 #endif
@@ -710,7 +770,8 @@ namespace DonkaPhiPisa.Voice
                 string mic = _micFailed ? "NO WORKING MIC" : $"'{_device}' {_micRate}Hz{(_micHasSignal ? "" : " (no signal yet)")}";
                 string level = new string('|', Mathf.Clamp(Mathf.RoundToInt(_lastLevel / 0.005f), 0, 40));
                 line = $"YOU  mic {mic}  {(PushToTalk ? "PTT(hold V)" : "open")}  level {_lastLevel:0.000} (needs {_effectiveThreshold:0.000}) boost x{_agcGain:0.0} {level}  " +
-                       $"{(IsTransmitting ? "SENDING" : "quiet")}  sent {_packetsSent}  heard-self {(hearMyself ? _packetsReceived.ToString() : "off")}";
+                       $"{(IsTransmitting ? "SENDING" : "quiet")}  sent {_packetsSent}  ch {(_micClip != null ? _micClip.channels : 0)}  " +
+                       $"test {(_monitorRaw ? "RAW MIC" : hearMyself ? "CODEC" : "off")} (F9 raw / F10 codec)";
             }
             else
             {
