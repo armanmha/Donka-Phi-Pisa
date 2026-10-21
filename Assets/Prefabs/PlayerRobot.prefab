@@ -2438,9 +2438,9 @@ MonoBehaviour:
   batteryLife: 150
   dimBelow: 0.3
   flickerBelow: 0.12
-  intensity: 6
-  range: 25
-  spotAngle: 55
+  intensity: 14
+  range: 35
+  spotAngle: 60
   color: {r: 1, g: 0.95, b: 0.82, a: 1}
   followSpeed: 14
   heldModelPrefab: {fileID: 3240345088093859573, guid: eafd54730ef614a2299b9f36c32d4356, type: 3}

@@ -55,9 +55,9 @@ namespace DonkaPhiPisa.Flashlight
         [Range(0f, 1f)] public float flickerBelow = 0.12f;
 
         [Header("Beam")]
-        public float intensity = 6f;
-        public float range = 25f;
-        [Range(10f, 120f)] public float spotAngle = 55f;
+        public float intensity = 14f;
+        public float range = 35f;
+        [Range(10f, 120f)] public float spotAngle = 60f;
         public Color color = new Color(1f, 0.95f, 0.82f);
 
         [Tooltip("How quickly the flashlight catches up with where you look. Lower = more lazy sway.")]
@@ -146,6 +146,7 @@ namespace DonkaPhiPisa.Flashlight
         private float _lastSentPitch;
         private float _nextPitchSend;
         private float _flickerUntil, _nextFlicker;
+        private float _hudSize; // 0 = compact (light off), 1 = full size (on or charging)
 
 
         /// <summary>Can the light be on right now? Always for the built-in tool, otherwise only while holding the item.</summary>
@@ -209,7 +210,7 @@ namespace DonkaPhiPisa.Flashlight
             _light.color = color;
             _light.range = range;
             _light.spotAngle = spotAngle;
-            _light.innerSpotAngle = spotAngle * 0.45f;
+            _light.innerSpotAngle = spotAngle * 0.55f; // a wider bright core, so the beam reads as strong
             // only your own beam casts shadows: cheaper, and it's the one that matters for the scares
             _light.shadows = isLocalPlayer ? LightShadows.Soft : LightShadows.None;
             _light.renderMode = LightRenderMode.ForcePixel;
@@ -465,27 +466,36 @@ namespace DonkaPhiPisa.Flashlight
         {
             if (!isLocalPlayer || !CanUse || IsDead) return;
 
+            // full size while the light is on or charging; shrinks and dims while it's off
+            if (Event.current.type == EventType.Repaint)
+                _hudSize = Mathf.MoveTowards(_hudSize, isOn || chargingAt != null ? 1f : 0f, Time.unscaledDeltaTime / 0.35f);
+            float k = Mathf.Lerp(0.82f, 1f, Mathf.SmoothStep(0f, 1f, _hudSize));
+
             // a wooden board in the bottom-right corner, mirroring the health paddle in the bottom-left
-            float s = HudTheme.Scale;
-            float w = 270f * s, h = 86f * s, margin = 20f * s;
+            float s = HudTheme.Scale * k;
+            float w = 270f * s, h = 86f * s, margin = 20f * HudTheme.Scale;
             Rect panel = new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
+
+            Color oldColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.9f, 1f, _hudSize));
             HudTheme.Panel(panel);
             Rect inner = HudTheme.Inset(panel, 14f * s);
 
             // title, state, percentage
             string state = chargingAt != null ? "CHARGING" : isOn ? "ON" : "OFF";
             Color stateColor = chargingAt != null ? HudTheme.Yellow : isOn ? HudTheme.Green : HudTheme.WhiteDim;
-            GUIStyle titleStyle = HudTheme.Heading(22f, TextAnchor.UpperLeft);
+            GUIStyle titleStyle = HudTheme.Heading(22f * k, TextAnchor.UpperLeft);
             HudTheme.Text(new Rect(inner.x, inner.y, inner.width, 28f * s), "FLASHLIGHT", titleStyle, HudTheme.White);
             float titleWidth = HudTheme.Width("FLASHLIGHT", titleStyle);
             HudTheme.Text(new Rect(inner.x + titleWidth + 10f * s, inner.y + 3f * s, 120f * s, 26f * s), state,
-                HudTheme.Heading(17f, TextAnchor.UpperLeft), stateColor);
+                HudTheme.Heading(17f * k, TextAnchor.UpperLeft), stateColor);
             HudTheme.Text(new Rect(inner.x, inner.y, inner.width, 28f * s), $"{Mathf.RoundToInt(charge * 100f)}%",
-                HudTheme.Heading(22f, TextAnchor.UpperRight), HudTheme.White);
+                HudTheme.Heading(22f * k, TextAnchor.UpperRight), HudTheme.White);
 
             // battery bar: bone when healthy, amber when dimming, rust when about to die
             Color fill = charge < flickerBelow ? HudTheme.Red : charge < dimBelow ? HudTheme.Yellow : HudTheme.White;
             HudTheme.Bar(new Rect(inner.x, inner.y + 36f * s, inner.width, 16f * s), charge, fill);
+            GUI.color = oldColor;
         }
 
         private void OnDestroy()
