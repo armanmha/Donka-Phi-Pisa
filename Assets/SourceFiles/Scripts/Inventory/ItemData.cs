@@ -29,6 +29,11 @@ namespace DonkaPhiPisa.Inventory
                  "and must be in the NetworkManager's 'Registered Spawnable Prefabs' list). Empty = can't be dropped.")]
         public GameObject worldPrefab;
 
+        [Header("Physics")]
+        [Tooltip("How heavy it is, in kg. Heavier items fall faster and harder when dropped (see ItemPhysics); " +
+                 "0.5 kg falls at normal gravity.")]
+        [Min(0.01f)] public float weight = 0.5f;
+
         [Header("Throwing (hold G to charge, release to shoot)")]
         [Tooltip("G shoots it where you're looking instead of setting it down. The world prefab needs a Rigidbody + NetworkRigidbodyReliable.")]
         public bool throwable;

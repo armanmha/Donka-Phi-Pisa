@@ -49,6 +49,9 @@ namespace DonkaPhiPisa.Inventory
 
         public override void OnStartServer()
         {
+            // walking into / stepping on items nudges them (host-side, works for every player)
+            if (GetComponent<PlayerItemPusher>() == null) gameObject.AddComponent<PlayerItemPusher>();
+
             slots.Clear();
             for (int i = 0; i < slotCount; i++)
                 slots.Add(new InventorySlot { itemId = "", count = 0 });
@@ -161,6 +164,13 @@ namespace DonkaPhiPisa.Inventory
                 return;
             }
 
+            // physics items leave your hand and fall (see ItemPhysics); others are set down on the floor
+            if (item.worldPrefab.GetComponent<Rigidbody>() != null)
+            {
+                DropWithPhysics(item);
+                return;
+            }
+
             // 2) where should it land?
             Vector3 position = FindDropPosition();
             Quaternion rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
@@ -227,6 +237,48 @@ namespace DonkaPhiPisa.Inventory
                 body.isKinematic = false;
                 body.linearVelocity = dir * Mathf.Lerp(item.minThrowSpeed, item.maxThrowSpeed, power);
                 body.angularVelocity = -Vector3.Cross(Vector3.up, Flat(dir)) * item.throwSpin; // backspin
+            }
+        }
+
+        [Header("Physics drop")]
+        [Tooltip("How far in front of you a dropped item leaves your hand (m).")]
+        public float handReach = 0.55f;
+        [Tooltip("A little forward push so it falls away from you, not onto your feet (m/s).")]
+        public float dropToss = 1.2f;
+
+        /// <summary>Server: one of the held item leaves the player's hand at chest height and falls under physics.</summary>
+        [Server]
+        private void DropWithPhysics(ItemData item)
+        {
+            Vector3 forward = Flat(transform.forward);
+            Vector3 chest = transform.position + Vector3.up * dropHeight;
+
+            // in front of you, but never inside a wall
+            float reach = handReach;
+            if (Physics.Raycast(chest, forward, out RaycastHit wall, handReach + 0.25f, ~0, QueryTriggerInteraction.Ignore) &&
+                wall.collider.GetComponentInParent<NetworkIdentity>() == null)
+                reach = Mathf.Max(0.05f, wall.distance - 0.25f);
+            Vector3 hand = chest + forward * reach;
+
+            if (!TryRemoveFromSlot(selectedSlot, 1)) return;
+
+            GameObject dropped = Instantiate(item.worldPrefab, hand, Quaternion.LookRotation(forward));
+            if (dropped.TryGetComponent(out WorldItem worldItem))
+            {
+                worldItem.item = item;
+                worldItem.amount = 1;
+            }
+            // prefab pivots sit at the bottom: put the item's middle in your hand
+            Renderer[] renderers = dropped.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0) dropped.transform.position += hand - renderers[0].bounds.center;
+
+            NetworkServer.Spawn(dropped);
+
+            if (dropped.TryGetComponent(out Rigidbody body))
+            {
+                body.isKinematic = false;
+                body.linearVelocity = forward * dropToss + Vector3.up * 0.4f;
+                body.angularVelocity = UnityEngine.Random.insideUnitSphere * 3f; // a little tumble
             }
         }
 
