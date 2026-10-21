@@ -24,7 +24,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         [Header("Drunk effect (pass or fail)")]
         [Range(0f, 1f)] public float intoxication = 0.7f;
-        public float effectDuration = 80f;
+        public float effectDuration = 42f; // + ~18 s fade (it is a stronger dose) = about 1:00 total
 
         private float _drink = 1f, _gag;
         private bool _holding;

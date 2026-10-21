@@ -54,7 +54,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
                 item.consumeVerb = "Chug";
                 item.consumeTime = 1.2f;
                 item.intoxication = 0.4f;
-                item.effectDuration = 80f; // + ~10 s fade = about 1:30 total
+                item.effectDuration = 50f; // + ~10 s fade = about 1:00 total
                 item.consumeMessage = "";
                 AssetDatabase.CreateAsset(item, assetPath);
             }
