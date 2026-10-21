@@ -28,6 +28,9 @@ namespace DonkaPhiPisa.Consumables
         /// <summary>Drinks since you were last sober. Synced so the HUD/others could show it later.</summary>
         [SyncVar] public int drinkCount;
 
+        /// <summary>Items you've ever consumed this match (never resets, not counting hazing chugs). Used by tutorial gates.</summary>
+        [SyncVar] public int itemsConsumed;
+
         private PlayerHealth _health;
         private bool _wasDead;
 
@@ -145,6 +148,7 @@ namespace DonkaPhiPisa.Consumables
 
             TargetConsumed(item.itemId);
             if (!string.IsNullOrEmpty(item.consumeMessage)) _inventory.TargetShowMessage(item.consumeMessage);
+            itemsConsumed++;
             if (item.intoxication > 0f) ServerRegisterDrink();
         }
 
