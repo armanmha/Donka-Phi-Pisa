@@ -468,8 +468,8 @@ namespace DonkaPhiPisa.Flashlight
 
             // full size while the light is on or charging; shrinks and dims while it's off
             if (Event.current.type == EventType.Repaint)
-                _hudSize = Mathf.MoveTowards(_hudSize, isOn || chargingAt != null ? 1f : 0f, Time.unscaledDeltaTime / 0.25f);
-            float k = Mathf.Lerp(0.6f, 1f, Mathf.SmoothStep(0f, 1f, _hudSize));
+                _hudSize = Mathf.MoveTowards(_hudSize, isOn || chargingAt != null ? 1f : 0f, Time.unscaledDeltaTime / 0.35f);
+            float k = Mathf.Lerp(0.82f, 1f, Mathf.SmoothStep(0f, 1f, _hudSize));
 
             // a wooden board in the bottom-right corner, mirroring the health paddle in the bottom-left
             float s = HudTheme.Scale * k;
@@ -477,7 +477,7 @@ namespace DonkaPhiPisa.Flashlight
             Rect panel = new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
 
             Color oldColor = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.8f, 1f, _hudSize));
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.9f, 1f, _hudSize));
             HudTheme.Panel(panel);
             Rect inner = HudTheme.Inset(panel, 14f * s);
 
