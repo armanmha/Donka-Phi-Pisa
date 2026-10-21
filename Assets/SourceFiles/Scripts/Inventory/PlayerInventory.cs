@@ -49,6 +49,9 @@ namespace DonkaPhiPisa.Inventory
 
         public override void OnStartServer()
         {
+            // walking into / stepping on items nudges them (host-side, works for every player)
+            if (GetComponent<PlayerItemPusher>() == null) gameObject.AddComponent<PlayerItemPusher>();
+
             slots.Clear();
             for (int i = 0; i < slotCount; i++)
                 slots.Add(new InventorySlot { itemId = "", count = 0 });
