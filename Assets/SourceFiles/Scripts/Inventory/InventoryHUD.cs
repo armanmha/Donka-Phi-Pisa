@@ -20,7 +20,19 @@ namespace DonkaPhiPisa.Inventory
         public float HotbarTop => Screen.height - (slotSize + BottomMargin) * HudTheme.Scale;
 
         /// <summary>Screen y just above the held item's name, for other HUDs' hints.</summary>
-        public float AboveHeldName => HotbarTop - 46f * HudTheme.Scale;
+        public float AboveHeldName => HotbarTop - 64f * HudTheme.Scale;
+
+        /// <summary>The whole hotbar row on screen (for the stamina bar that sits on top of it).</summary>
+        public Rect HotbarRect
+        {
+            get
+            {
+                float s = HudTheme.Scale;
+                int n = _inventory != null ? Mathf.Max(1, _inventory.slots.Count) : 4;
+                float width = n * slotSize * s + (n - 1) * slotSpacing * s;
+                return new Rect((Screen.width - width) / 2f, HotbarTop, width, slotSize * s);
+            }
+        }
 
         private const float BottomMargin = 20f;
 
@@ -104,7 +116,7 @@ namespace DonkaPhiPisa.Inventory
             // name of the held item above the hotbar (the keys are on the controls board, top-right)
             ItemData held = _inventory.SelectedItem;
             if (held != null)
-                HudTheme.Text(new Rect(0, y - 40f * s, Screen.width, 30f * s), held.displayName.ToUpperInvariant(), HudTheme.Heading(24f), HudTheme.White);
+                HudTheme.Text(new Rect(0, y - 58f * s, Screen.width, 30f * s), held.displayName.ToUpperInvariant(), HudTheme.Heading(24f), HudTheme.White);
         }
 
         private void DrawMessage()

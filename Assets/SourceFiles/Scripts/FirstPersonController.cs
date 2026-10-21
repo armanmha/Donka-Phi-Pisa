@@ -114,6 +114,11 @@ namespace StarterAssets
         /// but looking around still works. The ride moves the body itself.</summary>
         [HideInInspector] public bool IsRiding;
 
+        /// <summary>True while actually sprinting (Shift held, moving, and stamina allows it). Read by PlayerStamina.</summary>
+        [HideInInspector] public bool IsSprinting;
+
+        private DonkaPhiPisa.Health.PlayerStamina _stamina;
+
         private Vector2 MoveInput => InputLocked ? Vector2.zero : _input.move;
 
         // player
@@ -214,6 +219,7 @@ namespace StarterAssets
             if (IsRiding)
             {
                 // the donkey carries us: stand still in the saddle (look-around still runs in LateUpdate)
+                IsSprinting = false;
                 _input.jump = false;
                 _verticalVelocity = 0f;
                 if (_hasAnimator)
@@ -326,10 +332,15 @@ namespace StarterAssets
         {
             float targetSpeed;
 
+            // sprinting needs stamina (PlayerStamina); without that component it's unlimited, as before
+            if (_stamina == null) _stamina = GetComponent<DonkaPhiPisa.Health.PlayerStamina>();
+            bool canSprint = _stamina == null || _stamina.CanSprint;
+            IsSprinting = !IsCrouching && _input.sprint && !InputLocked && canSprint && MoveInput != Vector2.zero;
+
             if (IsCrouching) {
                 targetSpeed = CrouchSpeed;
             } else {
-                targetSpeed = (_input.sprint && !InputLocked) ? SprintSpeed : MoveSpeed;
+                targetSpeed = IsSprinting ? SprintSpeed : MoveSpeed;
             }
 
             if (MoveInput == Vector2.zero) targetSpeed = 0.0f;
