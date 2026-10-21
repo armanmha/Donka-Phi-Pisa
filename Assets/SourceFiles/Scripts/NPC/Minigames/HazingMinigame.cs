@@ -73,6 +73,9 @@ namespace DonkaPhiPisa.NPC.Minigames
         protected virtual void OnBegin() { }
         protected abstract void Tick(float dt);
         protected abstract void DrawGame(Rect area);
+
+        /// <summary>Height of the play panel (before UI scaling). Override for a minigame that needs more room.</summary>
+        protected virtual float PanelHeight => 260f;
         protected virtual void OnFinished(bool success) { }
 
         protected void Finish(bool success)
@@ -142,7 +145,7 @@ namespace DonkaPhiPisa.NPC.Minigames
                     HudTheme.Body(26f), new Color(1f, 0.78f, 0.72f), 0.1f);
 
             // the play area: a soft dark panel in the lower middle, above the hotbar
-            float w = 640f * s, h = 260f * s;
+            float w = 640f * s, h = PanelHeight * s;
             Rect panel = new Rect((Screen.width - w) / 2f, Screen.height - h - 140f * s, w, h);
             HudTheme.Panel(panel);
             Rect area = HudTheme.Inset(panel, 22f * s);

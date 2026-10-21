@@ -22,5 +22,5 @@ MonoBehaviour:
   consumeVerb: Chug
   consumeTime: 1.2
   intoxication: 0.4
-  effectDuration: 80
+  effectDuration: 50
   consumeMessage: 

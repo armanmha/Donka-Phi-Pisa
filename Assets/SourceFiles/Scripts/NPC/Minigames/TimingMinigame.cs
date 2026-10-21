@@ -17,7 +17,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         [Header("Goal")]
         public int pushUpsToWin = 5;
-        public int maxMisses = 2;
+        public int maxMisses = 3;
 
         [Header("Needle")]
         [Tooltip("Needle speed for the first push-up, in degrees per second (DbD is roughly 330).")]
@@ -128,10 +128,15 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         // ---------------- drawing ----------------
 
+        /// <summary>Size of the wheel on screen (before UI scaling).</summary>
+        public float wheelSize = 210f;
+
+        protected override float PanelHeight => wheelSize + 110f; // room for the wheel plus the "Space" hint below it
+
         protected override void DrawGame(Rect area)
         {
             float s = S;
-            float size = 150f * s;
+            float size = wheelSize * s;
             Vector2 center = new Vector2(area.center.x, area.y + size * 0.5f + 4f * s);
             Rect wheelRect = new Rect(center.x - size / 2f, center.y - size / 2f, size, size);
 

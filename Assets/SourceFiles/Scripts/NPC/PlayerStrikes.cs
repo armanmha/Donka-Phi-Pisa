@@ -24,7 +24,7 @@ namespace DonkaPhiPisa.NPC
     public class PlayerStrikes : NetworkBehaviour
     {
         [Tooltip("Boxes on the card. Filling them all gets you dropped.")]
-        [Range(1, 10)] public int maxStrikes = 10;
+        [Range(1, 10)] public int maxStrikes = 4;
 
         [Tooltip("Filling the card kills you (revive with the paddle as usual) and gives you a fresh card.")]
         public bool dropWhenFull = true;
@@ -116,6 +116,9 @@ namespace DonkaPhiPisa.NPC
         /// `crossed` boxes already have an X; box number `crossed` gets a new X drawn `newX` (0..1) of the way.
         /// `lastStrike` scribbles LAST STRIKE across the corner; `stamp` (0..1) slams DROPPED across it.
         /// </summary>
+        /// <summary>Largest a strike box gets on the card (card units, card is 520 wide).</summary>
+        private const float MaxBoxSize = 150f;
+
         public static void DrawCard(Vector2 centre, float width, float tilt, int boxes, int crossed, float newX,
             int pledgeNumber, bool lastStrike, float stamp)
         {
@@ -151,17 +154,24 @@ namespace DonkaPhiPisa.NPC
             DrawInk(new Rect(card.x + 30f * u, card.y + 76f * u, 200f * u, 26f * u), "NAME", HudTheme.Body(19f * u / HudTheme.Scale, TextAnchor.UpperLeft), Ink);
             HudTheme.Fill(new Rect(card.x + 30f * u, card.y + 102f * u, card.width - 60f * u, Mathf.Max(1f, 2f * u)), Ink);
 
-            // boxes: up to 5 per row
+            // boxes: up to 5 per row, as big as fits in the space under the NAME line (fewer boxes = bigger boxes)
             int columns = Mathf.Min(5, boxes);
             int rows = Mathf.CeilToInt(boxes / (float)columns);
-            float box = 64f * u, gap = 18f * u;
+            float gap = 22f * u;
+            float areaTop = card.y + 120f * u, areaBottom = card.yMax - 18f * u;
+            float areaWidth = card.width - 60f * u, areaHeight = areaBottom - areaTop;
+            float box = Mathf.Min(
+                (areaWidth - (columns - 1) * gap) / columns,
+                (areaHeight - (rows - 1) * gap * 0.8f) / rows,
+                MaxBoxSize * u);
             float gridWidth = columns * box + (columns - 1) * gap;
-            float gx = card.center.x - gridWidth / 2f, gy = card.y + 124f * u;
+            float gridHeight = rows * box + (rows - 1) * gap * 0.8f;
+            float gx = card.center.x - gridWidth / 2f, gy = areaTop + (areaHeight - gridHeight) / 2f;
             for (int i = 0; i < boxes; i++)
             {
                 int row = i / columns, col = i % columns;
                 Rect r = new Rect(gx + col * (box + gap), gy + row * (box + gap * 0.8f), box, box);
-                HudTheme.Border(r, Ink, Mathf.Max(2f, 3.5f * u));
+                HudTheme.Border(r, Ink, Mathf.Max(2f, box * 0.055f));
 
                 float x = i < crossed ? 1f : i == crossed ? newX : 0f;
                 if (x > 0f) DrawX(r, x, i, u);
@@ -306,7 +316,7 @@ namespace DonkaPhiPisa.NPC
             Random.state = saved;
 
             float first = Mathf.Clamp01(progress * 2f), second = Mathf.Clamp01(progress * 2f - 1f);
-            float thick = 9f * u, length = box.width * 1.12f;
+            float thick = Mathf.Max(9f * u, box.width * 0.14f), length = box.width * 1.12f; // thicker X on bigger boxes
             Vector2 c = box.center;
 
             if (first > 0f) Stroke(c, 45f + wobbleA, length, first, thick);
