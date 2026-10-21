@@ -42,6 +42,7 @@ namespace DonkaPhiPisa.NPC
             Component c = source.component;
             if (c == null) return false;
             if (c is Collider col && col.isTrigger) return true;
+            if (c.GetComponentInParent<NavMeshIgnore>() != null) return true;
             return c.GetComponentInParent<NetworkIdentity>() != null;
         }
 

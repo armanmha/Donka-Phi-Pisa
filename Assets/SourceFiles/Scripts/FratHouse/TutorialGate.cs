@@ -1,0 +1,58 @@
+using DonkaPhiPisa.Consumables;
+using DonkaPhiPisa.NPC;
+using Mirror;
+using UnityEngine;
+
+namespace DonkaPhiPisa.FratHouse
+{
+    /// <summary>
+    /// A tutorial door that stays shut until YOU have done the step before it (here: consumed an item, i.e.
+    /// chugged a Jungle Juice). Each player's own game decides, so the door blocks you until you've done it,
+    /// even if a teammate already has. (They'll look like they walk through it on your screen; that's expected.)
+    /// NPCs ignore it. Put it on the hinge side of a doorway; the "hinge" child swings open.
+    /// </summary>
+    [RequireComponent(typeof(NavMeshIgnore))]
+    [AddComponentMenu("Donka Phi Pisa/Tutorial Gate")]
+    public class TutorialGate : MonoBehaviour
+    {
+        [Tooltip("The part that swings open (its children are the door).")]
+        public Transform hinge;
+        [Tooltip("Degrees the door swings when it opens.")]
+        public float openAngle = -95f;
+        public float openTime = 0.8f;
+
+        [Tooltip("Consumed items you need before it opens.")]
+        [Min(1)] public int itemsRequired = 1;
+
+        [Tooltip("Shown when you walk up to it while it's locked.")]
+        public string lockedMessage = "Locked. Chug your Jungle Juice first (kitchen).";
+        public float messageRange = 2.5f;
+
+        private PlayerConsumer _local;
+        private bool _open;
+        private float _t;
+        private GUIStyle _style;
+
+        private void Update()
+        {
+            if (_local == null && NetworkClient.localPlayer != null)
+                _local = NetworkClient.localPlayer.GetComponentInChildren<PlayerConsumer>();
+
+            if (!_open && _local != null && _local.itemsConsumed >= itemsRequired) _open = true;
+
+            _t = Mathf.MoveTowards(_t, _open ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, openTime));
+            if (hinge != null) hinge.localRotation = Quaternion.Euler(0f, openAngle * Mathf.SmoothStep(0f, 1f, _t), 0f);
+        }
+
+        private void OnGUI()
+        {
+            if (_open || _local == null) return;
+            Vector3 door = hinge != null ? hinge.position : transform.position;
+            if (Vector3.Distance(_local.transform.position, door) > messageRange) return;
+
+            _style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
+            _style.normal.textColor = new Color(1f, 0.85f, 0.7f);
+            GUI.Label(new Rect(0f, Screen.height * 0.5f + 90f, Screen.width, 26f), lockedMessage, _style);
+        }
+    }
+}
