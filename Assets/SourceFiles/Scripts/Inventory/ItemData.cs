@@ -29,6 +29,20 @@ namespace DonkaPhiPisa.Inventory
                  "and must be in the NetworkManager's 'Registered Spawnable Prefabs' list). Empty = can't be dropped.")]
         public GameObject worldPrefab;
 
+        [Header("Throwing (hold G to charge, release to shoot)")]
+        [Tooltip("G shoots it where you're looking instead of setting it down. The world prefab needs a Rigidbody + NetworkRigidbodyReliable.")]
+        public bool throwable;
+        [Tooltip("Speed of a quick tap (m/s).")]
+        public float minThrowSpeed = 4f;
+        [Tooltip("Speed of a fully charged shot (m/s).")]
+        public float maxThrowSpeed = 13f;
+        [Tooltip("Seconds of holding G to reach full power.")]
+        [Min(0.05f)] public float chargeTime = 0.9f;
+        [Tooltip("Extra upward aim so it flies in an arc, like a shot (0 = straight where you look).")]
+        [Range(0f, 1f)] public float throwArc = 0.15f;
+        [Tooltip("Backspin on release (radians/s).")]
+        public float throwSpin = 8f;
+
         [Header("Consuming (hold F)")]
         [Tooltip("Can the player eat/drink this from the hotbar?")]
         public bool consumable;

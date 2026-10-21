@@ -7,9 +7,10 @@ using UnityEngine;
 namespace DonkaPhiPisa.Items.EditorTools
 {
     /// <summary>
-    /// Tools > Donka Phi Pisa > Items > Basketball. A plain inventory item for now (pick up with E, drop with G),
-    /// shown as a placeholder orange ball. No special behaviour yet; swap the "Model (placeholder)" child for the
-    /// real model later. Safe to run more than once.
+    /// Tools > Donka Phi Pisa > Items > Basketball. Pick it up with E; hold G to charge and let go to shoot it
+    /// where you're looking. It's a real physics ball (bounces, rolls), simulated by the host and synced to everyone.
+    /// Placeholder orange ball for now: swap the "Model (placeholder)" child for the real model later.
+    /// Safe to run more than once (it also upgrades an older Basketball prefab).
     /// </summary>
     public static class BasketballSetupMenu
     {
@@ -63,11 +64,18 @@ namespace DonkaPhiPisa.Items.EditorTools
                 item.description = "A basketball. Doesn't do anything yet.";
                 AssetDatabase.CreateAsset(item, assetPath);
             }
-            if (item.worldPrefab == null)
-            {
-                item.worldPrefab = BuildPrefab(item);
-                EditorUtility.SetDirty(item);
-            }
+            if (item.worldPrefab == null) item.worldPrefab = BuildPrefab(item);
+
+            // shooting settings (G)
+            item.throwable = true;
+            item.minThrowSpeed = 4f;
+            item.maxThrowSpeed = 13f;
+            item.chargeTime = 0.9f;
+            item.throwArc = 0.15f;
+            item.throwSpin = 8f;
+            EditorUtility.SetDirty(item);
+
+            AddPhysics($"{PrefabFolder}/{ItemName}_Dropped.prefab");
             AssetDatabase.SaveAssets();
             return item;
         }
@@ -97,6 +105,71 @@ namespace DonkaPhiPisa.Items.EditorTools
             Object.DestroyImmediate(root);
             Debug.Log($"[Basketball] Created {path}.");
             return prefab;
+        }
+
+        /// <summary>Rigidbody + bouncy collider + NetworkRigidbodyReliable (host simulates, everyone sees it).</summary>
+        private static void AddPhysics(string prefabPath)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (root == null) return;
+            try
+            {
+                bool changed = false;
+                if (!root.TryGetComponent(out Rigidbody body))
+                {
+                    body = root.AddComponent<Rigidbody>();
+                    changed = true;
+                }
+                body.mass = 0.62f;                 // a real basketball
+                body.linearDamping = 0.05f;
+                body.angularDamping = 0.3f;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; // fast shots don't pass through walls
+
+                if (root.GetComponent<NetworkRigidbodyReliable>() == null)
+                {
+                    // replaces a plain NetworkTransform if there is one
+                    foreach (NetworkTransformBase old in root.GetComponents<NetworkTransformBase>()) Object.DestroyImmediate(old, true);
+                    NetworkRigidbodyReliable sync = root.AddComponent<NetworkRigidbodyReliable>();
+                    sync.target = root.transform;
+                    sync.syncDirection = SyncDirection.ServerToClient;
+                    changed = true;
+                }
+
+                PhysicsMaterial bounce = GetOrCreateBounce();
+                foreach (Collider c in root.GetComponentsInChildren<Collider>())
+                {
+                    if (c.sharedMaterial == bounce) continue;
+                    c.sharedMaterial = bounce;
+                    changed = true;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                if (changed) Debug.Log("[Basketball] Prefab now has physics (Rigidbody, bounce, NetworkRigidbodyReliable).");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static PhysicsMaterial GetOrCreateBounce()
+        {
+            EnsureFolder(MaterialsFolder);
+            string path = $"{MaterialsFolder}/{ItemName}_Bounce.physicMaterial";
+            PhysicsMaterial m = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (m == null)
+            {
+                m = new PhysicsMaterial(ItemName + " bounce");
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.bounciness = 0.78f;
+            m.dynamicFriction = 0.5f;
+            m.staticFriction = 0.6f;
+            m.bounceCombine = PhysicsMaterialCombine.Maximum; // bouncy on any floor
+            m.frictionCombine = PhysicsMaterialCombine.Average;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>Mirror only spawns prefabs it knows about (needed when someone drops the ball).</summary>
