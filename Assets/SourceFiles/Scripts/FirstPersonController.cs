@@ -110,6 +110,10 @@ namespace StarterAssets
         /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
         [HideInInspector] public bool InputLocked;
 
+        /// <summary>When true the player is riding something (a donkey): no walking, jumping, crouching or gravity,
+        /// but looking around still works. The ride moves the body itself.</summary>
+        [HideInInspector] public bool IsRiding;
+
         private Vector2 MoveInput => InputLocked ? Vector2.zero : _input.move;
 
         // player
@@ -206,6 +210,21 @@ namespace StarterAssets
 
             // SPACE is used by minigames while locked; don't let it queue up a jump for afterwards
             if (InputLocked) _input.jump = false;
+
+            if (IsRiding)
+            {
+                // the donkey carries us: stand still in the saddle (look-around still runs in LateUpdate)
+                _input.jump = false;
+                _verticalVelocity = 0f;
+                if (_hasAnimator)
+                {
+                    _animator.SetFloat(_animIDSpeed, 0f);
+                    _animator.SetBool(_animIDGrounded, true);
+                    _animator.SetBool(_animIDJump, false);
+                    _animator.SetBool(_animIDFreeFall, false);
+                }
+                return;
+            }
 
             Crouch();
             JumpAndGravity();

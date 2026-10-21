@@ -213,6 +213,14 @@ namespace DonkaPhiPisa.UI
             new[] { "Esc", "Pause menu" },
         };
 
+        private static readonly string[][] DonkeyRows =
+        {
+            new[] { "E", "Get on / get off" },
+            new[] { "W", "Ride where you look" },
+            new[] { "A / D", "Turn" },
+            new[] { "Shift", "Gallop" },
+        };
+
         private static readonly string[][] MinigameRows =
         {
             new[] { "Space", "Push-ups: hit the zone" },
@@ -220,17 +228,23 @@ namespace DonkaPhiPisa.UI
             new[] { "1 2 3", "Rock, paper, scissors" },
         };
 
-        private void DrawControls(float s)
+        private void DrawControls(float menuScale)
         {
-            const float width = 400f;
+            // a bit smaller than the pause board, so the whole list fits on screen
+            float s = menuScale * 0.8f;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
+
+            const float width = 420f;
             float x = (Screen.width / s - width) / 2f;
-            float y = Screen.height / s * 0.08f;
+            float y = Screen.height / s * 0.04f;
             GUILayout.BeginArea(new Rect(x, y, width, 9999));
             GUILayout.BeginVertical(MenuTheme.Panel);
 
             GUILayout.Label("CONTROLS", MenuTheme.Title(40));
             Section("ON FOOT");
             foreach (string[] row in ControlRows) ControlRow(row[0], row[1]);
+            Section("RIDING A DONKEY");
+            foreach (string[] row in DonkeyRows) ControlRow(row[0], row[1]);
             Section("HAZING MINIGAMES");
             foreach (string[] row in MinigameRows) ControlRow(row[0], row[1]);
 
