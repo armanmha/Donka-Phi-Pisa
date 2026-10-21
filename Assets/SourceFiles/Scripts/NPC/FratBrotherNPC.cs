@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DonkaPhiPisa.NPC.Minigames;
+using DonkaPhiPisa.Voice;
 using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
@@ -47,6 +48,10 @@ namespace DonkaPhiPisa.NPC
         public float sprintNoiseRange = 18f;
         public float walkNoiseRange = 9f;
         public float crouchNoiseRange = 3f;
+        [Tooltip("Hears you talking (voice chat) from this far at a normal volume...")]
+        public float talkNoiseRange = 10f;
+        [Tooltip("...and from this far when you yell.")]
+        public float yellNoiseRange = 24f;
         [Tooltip("Within this distance he always knows where you are, even if you're silent and out of sight (breathing, footsteps on twigs).")]
         public float closeSenseRange = 6f;
         [Tooltip("How long he remembers where a player was, in seconds.")]
@@ -265,7 +270,7 @@ namespace DonkaPhiPisa.NPC
                 bool sees = d <= sightRange
                             && NPCVision.FlatAngle(transform.forward, pos - transform.position) <= sightAngle
                             && NPCVision.Clear(Eye, p.EyePosition);
-                bool hears = d <= NoiseRange(p.ServerSpeed) || d <= closeSenseRange || testMode;
+                bool hears = d <= NoiseRange(p.ServerSpeed) || d <= VoiceRange(p) || d <= closeSenseRange || testMode;
                 if (sees || hears) _known[p] = new Knowledge { position = pos, time = Time.time };
 
                 if (!busy && p.state == HazeState.None && d < closestSpotter && PlayerSeesMe(p, d))
@@ -284,6 +289,20 @@ namespace DonkaPhiPisa.NPC
             if (speed >= 1.4f) return walkNoiseRange;   // walking
             if (speed >= 0.3f) return crouchNoiseRange; // crouch-walking
             return 0f;                                  // standing still = silent
+        }
+
+        private readonly Dictionary<PlayerHazing, PlayerVoice> _voices = new Dictionary<PlayerHazing, PlayerVoice>();
+
+        /// <summary>How far away he can hear this player talking right now (0 if they're quiet).</summary>
+        private float VoiceRange(PlayerHazing p)
+        {
+            if (!_voices.TryGetValue(p, out PlayerVoice voice) || voice == null)
+            {
+                voice = p.GetComponent<PlayerVoice>();
+                _voices[p] = voice;
+            }
+            if (voice == null || !voice.ServerIsTalking) return 0f;
+            return Mathf.Lerp(talkNoiseRange, yellNoiseRange, voice.ServerLoudness);
         }
 
         /// <summary>Is this player looking at me with nothing in the way?</summary>
