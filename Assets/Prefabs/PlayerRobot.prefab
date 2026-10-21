@@ -1912,6 +1912,7 @@ GameObject:
   - component: {fileID: 6047214620953460382}
   - component: {fileID: 4941189995620029513}
   - component: {fileID: 3541315012416244433}
+  - component: {fileID: 5699940673575012821}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2301,7 +2302,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a5a6593a80ab594e98a0873f006b320, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.InventoryHUD
-  slotSize: 60
+  slotSize: 72
   slotSpacing: 8
   messageDuration: 2
 --- !u!114 &1455386900663798153
@@ -3372,3 +3373,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54060f875fbd413e8fe6a1bffdf379c2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &5699940673575012821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6de9526d8b364f46ad2fd98be902e226, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  maxStrikes: 10
+  dropWhenFull: 1
+  strikes: 0

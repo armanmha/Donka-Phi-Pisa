@@ -14,7 +14,7 @@ namespace DonkaPhiPisa.Health
     [RequireComponent(typeof(PlayerHealth))]
     public class PlayerHealthHUD : MonoBehaviour
     {
-        [Tooltip("Show the breaking pledge-paddle art in the bottom-left, as well as the holographic health number in the top-left.")]
+        [Tooltip("Show the breaking pledge-paddle art in the bottom-left. Off = just the HP number.")]
         public bool showPaddleArt = true;
 
         [Tooltip("Show blood on the paddle. Turn off for a clean version.")]
@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Health
         };
 
         private PlayerHealth _health;
+        private DonkaPhiPisa.NPC.PlayerStrikes _strikes;
         private Texture2D[] _bloody, _clean;
         private Texture2D _vignette, _white;
 
@@ -85,18 +86,9 @@ namespace DonkaPhiPisa.Health
                 if (spectator == null || !spectator.IsSpectating) DrawDeathScreen(scale);
                 return;
             }
-            if (showPaddleArt) DrawPaddle(stage, hit, scale);
-            DrawHealthStat(hit);
+            DrawPaddle(stage, hit, scale);
         }
 
-        /// <summary>Top-left "+ 26 /100": green when healthy, yellow when hurt, pulsing red when critical; jolts when hit.</summary>
-        private void DrawHealthStat(float hit)
-        {
-            float fraction = _health.Fraction;
-            Color color = fraction > 0.6f ? HudTheme.Green : fraction > 0.3f ? HudTheme.Yellow : HudTheme.Red;
-            if (fraction <= 0.2f) color.a = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
-            HudTheme.Stat(0, HudTheme.Icon.Health, _health.health, _health.maxHealth, color, shake: 6f * hit);
-        }
 
         // ---------------- pieces ----------------
 
@@ -123,10 +115,10 @@ namespace DonkaPhiPisa.Health
         private void DrawPaddle(int stage, float hit, float scale)
         {
             Texture2D tex = (showBlood ? _bloody : _clean)[stage];
-            if (tex == null) return;
+            bool art = showPaddleArt && tex != null;
 
             float w = paddleWidth * scale;
-            float h = w * tex.height / tex.width;
+            float h = art ? w * tex.height / tex.width : 0f;
             float x = margin * scale;
             float y = Screen.height - margin * scale - h;
 
@@ -138,8 +130,28 @@ namespace DonkaPhiPisa.Health
                 y += Random.Range(-shake, shake);
             }
 
-            GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.StretchToFill, true);
-            // the health number is shown holographically in the top-left (DrawHealthStat)
+            if (art) GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.StretchToFill, true);
+
+            // HP number right above the paddle: bone when healthy, amber when hurt, rust at critical
+            string hp = _health.health.ToString();
+            GUIStyle numberStyle = HudTheme.Heading(40f, TextAnchor.LowerLeft);
+            Color numberColor = stage >= 4 ? HudTheme.Red : stage >= 2 ? HudTheme.Yellow : HudTheme.White;
+            if (stage >= 4) numberColor.a = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f); // throbs at critical
+            Rect number = new Rect(x + 8f * scale, y - 48f * scale, 140f * scale, 48f * scale);
+            HudTheme.Text(number, hp, numberStyle, numberColor);
+            float numberWidth = HudTheme.Width(hp, numberStyle);
+            HudTheme.Text(new Rect(number.x + numberWidth + 8f * scale, number.y + 8f * scale, 60f * scale, 34f * scale),
+                $"/ {_health.maxHealth}", HudTheme.Body(19f, TextAnchor.LowerLeft), HudTheme.WhiteDim);
+
+            // strikes from failed hazing minigames (PlayerStrikes), once you have any
+            if (_strikes == null) _strikes = GetComponent<DonkaPhiPisa.NPC.PlayerStrikes>();
+            if (_strikes != null && _strikes.strikes > 0)
+            {
+                bool last = _strikes.strikes >= _strikes.maxStrikes - 1;
+                HudTheme.Text(new Rect(number.x, number.y - 22f * scale, 220f * scale, 24f * scale),
+                    last ? $"LAST STRIKE  {_strikes.strikes}/{_strikes.maxStrikes}" : $"STRIKES  {_strikes.strikes}/{_strikes.maxStrikes}",
+                    HudTheme.Heading(17f, TextAnchor.MiddleLeft), last ? HudTheme.Red : HudTheme.WhiteDim);
+            }
         }
 
         private void DrawDeathScreen(float scale)

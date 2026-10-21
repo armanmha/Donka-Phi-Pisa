@@ -60,6 +60,9 @@ namespace DonkaPhiPisa.Sound
         [Header("Overall")]
         [Range(0f, 1f)] public float masterVolume = 1f;
 
+        /// <summary>The player's Ambience Volume setting (0..1), applied on top of masterVolume.</summary>
+        public static float VolumeScale = 1f;
+
         private readonly List<AudioSource> _loopSources = new List<AudioSource>();
         private readonly List<AudioSource> _oneShotPool = new List<AudioSource>();
         private float _fade;
@@ -95,7 +98,7 @@ namespace DonkaPhiPisa.Sound
             foreach (Loop loop in loops)
             {
                 if (loop.clip == null) continue;
-                _loopSources[s++].volume = loop.volume * masterVolume * _fade;
+                _loopSources[s++].volume = loop.volume * masterVolume * VolumeScale * _fade;
             }
 
             if (Time.time >= _nextRandomAt)
@@ -126,7 +129,7 @@ namespace DonkaPhiPisa.Sound
             AudioSource source = GetPooledSource();
             source.transform.position = position;
             source.clip = pick.clip;
-            source.volume = pick.volume * masterVolume;
+            source.volume = pick.volume * masterVolume * VolumeScale;
             source.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
             source.maxDistance = Mathf.Max(distance.x, distance.y) * 1.5f;
             source.Play();

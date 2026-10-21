@@ -1,0 +1,327 @@
+using System.Collections.Generic;
+using DonkaPhiPisa.Health;
+using DonkaPhiPisa.UI;
+using Mirror;
+using StarterAssets;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.NPC
+{
+    /// <summary>
+    /// The pledge's strike card (issue #39): failing a hazing minigame earns a strike, crossed off on your
+    /// ΔΦΠ PLEDGE CARD in a short cutscene (drawn by HazingMinigame after "FAILED"). The second-to-last
+    /// strike is your LAST STRIKE; filling the card gets you DROPPED: you die (teammates can revive you
+    /// with your paddle) and start over on a fresh card. Health is still the paddle; strikes are separate.
+    ///
+    /// Hold TAB to look at your card any time.
+    ///
+    /// The SERVER counts strikes (listening to PlayerHazing.ServerMinigameFinished); the count is synced.
+    /// Lives on the "Robot" object next to PlayerHealth and PlayerHazing.
+    /// </summary>
+    public class PlayerStrikes : NetworkBehaviour
+    {
+        [Tooltip("Boxes on the card. Filling them all gets you dropped.")]
+        [Range(1, 10)] public int maxStrikes = 10;
+
+        [Tooltip("Filling the card kills you (revive with the paddle as usual) and gives you a fresh card.")]
+        public bool dropWhenFull = true;
+
+        /// <summary>Strikes on the card right now (synced).</summary>
+        [SyncVar] public int strikes;
+
+        private PlayerHealth _health;
+        private PlayerHazing _hazing;
+        private FirstPersonController _controller;
+        private float _peek; // 0 = card hidden below the screen, 1 = fully up (hold Tab)
+
+        private void Awake()
+        {
+            _health = GetComponent<PlayerHealth>();
+            _hazing = GetComponent<PlayerHazing>();
+            _controller = GetComponent<FirstPersonController>();
+        }
+
+        // ---------------- hold Tab to look at your card ----------------
+
+        private void Update()
+        {
+            if (!isLocalPlayer) return;
+            // not while paused or while a hazing minigame (with its own strike cutscene) is up
+            bool busy = PauseMenu.IsOpen || (_controller != null && _controller.InputLocked);
+            float target = TabHeld() && !busy ? 1f : 0f;
+            _peek = Mathf.MoveTowards(_peek, target, Time.deltaTime / 0.18f);
+        }
+
+        private void OnGUI()
+        {
+            if (!isLocalPlayer || _peek <= 0f) return;
+            float s = HudTheme.Scale;
+            float up = Mathf.SmoothStep(0f, 1f, _peek);
+            Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 200f * s, Screen.height * 0.6f, up));
+            DrawCard(centre, 520f * s, -3f, maxStrikes, strikes, 0f, PledgeNumber, strikes >= maxStrikes - 1, 0f);
+        }
+
+        private static bool TabHeld()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+#else
+            return Input.GetKey(KeyCode.Tab);
+#endif
+        }
+
+        public override void OnStartServer() => PlayerHazing.ServerMinigameFinished += OnMinigameFinished;
+
+        public override void OnStopServer() => PlayerHazing.ServerMinigameFinished -= OnMinigameFinished;
+
+        [Server]
+        private void OnMinigameFinished(PlayerHazing player, int minigame, bool success)
+        {
+            if (player != _hazing || success) return;
+
+            strikes = Mathf.Min(strikes + 1, maxStrikes);
+            if (strikes < maxStrikes || !dropWhenFull) return;
+
+            // card's full: you're dropped. Fresh card for when you're revived.
+            strikes = 0;
+            if (_health != null && !_health.isDead) _health.TakeDamage(_health.health);
+        }
+
+        /// <summary>This player's pledge number (1-4), the same on every screen (players sorted by network id).</summary>
+        public int PledgeNumber
+        {
+            get
+            {
+                var players = new List<PlayerHealth>(PlayerHealth.ClientPlayers);
+                players.RemoveAll(p => p == null);
+                players.Sort((a, b) => a.netId.CompareTo(b.netId));
+                int index = players.IndexOf(_health);
+                return index < 0 ? 1 : index + 1;
+            }
+        }
+
+        // =====================================================================
+        // Drawing the card (used by the strike cutscene)
+        // =====================================================================
+
+        private static readonly Color Paper = new Color(0.94f, 0.92f, 0.86f);
+        private static readonly Color Ink = new Color(0.16f, 0.14f, 0.13f);
+        private static readonly Color Marker = new Color(0.78f, 0.16f, 0.13f);
+
+        /// <summary>
+        /// Draws the pledge card centred at `centre`, `width` pixels wide, tilted by `tilt` degrees.
+        /// `crossed` boxes already have an X; box number `crossed` gets a new X drawn `newX` (0..1) of the way.
+        /// `lastStrike` scribbles LAST STRIKE across the corner; `stamp` (0..1) slams DROPPED across it.
+        /// </summary>
+        public static void DrawCard(Vector2 centre, float width, float tilt, int boxes, int crossed, float newX,
+            int pledgeNumber, bool lastStrike, float stamp)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float u = width / 520f; // card units: designed at 520 px wide
+            float height = 320f * u;
+            Rect card = new Rect(centre.x - width / 2f, centre.y - height / 2f, width, height);
+
+            Matrix4x4 oldMatrix = GUI.matrix;
+            RotateLocal(tilt, centre);
+
+            // shadow, paper, a faint grain, and a darker edge
+            HudTheme.Fill(new Rect(card.x + 8f * u, card.y + 10f * u, card.width, card.height), new Color(0f, 0f, 0f, 0.45f));
+            HudTheme.Fill(card, Paper);
+            HudTheme.Wood(card, new Color(0.55f, 0.5f, 0.42f, 0.12f));
+            HudTheme.Border(card, new Color(0.55f, 0.5f, 0.42f, 0.6f), Mathf.Max(1f, 2f * u));
+
+            // header: Paolo's three symbols (Donka, Phi, Pisa), then PLEDGE CARD, then the pledge's number
+            float symbol = 34f * u;
+            Rect header = new Rect(card.x + 30f * u, card.y + 22f * u, card.width - 60f * u, 44f * u);
+            float sx = header.x;
+            DrawDonka(new Rect(sx, header.y + 2f * u, symbol * 0.9f, symbol), Ink, u);
+            sx += symbol * 0.9f + 8f * u;
+            DrawPhi(new Rect(sx, header.y + 2f * u, symbol * 0.8f, symbol), Ink, u);
+            sx += symbol * 0.8f + 8f * u;
+            DrawPisa(new Rect(sx, header.y + 2f * u, symbol * 0.9f, symbol), Ink, u);
+            sx += symbol * 0.9f + 16f * u;
+            GUIStyle title = HudTheme.Heading(34f * u / HudTheme.Scale, TextAnchor.UpperLeft);
+            DrawInk(new Rect(sx, header.y, header.xMax - sx, header.height), "PLEDGE CARD", title, Ink);
+            DrawInk(header, $"No. {pledgeNumber:00}", HudTheme.Body(22f * u / HudTheme.Scale, TextAnchor.UpperRight), Ink);
+
+            // NAME line
+            DrawInk(new Rect(card.x + 30f * u, card.y + 76f * u, 200f * u, 26f * u), "NAME", HudTheme.Body(19f * u / HudTheme.Scale, TextAnchor.UpperLeft), Ink);
+            HudTheme.Fill(new Rect(card.x + 30f * u, card.y + 102f * u, card.width - 60f * u, Mathf.Max(1f, 2f * u)), Ink);
+
+            // boxes: up to 5 per row
+            int columns = Mathf.Min(5, boxes);
+            int rows = Mathf.CeilToInt(boxes / (float)columns);
+            float box = 64f * u, gap = 18f * u;
+            float gridWidth = columns * box + (columns - 1) * gap;
+            float gx = card.center.x - gridWidth / 2f, gy = card.y + 124f * u;
+            for (int i = 0; i < boxes; i++)
+            {
+                int row = i / columns, col = i % columns;
+                Rect r = new Rect(gx + col * (box + gap), gy + row * (box + gap * 0.8f), box, box);
+                HudTheme.Border(r, Ink, Mathf.Max(2f, 3.5f * u));
+
+                float x = i < crossed ? 1f : i == crossed ? newX : 0f;
+                if (x > 0f) DrawX(r, x, i, u);
+            }
+
+            // LAST STRIKE scribbled across the top-right corner
+            if (lastStrike)
+            {
+                Vector2 at = new Vector2(card.xMax - 120f * u, card.y - 6f * u);
+                Matrix4x4 before = GUI.matrix;
+                RotateLocal(6f, at);
+                HudTheme.Text(new Rect(at.x - 170f * u, at.y - 30f * u, 340f * u, 60f * u), "LAST STRIKE",
+                    HudTheme.Heading(46f * u / HudTheme.Scale), Marker);
+                GUI.matrix = before;
+            }
+
+            // DROPPED stamp: slams in big and settles
+            if (stamp > 0f)
+            {
+                float slam = Mathf.Lerp(2.2f, 1f, Mathf.Clamp01(stamp * 1.6f));
+                Color c = new Color(Marker.r, Marker.g, Marker.b, Mathf.Clamp01(stamp * 2f) * 0.9f);
+                Matrix4x4 before = GUI.matrix;
+                ScaleLocal(new Vector2(slam, slam), card.center);
+                RotateLocal(-14f, card.center);
+                Rect stampRect = new Rect(card.center.x - 210f * u, card.center.y - 50f * u, 420f * u, 100f * u);
+                HudTheme.Border(stampRect, c, Mathf.Max(3f, 6f * u));
+                HudTheme.Text(stampRect, "DROPPED", HudTheme.Heading(78f * u / HudTheme.Scale), c);
+                GUI.matrix = before;
+            }
+
+            GUI.matrix = oldMatrix;
+        }
+
+        // ---------------- Paolo's symbols, drawn as strokes in a cell (0..1 across and down) ----------------
+
+        /// <summary>DONKA: a delta whose sides carry on past the top into two donkey ears.</summary>
+        public static void DrawDonka(Rect cell, Color ink, float u)
+        {
+            float t = cell.height * 0.13f;
+            Line(cell, 0.04f, 0.94f, 0.96f, 0.94f, t, ink);  // base
+            Line(cell, 0.06f, 0.96f, 0.80f, 0.02f, t, ink);  // left side, on up into the right ear
+            Line(cell, 0.94f, 0.96f, 0.20f, 0.02f, t, ink);  // right side, on up into the left ear
+        }
+
+        /// <summary>PHI: a real Greek phi, a ring on a tall stem.</summary>
+        public static void DrawPhi(Rect cell, Color ink, float u)
+        {
+            float t = cell.height * 0.12f;
+            Line(cell, 0.5f, 0f, 0.5f, 1f, t, ink);
+            Rect ring = new Rect(cell.x + cell.width * 0.08f, cell.y + cell.height * 0.24f, cell.width * 0.84f, cell.height * 0.52f);
+            if (Event.current.type != EventType.Repaint) return;
+            Color old = GUI.color;
+            GUI.color = old * ink;
+            GUI.DrawTexture(ring, RingTexture, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+        }
+
+        /// <summary>PISA: a pi leaning like the tower: a long top bar, a shorter one under it, and slanted legs.</summary>
+        public static void DrawPisa(Rect cell, Color ink, float u)
+        {
+            float t = cell.height * 0.12f;
+            Line(cell, 0.02f, 0.08f, 0.98f, 0.08f, t, ink);   // top bar
+            Line(cell, 0.22f, 0.27f, 0.88f, 0.27f, t, ink);   // second bar
+            Line(cell, 0.44f, 0.27f, 0.28f, 1.0f, t, ink);    // left leg, leaning
+            Line(cell, 0.76f, 0.27f, 0.60f, 1.0f, t, ink);    // right leg, leaning
+        }
+
+        /// <summary>A straight stroke between two points given as fractions of the cell.</summary>
+        private static void Line(Rect cell, float ax, float ay, float bx, float by, float thick, Color ink)
+        {
+            Vector2 a = new Vector2(cell.x + ax * cell.width, cell.y + ay * cell.height);
+            Vector2 b = new Vector2(cell.x + bx * cell.width, cell.y + by * cell.height);
+            Vector2 mid = (a + b) / 2f;
+            float length = Vector2.Distance(a, b) + thick * 0.5f; // square-ish ends that meet cleanly
+            float angle = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+
+            Matrix4x4 before = GUI.matrix;
+            RotateLocal(angle, mid);
+            HudTheme.Fill(new Rect(mid.x - length / 2f, mid.y - thick / 2f, length, thick), ink);
+            GUI.matrix = before;
+        }
+
+        private static Texture2D _ring;
+
+        /// <summary>An anti-aliased white ring (for Phi), drawn once.</summary>
+        private static Texture2D RingTexture
+        {
+            get
+            {
+                if (_ring != null) return _ring;
+                const int size = 64;
+                const float outer = 31f, thickness = 7.5f;
+                _ring = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                var pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size / 2f, size / 2f));
+                    float a = Mathf.Clamp01(outer - d + 0.5f) * Mathf.Clamp01(d - (outer - thickness) + 0.5f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+                _ring.SetPixels(pixels);
+                _ring.Apply(false, true);
+                return _ring;
+            }
+        }
+
+        // ---------------- rotating inside the tilted card ----------------
+        // GUIUtility.RotateAroundPivot treats its pivot as a SCREEN position, so once the card itself is
+        // tilted, rotating a stroke around a point on the card puts it in the wrong place. These apply the
+        // turn in the card's own space (after whatever GUI.matrix already does), so nested turns line up.
+
+        private static void RotateLocal(float angle, Vector2 pivot)
+        {
+            GUI.matrix = GUI.matrix
+                         * Matrix4x4.TRS(pivot, Quaternion.Euler(0f, 0f, angle), Vector3.one)
+                         * Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
+        }
+
+        private static void ScaleLocal(Vector2 scale, Vector2 pivot)
+        {
+            GUI.matrix = GUI.matrix
+                         * Matrix4x4.TRS(pivot, Quaternion.identity, new Vector3(scale.x, scale.y, 1f))
+                         * Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
+        }
+
+        /// <summary>Ink text, no shadow (it's printed on the card).</summary>
+        private static void DrawInk(Rect r, string text, GUIStyle style, Color color)
+        {
+            Color old = style.normal.textColor;
+            style.normal.textColor = color;
+            GUI.Label(r, text, style);
+            style.normal.textColor = old;
+        }
+
+        /// <summary>A hand-drawn red X: the first stroke, then the second. progress 0..1; seed wobbles each one.</summary>
+        private static void DrawX(Rect box, float progress, int seed, float u)
+        {
+            Random.State saved = Random.state;
+            Random.InitState(seed * 7919 + 17);
+            float wobbleA = Random.Range(-6f, 6f), wobbleB = Random.Range(-6f, 6f);
+            Random.state = saved;
+
+            float first = Mathf.Clamp01(progress * 2f), second = Mathf.Clamp01(progress * 2f - 1f);
+            float thick = 9f * u, length = box.width * 1.12f;
+            Vector2 c = box.center;
+
+            if (first > 0f) Stroke(c, 45f + wobbleA, length, first, thick);
+            if (second > 0f) Stroke(c, -45f + wobbleB, length, second, thick);
+        }
+
+        /// <summary>One marker stroke through `centre` at `angle`, drawn `amount` (0..1) of its length.</summary>
+        private static void Stroke(Vector2 centre, float angle, float length, float amount, float thick)
+        {
+            Matrix4x4 before = GUI.matrix;
+            RotateLocal(angle, centre);
+            Rect line = new Rect(centre.x - length / 2f, centre.y - thick / 2f, length * amount, thick);
+            HudTheme.Fill(line, Marker);
+            HudTheme.Fill(new Rect(line.x, line.y + thick * 0.3f, line.width, thick * 0.4f), new Color(0.55f, 0.08f, 0.06f, 0.5f)); // ink pooling down the middle
+            GUI.matrix = before;
+        }
+    }
+}

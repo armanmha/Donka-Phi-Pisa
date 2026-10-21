@@ -96,6 +96,61 @@ namespace DonkaPhiPisa.UI
             return style;
         });
 
+        /// <summary>A dark carved groove for GUILayout.HorizontalSlider.</summary>
+        public static GUIStyle SliderTrack => Cached("sliderTrack", 0, () =>
+        {
+            var style = new GUIStyle(GUI.skin.horizontalSlider)
+            {
+                border = new RectOffset(4, 4, 4, 4),
+                fixedHeight = 18,
+                margin = new RectOffset(4, 4, 8, 8),
+                padding = new RectOffset(0, 0, 0, 0),
+            };
+            style.normal.background = TintedWood(new Color(0.1f, 0.075f, 0.055f), frame: true);
+            return style;
+        });
+
+        /// <summary>A light wooden peg for the slider handle.</summary>
+        public static GUIStyle SliderThumb => Cached("sliderThumb", 0, () =>
+        {
+            var style = new GUIStyle(GUI.skin.horizontalSliderThumb)
+            {
+                border = new RectOffset(3, 3, 3, 3),
+                fixedWidth = 14,
+                fixedHeight = 18,
+            };
+            style.normal.background = TintedWood(new Color(0.85f, 0.77f, 0.6f), frame: true);
+            style.hover.background = style.active.background = TintedWood(new Color(1f, 0.93f, 0.75f), frame: true);
+            return style;
+        });
+
+        /// <summary>A worn wooden key with the key's name on it, for the controls list.</summary>
+        public static GUIStyle Keycap(int size) => Cached("keycap", size, () =>
+        {
+            var style = new GUIStyle(GUI.skin.box)
+            {
+                font = TitleFont,
+                fontSize = size,
+                alignment = TextAnchor.MiddleCenter,
+                border = new RectOffset(6, 6, 6, 6),
+                padding = new RectOffset(8, 8, 4, 4),
+                margin = new RectOffset(0, 10, 3, 3),
+            };
+            style.normal.background = TintedWood(new Color(0.5f, 0.39f, 0.27f), frame: true);
+            style.normal.textColor = Bone;
+            return style;
+        });
+
+        /// <summary>A checkbox with typewriter text.</summary>
+        public static GUIStyle Toggle(int size) => Cached("toggle", size, () =>
+        {
+            var style = new GUIStyle(GUI.skin.toggle) { font = TextFont, fontSize = size };
+            style.normal.textColor = style.onNormal.textColor = Bone;
+            style.hover.textColor = style.onHover.textColor = Color.white;
+            style.active.textColor = style.onActive.textColor = Moss;
+            return style;
+        });
+
         private static GUIStyle Cached(string kind, int size, System.Func<GUIStyle> make)
         {
             var key = (kind, size);
@@ -120,6 +175,9 @@ namespace DonkaPhiPisa.UI
         private static Texture2D _wood;
         private static readonly Dictionary<(Color, bool), Texture2D> Tinted = new Dictionary<(Color, bool), Texture2D>();
 
+        /// <summary>The greyscale plank texture (tiles seamlessly), shared with HudTheme. Tint it with GUI.color.</summary>
+        public static Texture2D WoodTexture => Wood;
+
         /// <summary>Greyscale planks with grain, seams and the odd knot.</summary>
         private static Texture2D Wood
         {
@@ -127,7 +185,12 @@ namespace DonkaPhiPisa.UI
             {
                 if (_wood != null) return _wood;
                 const int w = 256, h = 96, plank = 24;
-                _wood = new Texture2D(w, h, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+                _wood = new Texture2D(w, h, TextureFormat.RGBA32, false)
+                {
+                    hideFlags = HideFlags.HideAndDontSave,
+                    wrapMode = TextureWrapMode.Repeat,
+                    filterMode = FilterMode.Bilinear,
+                };
 
                 var pixels = new Color[w * h];
                 for (int y = 0; y < h; y++)

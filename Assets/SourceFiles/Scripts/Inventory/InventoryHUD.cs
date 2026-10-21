@@ -12,7 +12,7 @@ namespace DonkaPhiPisa.Inventory
     public class InventoryHUD : MonoBehaviour
     {
         [Tooltip("Slot size in pixels at 1080p (scales with the screen).")]
-        public float slotSize = 60f;
+        public float slotSize = 72f;
         public float slotSpacing = 8f;
         public float messageDuration = 2f;
 
@@ -77,9 +77,10 @@ namespace DonkaPhiPisa.Inventory
                 bool selected = i == _inventory.selectedSlot;
                 HudTheme.Slot(r, selected);
 
-                // slot number
-                HudTheme.Text(new Rect(r.x + 6f * s, r.y + 3f * s, 20f * s, 18f * s), (i + 1).ToString(),
-                    HudTheme.Body(13f, TextAnchor.UpperLeft), selected ? HudTheme.Green : HudTheme.WhiteDim);
+                // the slot's number, like it's burned into the wood
+                if (selected) r.y -= 4f * s; // matches the raised selected box
+                HudTheme.Text(new Rect(r.x + 9f * s, r.y + 7f * s, 20f * s, 18f * s), (i + 1).ToString(),
+                    HudTheme.Heading(14f, TextAnchor.UpperLeft), selected ? HudTheme.Green : HudTheme.WhiteDim);
 
                 InventorySlot slot = _inventory.slots[i];
                 if (slot.IsEmpty) continue;
@@ -89,9 +90,9 @@ namespace DonkaPhiPisa.Inventory
                     GUI.DrawTexture(HudTheme.Inset(r, 10f * s), item.icon.texture, ScaleMode.ScaleToFit);
                 else
                 {
-                    GUIStyle nameStyle = HudTheme.Body(13f);
+                    GUIStyle nameStyle = HudTheme.Body(14f);
                     nameStyle.wordWrap = true;
-                    HudTheme.Text(HudTheme.Inset(r, 4f * s), item != null ? item.displayName : slot.itemId, nameStyle, HudTheme.White);
+                    HudTheme.Text(HudTheme.Inset(r, 8f * s), item != null ? item.displayName : slot.itemId, nameStyle, HudTheme.White);
                     nameStyle.wordWrap = false;
                 }
 
@@ -100,25 +101,10 @@ namespace DonkaPhiPisa.Inventory
                         HudTheme.Heading(17f, TextAnchor.LowerRight), HudTheme.White);
             }
 
-            // name of the held item above the hotbar, with the drop key
+            // name of the held item above the hotbar (the keys are on the controls board, top-right)
             ItemData held = _inventory.SelectedItem;
             if (held != null)
-            {
-                float rowY = y - 36f * s;
-                if (held.worldPrefab != null)
-                {
-                    GUIStyle nameStyle = HudTheme.Heading(22f, TextAnchor.MiddleRight);
-                    float nameWidth = HudTheme.Width(held.displayName, nameStyle);
-                    float dropWidth = 110f * s;
-                    float left = Screen.width / 2f - (nameWidth + 18f * s + dropWidth) / 2f;
-                    HudTheme.Text(new Rect(left, rowY, nameWidth, 28f * s), held.displayName, nameStyle, HudTheme.White);
-                    HudTheme.Prompts(left + nameWidth + 18f * s, rowY + 2f * s, 24f, TextAnchor.MiddleLeft, "G", "Drop");
-                }
-                else
-                {
-                    HudTheme.Text(new Rect(0, rowY, Screen.width, 28f * s), held.displayName, HudTheme.Heading(22f), HudTheme.White);
-                }
-            }
+                HudTheme.Text(new Rect(0, y - 40f * s, Screen.width, 30f * s), held.displayName.ToUpperInvariant(), HudTheme.Heading(24f), HudTheme.White);
         }
 
         private void DrawMessage()
