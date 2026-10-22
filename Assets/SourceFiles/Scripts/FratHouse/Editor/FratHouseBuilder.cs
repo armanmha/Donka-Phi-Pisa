@@ -144,6 +144,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
             MarkStatic(structure);
             MarkStatic(furniture);
+
+            // tonight's orders + their HUD: kept outside the house root, so a Rebuild keeps them (and their orders)
+            DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.EnsureTracker(scene);
+
             Selection.activeGameObject = rootGo;
         }
 
