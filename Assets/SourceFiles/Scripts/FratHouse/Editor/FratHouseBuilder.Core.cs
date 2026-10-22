@@ -59,6 +59,14 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Mat("Plank", new Color(0.35f, 0.25f, 0.15f), 0.1f);
             Mat("Bark", new Color(0.11f, 0.09f, 0.07f), 0f);
             Mat("Speaker", new Color(0.08f, 0.08f, 0.09f), 0.2f);
+            // party lights: "LED" is recolored at runtime by PartyLight, the rest are fixed string-light colors
+            Mat("LED", new Color(1f, 1f, 1f), 0.5f, 0f, 3f);
+            Mat("LED_Red", new Color(1f, 0.12f, 0.15f), 0.5f, 0f, 4f);
+            Mat("LED_Green", new Color(0.15f, 1f, 0.3f), 0.5f, 0f, 4f);
+            Mat("LED_Blue", new Color(0.2f, 0.35f, 1f), 0.5f, 0f, 4f);
+            Mat("LED_Yellow", new Color(1f, 0.8f, 0.15f), 0.5f, 0f, 4f);
+            Mat("LED_Pink", new Color(1f, 0.25f, 0.75f), 0.5f, 0f, 4f);
+            Mat("Blacklight", new Color(0.45f, 0.15f, 1f), 0.5f, 0f, 4f);
             AssetDatabase.SaveAssets();
         }
 
@@ -467,6 +475,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 if (t.GetComponentInParent<NetworkIdentity>() != null) continue;
                 if (t.GetComponentInParent<Light>() != null) continue;
                 if (t.GetComponentInParent<TutorialGate>() != null) continue; // it swings open, so it can't be static
+                if (t.GetComponentInParent<PartyLight>() != null) continue;  // spins, sweeps or gets recolored
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             }
         }
