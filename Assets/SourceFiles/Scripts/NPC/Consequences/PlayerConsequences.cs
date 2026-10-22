@@ -152,6 +152,9 @@ namespace DonkaPhiPisa.NPC
         // Banner (local player)
         // =====================================================================
 
+        /// <summary>Local player: is a consequence banner on screen right now? (The strike card waits for it.)</summary>
+        public bool BannerShowing => Time.time < _bannerUntil;
+
         public void ShowBanner(string title, string subtitle)
         {
             _bannerTitle = title;

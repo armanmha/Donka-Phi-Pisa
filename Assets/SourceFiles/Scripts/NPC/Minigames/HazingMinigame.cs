@@ -55,16 +55,9 @@ namespace DonkaPhiPisa.NPC.Minigames
         private Action<bool> _onDone;
         private float _startTime, _finishTime;
 
-        // the strike-card cutscene after a failed minigame (PlayerStrikes)
-        private const float CardTime = 3.3f;
-        private PlayerStrikes _strikes;
-        private int _strikesBefore;
-        private bool StrikeCutscene => Finished && !Passed && _strikes != null;
-
         public void Begin(PlayerHazing player, Action<bool> onDone)
         {
             Player = player;
-            _strikes = player.GetComponent<PlayerStrikes>();
             _onDone = onDone;
             _startTime = Time.time;
             OnBegin();
@@ -83,7 +76,6 @@ namespace DonkaPhiPisa.NPC.Minigames
             if (Finished) return;
             Finished = true;
             Passed = success;
-            if (_strikes != null) _strikesBefore = _strikes.strikes; // the server adds the new strike after the cutscene
             _finishTime = Time.time;
             OnFinished(success);
         }
@@ -92,8 +84,8 @@ namespace DonkaPhiPisa.NPC.Minigames
         {
             if (Playing) Tick(Time.deltaTime);
 
-            float hold = resultTime + (StrikeCutscene ? CardTime : 0f);
-            if (Finished && _onDone != null && Time.time - _finishTime >= hold)
+            // the strike card comes later, from PlayerStrikes, after the consequence
+            if (Finished && _onDone != null && Time.time - _finishTime >= resultTime)
             {
                 Action<bool> done = _onDone;
                 _onDone = null;
@@ -130,13 +122,6 @@ namespace DonkaPhiPisa.NPC.Minigames
         {
             float s = S;
 
-            // after FAILED: the pledge card slides up and gets a strike
-            if (StrikeCutscene && Time.time - _finishTime >= resultTime)
-            {
-                DrawStrikeCutscene(Time.time - _finishTime - resultTime);
-                return;
-            }
-
             // his command, big and glowing, with what he's yelling underneath
             float top = Screen.height * 0.13f;
             HudTheme.Text(new Rect(0, top, Screen.width, 72f * s), Title, HudTheme.Heading(58f), HudTheme.Orange, 0.18f);
@@ -170,34 +155,6 @@ namespace DonkaPhiPisa.NPC.Minigames
                 HudTheme.Text(new Rect(area.x, area.y + 170f * s, area.width, 30f * s), "GET READY", HudTheme.Heading(22f), HudTheme.WhiteDim);
             }
             else DrawGame(area);
-        }
-
-        private void DrawStrikeCutscene(float t)
-        {
-            float s = S;
-            int max = _strikes.maxStrikes;
-            int after = _strikesBefore + 1;
-            bool dropped = after >= max;
-            bool lastStrike = _strikesBefore >= max - 1 || (after == max - 1 && t >= 1.3f);
-
-            // slide up from below, hold, slide back down
-            float inT = Mathf.SmoothStep(0f, 1f, t / 0.4f);
-            float outT = Mathf.SmoothStep(0f, 1f, (t - (CardTime - 0.4f)) / 0.4f);
-            float width = 560f * s;
-            Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 220f * s, Screen.height * 0.55f, inT));
-            centre.y = Mathf.Lerp(centre.y, Screen.height + 220f * s, outT);
-
-            float newX = Mathf.Clamp01((t - 0.6f) / 0.6f);
-            float stamp = dropped ? Mathf.Clamp01((t - 1.3f) / 0.5f) : 0f;
-            PlayerStrikes.DrawCard(centre, width, -4f, max, _strikesBefore, newX, _strikes.PledgeNumber, lastStrike, stamp);
-
-            // the verdict above the card
-            if (t >= 1.0f && t < CardTime - 0.3f)
-            {
-                string caption = dropped ? "YOU'RE DROPPED" : after == max - 1 ? "LAST STRIKE" : $"STRIKE {after} OF {max}";
-                Color color = dropped || after == max - 1 ? HudTheme.Red : HudTheme.Orange;
-                BigLabel(new Rect(0, Screen.height * 0.16f, Screen.width, 80f * s), caption, color, 64f);
-            }
         }
 
         /// <summary>Normal (or small, dimmer) text, centred in r.</summary>
