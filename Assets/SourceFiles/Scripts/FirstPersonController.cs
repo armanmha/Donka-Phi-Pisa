@@ -107,6 +107,9 @@ namespace StarterAssets
         [HideInInspector] public Vector3 ExtraVelocity;
         private Vector3 _appliedExtraVelocity;
 
+        /// <summary>Scales walk/sprint/crouch speed (1 = normal). E.g. PlayerPants slows you while your pants are down.</summary>
+        [HideInInspector] public float SpeedMultiplier = 1f;
+
         /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
         [HideInInspector] public bool InputLocked;
 
@@ -343,6 +346,7 @@ namespace StarterAssets
                 targetSpeed = IsSprinting ? SprintSpeed : MoveSpeed;
             }
 
+            targetSpeed *= SpeedMultiplier;
             if (MoveInput == Vector2.zero) targetSpeed = 0.0f;
 
             // leave out last frame's ExtraVelocity (drunk sway), otherwise it counts as "already going fast" and snowballs your speed
