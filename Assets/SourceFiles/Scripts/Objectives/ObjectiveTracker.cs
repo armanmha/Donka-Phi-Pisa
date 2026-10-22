@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using Mirror;
+using UnityEngine;
+
+namespace DonkaPhiPisa.Objectives
+{
+    /// <summary>One objective as every client sees it (synced).</summary>
+    [Serializable]
+    public struct ObjectiveState
+    {
+        public string id;
+        public string title;
+        public int progress;
+        /// <summary>0 or 1 = a single thing to do; 2+ = a counter ("2/4").</summary>
+        public int goal;
+        public bool optional;
+        public bool done;
+        /// <summary>When set, the HUD shows how far the local player is from <see cref="target"/>.</summary>
+        public bool hasTarget;
+        public Vector3 target;
+    }
+
+    /// <summary>An objective set up in the Inspector for this level.</summary>
+    [Serializable]
+    public class ObjectiveDefinition
+    {
+        [Tooltip("Stable id other scripts use to update it, e.g. \"keg\". Lowercase, no spaces.")]
+        public string id = "objective";
+        [Tooltip("What the HUD says, e.g. \"Bring the keg to the party\".")]
+        public string title = "Do the thing";
+        [Tooltip("0 or 1 = a single task; 2+ = a counter shown as 2/4.")]
+        [Min(0)] public int goal = 1;
+        [Tooltip("Optional orders don't need finishing to leave, and don't get a tally mark.")]
+        public bool optional;
+        [Tooltip("Optional: the HUD shows the distance to this (e.g. the drop-off point).")]
+        public Transform target;
+    }
+
+    /// <summary>
+    /// Tonight's orders for this level. One per scene (with a NetworkIdentity). The server owns the list;
+    /// every client gets it synced and ObjectivesHUD draws it.
+    ///
+    /// Other scripts update it on the server, by id:
+    ///   ObjectiveTracker.Instance.ServerAddProgress("list");   // found another scavenger item
+    ///   ObjectiveTracker.Instance.ServerComplete("keg");       // keg delivered
+    ///   ObjectiveTracker.Instance.ServerAdd("bonfire", "Light the bonfire"); // a new order mid-level
+    /// When every non-optional order is done, <see cref="AllMainDone"/> turns true (the exit can open).
+    /// </summary>
+    [DisallowMultipleComponent]
+    [AddComponentMenu("Donka Phi Pisa/Objective Tracker")]
+    public class ObjectiveTracker : NetworkBehaviour
+    {
+        public static ObjectiveTracker Instance { get; private set; }
+
+        /// <summary>Server: fired once when the last required order is finished.</summary>
+        public static event Action ServerAllMainDone;
+        /// <summary>Server: fired whenever an order is finished -> its id.</summary>
+        public static event Action<string> ServerObjectiveCompleted;
+
+        [Tooltip("The orders the level starts with.")]
+        public ObjectiveDefinition[] startingObjectives = Array.Empty<ObjectiveDefinition>();
+
+        public readonly SyncList<ObjectiveState> objectives = new SyncList<ObjectiveState>();
+
+        private readonly Dictionary<string, Transform> _targets = new Dictionary<string, Transform>();
+        private float _nextTargetSync;
+        private bool _allDoneFired;
+
+        /// <summary>True when there's at least one required order and every required order is done.</summary>
+        public bool AllMainDone
+        {
+            get
+            {
+                int main = 0;
+                foreach (ObjectiveState o in objectives)
+                {
+                    if (o.optional) continue;
+                    main++;
+                    if (!o.done) return false;
+                }
+                return main > 0;
+            }
+        }
+
+        private void Awake() => Instance = this;
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        public override void OnStartServer()
+        {
+            foreach (ObjectiveDefinition d in startingObjectives)
+                if (d != null) ServerAdd(d.id, d.title, d.goal, d.optional, d.target);
+        }
+
+        // =====================================================================
+        // Server API
+        // =====================================================================
+
+        public int IndexOf(string id)
+        {
+            for (int i = 0; i < objectives.Count; i++)
+                if (objectives[i].id == id) return i;
+            return -1;
+        }
+
+        public bool TryGet(string id, out ObjectiveState state)
+        {
+            int i = IndexOf(id);
+            state = i >= 0 ? objectives[i] : default;
+            return i >= 0;
+        }
+
+        /// <summary>Server: add an order (ignored if one with this id already exists).</summary>
+        [Server]
+        public void ServerAdd(string id, string title, int goal = 1, bool optional = false, Transform target = null)
+        {
+            if (string.IsNullOrEmpty(id) || IndexOf(id) >= 0) return;
+            if (target != null) _targets[id] = target;
+            objectives.Add(new ObjectiveState
+            {
+                id = id,
+                title = title,
+                goal = Mathf.Max(0, goal),
+                optional = optional,
+                hasTarget = target != null,
+                target = target != null ? target.position : Vector3.zero,
+            });
+            _allDoneFired = false; // a new required order re-locks the exit
+        }
+
+        /// <summary>Server: count progress on a counter order (e.g. another scavenger item found).</summary>
+        [Server]
+        public void ServerAddProgress(string id, int amount = 1)
+        {
+            int i = IndexOf(id);
+            if (i < 0) return;
+            ServerSetProgress(id, objectives[i].progress + amount);
+        }
+
+        [Server]
+        public void ServerSetProgress(string id, int value)
+        {
+            int i = IndexOf(id);
+            if (i < 0) return;
+            ObjectiveState o = objectives[i];
+            if (o.done) return;
+            o.progress = o.goal > 0 ? Mathf.Clamp(value, 0, o.goal) : Mathf.Max(0, value);
+            objectives[i] = o;
+            if (o.goal > 0 && o.progress >= o.goal) ServerComplete(id);
+        }
+
+        /// <summary>Server: mark an order finished.</summary>
+        [Server]
+        public void ServerComplete(string id)
+        {
+            int i = IndexOf(id);
+            if (i < 0 || objectives[i].done) return;
+            ObjectiveState o = objectives[i];
+            o.done = true;
+            if (o.goal > 0) o.progress = o.goal;
+            o.hasTarget = false;
+            objectives[i] = o;
+            _targets.Remove(id);
+
+            ServerObjectiveCompleted?.Invoke(id);
+            if (!_allDoneFired && AllMainDone)
+            {
+                _allDoneFired = true;
+                ServerAllMainDone?.Invoke();
+            }
+        }
+
+        /// <summary>Server: point the distance readout at something (it follows it if it moves, e.g. the keg).</summary>
+        [Server]
+        public void ServerSetTarget(string id, Transform target)
+        {
+            int i = IndexOf(id);
+            if (i < 0) return;
+            if (target != null) _targets[id] = target; else _targets.Remove(id);
+            ObjectiveState o = objectives[i];
+            o.hasTarget = target != null;
+            if (target != null) o.target = target.position;
+            objectives[i] = o;
+        }
+
+        [Server]
+        public void ServerRemove(string id)
+        {
+            int i = IndexOf(id);
+            if (i < 0) return;
+            objectives.RemoveAt(i);
+            _targets.Remove(id);
+        }
+
+        // keep moving targets (a keg being carried) roughly up to date, without spamming the network
+        private void Update()
+        {
+            if (!isServer || _targets.Count == 0 || Time.time < _nextTargetSync) return;
+            _nextTargetSync = Time.time + 0.25f;
+            foreach (KeyValuePair<string, Transform> kv in _targets)
+            {
+                if (kv.Value == null) continue;
+                int i = IndexOf(kv.Key);
+                if (i < 0) continue;
+                ObjectiveState o = objectives[i];
+                if ((o.target - kv.Value.position).sqrMagnitude < 0.25f) continue;
+                o.target = kv.Value.position;
+                objectives[i] = o;
+            }
+        }
+
+        // ---------------- testing (play mode, host) ----------------
+
+        [ContextMenu("Test: add sample orders")]
+        private void TestSample()
+        {
+            if (!isServer) return;
+            ServerAdd("keg", "Bring the keg to the party", 1, false, transform);
+            ServerAdd("list", "Find what's on the list", 4);
+            ServerAdd("cups", "Collect the red cups", 12, true);
+        }
+
+        [ContextMenu("Test: progress the first unfinished order")]
+        private void TestProgress()
+        {
+            if (!isServer) return;
+            foreach (ObjectiveState o in objectives)
+                if (!o.done) { ServerAddProgress(o.id); return; }
+        }
+
+        [ContextMenu("Test: complete the first unfinished order")]
+        private void TestComplete()
+        {
+            if (!isServer) return;
+            foreach (ObjectiveState o in objectives)
+                if (!o.done) { ServerComplete(o.id); return; }
+        }
+
+        [ContextMenu("Test: add a new order")]
+        private void TestAddNew()
+        {
+            if (!isServer) return;
+            ServerAdd("bonfire" + objectives.Count, "Light the bonfire");
+        }
+    }
+}

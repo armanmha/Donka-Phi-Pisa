@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DonkaPhiPisa.NPC
 {
     /// <summary>
-    /// Base class for anything the frat brother does to you when you fail a minigame (pantsed, ...).
+    /// Base class for anything the frat brother does to you when you fail a minigame (pantsed, slapped, forced drink, ...).
     /// Each consequence is its own component on the "Robot" object of the PlayerRobot prefab.
     ///
     /// ADDING A NEW CONSEQUENCE
@@ -12,7 +12,9 @@ namespace DonkaPhiPisa.NPC
     ///   2. Give it an <see cref="Id"/>, a <see cref="DisplayName"/> (the banner) and a [SyncVar] that says whether it's on.
     ///   3. Implement <see cref="ServerApply"/> / <see cref="ServerClear"/> to flip that SyncVar, and call
     ///      <see cref="ShowBanner"/> from its hook when it turns on.
-    ///   4. Want it to slow you down or stop sprinting? Override <see cref="SpeedMultiplier"/> / <see cref="BlocksSprint"/>.
+    ///      Instant consequences (e.g. PlayerSlap) just return false from IsActive and do their thing in ServerApply,
+    ///      showing the banner from a ClientRpc instead.
+    ///   4. Want it to slow you down or stop sprinting? Override <see cref="SpeedMultiplier"/> / <see cref="BlocksSprint"/> / <see cref="BlocksJump"/>.
     ///      Don't write to FirstPersonController yourself; PlayerConsequences combines every consequence's values.
     ///   5. Add the component to Robot in the PlayerRobot prefab. That's it: the frat brother picks among
     ///      every consequence on the player (by <see cref="weight"/>), and they all clear when you die.
@@ -40,6 +42,12 @@ namespace DonkaPhiPisa.NPC
         public virtual float SpeedMultiplier => 1f;
         /// <summary>Stops sprinting while active.</summary>
         public virtual bool BlocksSprint => false;
+        /// <summary>Stops jumping while active.</summary>
+        public virtual bool BlocksJump => false;
+        /// <summary>Stops you using your own items (drinking from your inventory) while active.</summary>
+        public virtual bool BlocksItems => false;
+        /// <summary>The frat brother stays and watches you until this ends, instead of running off.</summary>
+        public virtual bool HoldsHazer => false;
 
         /// <summary>Server: start the consequence.</summary>
         public abstract void ServerApply();

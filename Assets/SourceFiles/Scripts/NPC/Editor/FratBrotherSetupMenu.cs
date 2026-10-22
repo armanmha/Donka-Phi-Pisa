@@ -78,17 +78,24 @@ namespace DonkaPhiPisa.NPC.EditorTools
                     pants.pullUpSound = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SoundsFolder}/pants_on.wav");
                     changed |= pants.pullUpSound != null;
                 }
+                if (controller.GetComponent<PlayerSlap>() == null) { controller.gameObject.AddComponent<PlayerSlap>(); changed = true; }
+                if (controller.GetComponent<PlayerForcedDrink>() == null) { controller.gameObject.AddComponent<PlayerForcedDrink>(); changed = true; }
                 Unity.Cinemachine.CinemachineCamera followCam = root.GetComponentInChildren<Unity.Cinemachine.CinemachineCamera>(true);
                 if (followCam != null && followCam.GetComponent<CameraEffects.PantsWaddleCamera>() == null)
                 {
                     followCam.gameObject.AddComponent<CameraEffects.PantsWaddleCamera>();
                     changed = true;
                 }
+                if (followCam != null && followCam.GetComponent<CameraEffects.CameraKick>() == null)
+                {
+                    followCam.gameObject.AddComponent<CameraEffects.CameraKick>();
+                    changed = true;
+                }
 
                 if (changed)
                 {
                     PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-                    Debug.Log("[FratBrother] Set up PlayerConsequences + PlayerPants (and its pull-up sound) on Robot and PantsWaddleCamera on PlayerFollowCamera.");
+                    Debug.Log("[FratBrother] Added the consequences (PlayerConsequences, PlayerPants with its pull-up sound, PlayerSlap, PlayerForcedDrink) to Robot and their camera effects to PlayerFollowCamera.");
                 }
                 else Debug.Log("[FratBrother] PlayerRobot already has the consequences.");
             }

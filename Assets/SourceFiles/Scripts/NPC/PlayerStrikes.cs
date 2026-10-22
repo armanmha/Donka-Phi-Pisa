@@ -12,7 +12,8 @@ namespace DonkaPhiPisa.NPC
 {
     /// <summary>
     /// The pledge's strike card (issue #39): failing a hazing minigame earns a strike, crossed off on your
-    /// ΔΦΠ PLEDGE CARD in a short cutscene (drawn by HazingMinigame after "FAILED"). The second-to-last
+    /// ΔΦΠ PLEDGE CARD in a short animation. It plays after the minigame and its consequence (pantsed, slapped...),
+    /// once that banner is gone, and you can keep moving while it's up. The second-to-last
     /// strike is your LAST STRIKE; filling the card gets you DROPPED: you die (teammates can revive you
     /// with your paddle) and start over on a fresh card. Health is still the paddle; strikes are separate.
     ///
@@ -37,31 +38,77 @@ namespace DonkaPhiPisa.NPC
         private FirstPersonController _controller;
         private float _peek; // 0 = card hidden below the screen, 1 = fully up (hold Tab)
 
+        [Header("Strike card animation")]
+        [Tooltip("Seconds after the minigame before the card can come up (gives the consequence time to land).")]
+        public float cardDelay = 0.9f;
+        [Tooltip("Seconds the strike card animation lasts.")]
+        public float cardTime = 3.3f;
+
+        // ---- local: the strike card animation ----
+        private bool _cardPending;
+        private float _cardQueuedAt, _cardStart = -1f;
+        private int _cardBefore;
+        private bool _cardWritten;
+        private PlayerConsequences _consequences;
+        private const float StrikeWriteAt = 0.6f; // seconds into the card when the new X starts being drawn
+
+        // ---- server: a full card drops you, but only after you've seen it ----
+        private bool _dropPending;
+        private float _dropDeadline;
+
         private void Awake()
         {
             _health = GetComponent<PlayerHealth>();
             _hazing = GetComponent<PlayerHazing>();
             _controller = GetComponent<FirstPersonController>();
+            _consequences = GetComponent<PlayerConsequences>();
         }
 
         // ---------------- hold Tab to look at your card ----------------
 
         private void Update()
         {
+            if (isServer && _dropPending && Time.time >= _dropDeadline) ServerDrop(); // client never said it finished
             if (!isLocalPlayer) return;
+            UpdateStrikeCard();
             // not while paused or while a hazing minigame (with its own strike cutscene) is up
             bool busy = PauseMenu.IsOpen || (_controller != null && _controller.InputLocked);
             float target = TabHeld() && !busy ? 1f : 0f;
-            _peek = Mathf.MoveTowards(_peek, target, Time.deltaTime / 0.18f);
+            _peek = Mathf.MoveTowards(_peek, target, Time.deltaTime / 0.32f);
         }
 
         private void OnGUI()
         {
-            if (!isLocalPlayer || _peek <= 0f) return;
+            if (!isLocalPlayer) return;
+            if (CardPlaying) { DrawStrikeCard(Time.time - _cardStart); return; }
+            if (_peek <= 0f) return;
+            DrawPeekCard(_peek);
+        }
+
+        /// <summary>
+        /// Hold Tab: the card slides in from the right edge and drops into place under tonight's orders
+        /// (ObjectivesHUD), the same width as that list. With no orders on screen it hangs in the top-right corner.
+        /// </summary>
+        private void DrawPeekCard(float peek)
+        {
             float s = HudTheme.Scale;
-            float up = Mathf.SmoothStep(0f, 1f, _peek);
-            Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 200f * s, Screen.height * 0.6f, up));
-            DrawCard(centre, 520f * s, -3f, maxStrikes, strikes, 0f, PledgeNumber, strikes >= maxStrikes - 1, 0f);
+            bool underOrders = Objectives.ObjectivesHUD.LocalPanelBottom >= 0f;
+            float width = underOrders ? Objectives.ObjectivesHUD.LocalPanelWidth : 440f * s;
+            float right = underOrders ? Objectives.ObjectivesHUD.LocalPanelRight : Screen.width - 34f * s;
+            float top = underOrders ? Objectives.ObjectivesHUD.LocalPanelBottom + 26f * s : 34f * s;
+            float height = width * 320f / 520f;
+            Vector2 rest = new Vector2(right - width / 2f, top + height / 2f);
+
+            // in from the right first...
+            float slide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(peek / 0.6f));
+            float x = Mathf.Lerp(Screen.width + width * 0.6f, rest.x, slide);
+            // ...then it falls the last bit into place, with a small settle
+            float fallT = Mathf.Clamp01((peek - 0.3f) / 0.7f);
+            float fall = 1f - Mathf.Pow(1f - fallT, 3f) + Mathf.Sin(fallT * Mathf.PI) * 0.08f;
+            float y = Mathf.LerpUnclamped(rest.y - 70f * s, rest.y, fall);
+            float tilt = Mathf.Lerp(9f, -3f, fall);
+
+            DrawCard(new Vector2(x, y), width, tilt, maxStrikes, strikes, 0f, PledgeNumber, strikes >= maxStrikes - 1, 0f);
         }
 
         private static bool TabHeld()
@@ -82,12 +129,103 @@ namespace DonkaPhiPisa.NPC
         {
             if (player != _hazing || success) return;
 
+            int before = strikes;
             strikes = Mathf.Min(strikes + 1, maxStrikes);
-            if (strikes < maxStrikes || !dropWhenFull) return;
+            TargetStrikeCard(before);
 
-            // card's full: you're dropped. Fresh card for when you're revived.
-            strikes = 0;
+            // card's full: you're dropped, but only once the card has shown it (or after a timeout)
+            if (strikes >= maxStrikes && dropWhenFull)
+            {
+                _dropPending = true;
+                _dropDeadline = Time.time + 15f;
+            }
+        }
+
+        [Command]
+        private void CmdStrikeCardDone()
+        {
+            if (_dropPending) ServerDrop();
+        }
+
+        [Server]
+        private void ServerDrop()
+        {
+            _dropPending = false;
+            strikes = 0; // fresh card for when you're revived
             if (_health != null && !_health.isDead) _health.TakeDamage(_health.health);
+        }
+
+        // =====================================================================
+        // The strike card animation (local, doesn't stop you moving)
+        // =====================================================================
+
+        private bool CardPlaying => _cardPending && _cardStart >= 0f;
+
+        [TargetRpc]
+        private void TargetStrikeCard(int before)
+        {
+            _cardBefore = before;
+            _cardPending = true;
+            _cardQueuedAt = Time.time;
+            _cardStart = -1f;
+        }
+
+        private void UpdateStrikeCard()
+        {
+            if (!_cardPending) return;
+            if (_cardStart < 0f)
+            {
+                // wait for the minigame to close and the consequence's banner to finish
+                if (_consequences == null) _consequences = GetComponent<PlayerConsequences>();
+                bool waiting = Time.time - _cardQueuedAt < cardDelay
+                               || (_hazing != null && _hazing.state != HazeState.None)
+                               || (_consequences != null && _consequences.BannerShowing);
+                if (!waiting || Time.time - _cardQueuedAt > 10f) { _cardStart = Time.time; _cardWritten = false; }
+                return;
+            }
+
+            // the pencil scratch as the new strike gets written on the card
+            if (!_cardWritten && Time.time - _cardStart >= StrikeWriteAt)
+            {
+                _cardWritten = true;
+                if (_hazing != null && _hazing.Brother != null) _hazing.PlayLocal(_hazing.Brother.strikeWriteSound);
+            }
+
+            if (Time.time - _cardStart >= cardTime)
+            {
+                _cardPending = false;
+                _cardStart = -1f;
+                CmdStrikeCardDone();
+            }
+        }
+
+        private void DrawStrikeCard(float t)
+        {
+            float s = HudTheme.Scale;
+            int max = maxStrikes;
+            int after = Mathf.Min(_cardBefore + 1, max);
+            bool dropped = after >= max && dropWhenFull;
+            bool lastStrike = _cardBefore >= max - 1 || (after == max - 1 && t >= 1.3f);
+
+            // slide up from below (lower and smaller than the old cutscene so you can still see where you're going),
+            // hold, slide back down
+            float inT = Mathf.SmoothStep(0f, 1f, t / 0.4f);
+            float outT = Mathf.SmoothStep(0f, 1f, (t - (cardTime - 0.4f)) / 0.4f);
+            float width = 460f * s;
+            Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 220f * s, Screen.height * 0.64f, inT));
+            centre.y = Mathf.Lerp(centre.y, Screen.height + 220f * s, outT);
+
+            float newX = Mathf.Clamp01((t - StrikeWriteAt) / 0.6f);
+            float stamp = dropped ? Mathf.Clamp01((t - 1.3f) / 0.5f) : 0f;
+            DrawCard(centre, width, -4f, max, _cardBefore, newX, PledgeNumber, lastStrike, stamp);
+
+            // the verdict above the card
+            if (t >= 1.0f && t < cardTime - 0.3f)
+            {
+                string caption = dropped ? "YOU'RE DROPPED" : after == max - 1 ? "LAST STRIKE" : $"STRIKE {after} OF {max}";
+                Color color = dropped || after == max - 1 ? HudTheme.Red : HudTheme.Orange;
+                HudTheme.Text(new Rect(0, Screen.height * 0.16f, Screen.width, 80f * s), caption, HudTheme.Heading(64f), color, 0.18f);
+            }
         }
 
         /// <summary>This player's pledge number (1-4), the same on every screen (players sorted by network id).</summary>

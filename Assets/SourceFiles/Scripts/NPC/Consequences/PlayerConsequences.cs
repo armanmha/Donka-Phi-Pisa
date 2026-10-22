@@ -12,7 +12,7 @@ namespace DonkaPhiPisa.NPC
     /// Manages every PlayerConsequence on this player. Lives on "Robot" (added automatically if missing).
     ///   - Server: picks and applies consequences (weighted random, or a specific id), and clears them all when you die.
     ///   - Local player: combines their movement effects into FirstPersonController (the only thing that writes
-    ///     SpeedMultiplier / SprintBlocked), and draws the banner when one hits you.
+    ///     SpeedMultiplier / SprintBlocked / JumpBlocked), and draws the banner when one hits you.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Donka Phi Pisa/Player Consequences")]
@@ -27,6 +27,7 @@ namespace DonkaPhiPisa.NPC
         private readonly List<PlayerConsequence> _all = new List<PlayerConsequence>();
         private NetworkIdentity _identity;
         private FirstPersonController _fpc;
+        private Consumables.PlayerConsumer _consumer;
         private PlayerHealth _health;
 
         private string _bannerTitle, _bannerSubtitle;
@@ -44,6 +45,16 @@ namespace DonkaPhiPisa.NPC
             }
         }
 
+        /// <summary>Should the frat brother stick around watching this player? (Any active consequence that holds him.)</summary>
+        public bool HoldsHazer
+        {
+            get
+            {
+                foreach (PlayerConsequence c in _all) if (c != null && c.IsActive && c.HoldsHazer) return true;
+                return false;
+            }
+        }
+
         private bool IsServer => _identity != null && _identity.isServer;
         private bool IsLocal => _identity != null && _identity.isLocalPlayer;
 
@@ -52,6 +63,7 @@ namespace DonkaPhiPisa.NPC
             GetComponents(_all);
             _identity = GetComponentInParent<NetworkIdentity>();
             _fpc = GetComponent<FirstPersonController>();
+            _consumer = GetComponent<Consumables.PlayerConsumer>();
             _health = (_identity != null ? _identity.transform : transform).GetComponentInChildren<PlayerHealth>(true);
         }
 
@@ -132,25 +144,33 @@ namespace DonkaPhiPisa.NPC
         {
             if (_fpc == null) return;
             float speed = 1f;
-            bool noSprint = false;
+            bool noSprint = false, noJump = false, noItems = false;
             foreach (PlayerConsequence c in _all)
             {
                 if (c == null || !c.IsActive) continue;
                 speed *= c.SpeedMultiplier;
                 noSprint |= c.BlocksSprint;
+                noJump |= c.BlocksJump;
+                noItems |= c.BlocksItems;
             }
             _fpc.SpeedMultiplier = speed;
             _fpc.SprintBlocked = noSprint;
+            _fpc.JumpBlocked = noJump;
+            if (_consumer != null) _consumer.Suppressed = noItems;
         }
 
         private void OnDisable()
         {
-            if (_fpc != null) { _fpc.SpeedMultiplier = 1f; _fpc.SprintBlocked = false; }
+            if (_fpc != null) { _fpc.SpeedMultiplier = 1f; _fpc.SprintBlocked = false; _fpc.JumpBlocked = false; }
+            if (_consumer != null) _consumer.Suppressed = false;
         }
 
         // =====================================================================
         // Banner (local player)
         // =====================================================================
+
+        /// <summary>Local player: is a consequence banner on screen right now? (The strike card waits for it.)</summary>
+        public bool BannerShowing => Time.time < _bannerUntil;
 
         public void ShowBanner(string title, string subtitle)
         {

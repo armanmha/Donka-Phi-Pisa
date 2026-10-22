@@ -13,7 +13,7 @@ namespace DonkaPhiPisa.NPC
     /// <summary>
     /// Consequence: the frat brother pants you. Lives on "Robot".
     ///
-    /// While your pants are down you can't sprint, you walk slower, and you waddle like a penguin (the camera rocks
+    /// While your pants are down you can't sprint or jump, you walk slower, and you waddle like a penguin (the camera rocks
     /// side to side as you walk, see PantsWaddleCamera). Hold the pull-up key to put them back on; you can't walk
     /// while doing it, and letting go early makes them slip back down.
     /// </summary>
@@ -39,9 +39,9 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("Seconds you have to hold the key.")]
         public float pullUpTime = 2.5f;
 #if ENABLE_INPUT_SYSTEM
-        public Key pullUpKey = Key.X;
+        public Key pullUpKey = Key.Space;
 #else
-        public KeyCode pullUpKey = KeyCode.X;
+        public KeyCode pullUpKey = KeyCode.Space;
 #endif
         [Tooltip("Cloth rustle + belt buckle while you hold the key. Follows your progress, stops if you let go.")]
         public AudioClip pullUpSound;
@@ -53,6 +53,7 @@ namespace DonkaPhiPisa.NPC
         public override bool IsActive => pantsDown;
         public override float SpeedMultiplier => IsPullingUp ? 0f : speedMultiplier; // stand still while pulling them up
         public override bool BlocksSprint => true; // can't run with your pants around your ankles
+        public override bool BlocksJump => true;   // ...or jump (Space pulls them up instead)
 
         public override void ServerApply() => pantsDown = true;
         public override void ServerClear() => pantsDown = false;

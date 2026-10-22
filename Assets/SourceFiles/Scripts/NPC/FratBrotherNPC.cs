@@ -26,7 +26,7 @@ namespace DonkaPhiPisa.NPC
     [AddComponentMenu("Donka Phi Pisa/Frat Brother NPC")]
     public class FratBrotherNPC : NetworkBehaviour
     {
-        public enum State : byte { Starting, Hiding, Lurking, Ambushing, JumpScaring, Hazing, Fleeing }
+        public enum State : byte { Starting, Hiding, Lurking, Ambushing, JumpScaring, Hazing, Fleeing, Watching }
 
         [Header("References")]
         [Tooltip("A point at his face. The jump scare camera stares at this.")]
@@ -131,6 +131,8 @@ namespace DonkaPhiPisa.NPC
         public float hazeStandDistance = 2.2f;
         [Tooltip("Gives up on a minigame after this many seconds (e.g. the player disconnected).")]
         public float hazeTimeout = 90f;
+        [Tooltip("Some consequences (e.g. being handed a drink) make him stand there watching you until you're done. He gives up after this many seconds.")]
+        public float watchTimeout = 120f;
 
         [Header("Debug")]
         [Tooltip("TESTING: he always knows where everyone is, starts right away, and scares again after ~6 s. Turn off for real play.")]
@@ -268,6 +270,18 @@ namespace DonkaPhiPisa.NPC
                 case State.Fleeing:
                     if (Arrived() || _stateTime > 12f) StartLurking();
                     break;
+
+                case State.Watching:
+                {
+                    // stands over you until your consequence is done (e.g. you finished the drink), then leaves
+                    PlayerConsequences c = _target != null ? _target.GetComponent<PlayerConsequences>() : null;
+                    if (_target == null || !_target.IsAlive || c == null || !c.HoldsHazer || _stateTime > watchTimeout)
+                    {
+                        _cooldownUntil = Time.time + RollCooldown();
+                        Flee(_target != null ? _target.transform.position : transform.position);
+                    }
+                    break;
+                }
             }
         }
 
@@ -277,7 +291,7 @@ namespace DonkaPhiPisa.NPC
         {
             _spotter = null;
             float closestSpotter = float.MaxValue;
-            bool busy = state == State.JumpScaring || state == State.Hazing;
+            bool busy = IsBusy;
 
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
             {
@@ -361,7 +375,7 @@ namespace DonkaPhiPisa.NPC
                 if (kv.Key == null || Time.time - kv.Value.time > memoryTime) _forget.Add(kv.Key);
             foreach (PlayerHazing p in _forget) _known.Remove(p);
 
-            if (state == State.Ambushing || state == State.JumpScaring || state == State.Hazing) return;
+            if (state == State.Ambushing || IsBusy) return;
 
             PlayerHazing best = null;
             float bestScore = float.MinValue;
@@ -481,7 +495,7 @@ namespace DonkaPhiPisa.NPC
         /// <summary>A player walked right into him: no sneaking needed, straight to a jump scare and a minigame.</summary>
         private bool CheckBumped()
         {
-            if (state == State.JumpScaring || state == State.Hazing || Time.time < _bumpAllowedAt) return false;
+            if (IsBusy || Time.time < _bumpAllowedAt) return false;
 
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
             {
@@ -585,6 +599,15 @@ namespace DonkaPhiPisa.NPC
         public void ServerOnMinigameFinished(PlayerHazing player, bool success)
         {
             if (player != _target || state != State.Hazing) return;
+
+            // some consequences keep him around (he watches you drink); he leaves once it's done (see State.Watching)
+            PlayerConsequences consequences = player.GetComponent<PlayerConsequences>();
+            if (consequences != null && consequences.HoldsHazer)
+            {
+                SetState(State.Watching);
+                return;
+            }
+
             _cooldownUntil = Time.time + RollCooldown();
             Flee(player.transform.position);
         }
@@ -601,12 +624,15 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- helpers ----------------
 
+        /// <summary>Tied up with a player (scaring, hazing, or watching them), so not looking for anyone else.</summary>
+        private bool IsBusy => state == State.JumpScaring || state == State.Hazing || state == State.Watching;
+
         private void SetState(State next)
         {
             state = next;
             _stateTime = 0f;
             // he turns himself to face you while scaring/hazing/peeking; otherwise faces where he walks
-            if (_agent.enabled) _agent.updateRotation = next != State.JumpScaring && next != State.Hazing && next != State.Lurking;
+            if (_agent.enabled) _agent.updateRotation = next != State.JumpScaring && next != State.Hazing && next != State.Watching && next != State.Lurking;
         }
 
         private bool Arrived() =>
@@ -616,7 +642,7 @@ namespace DonkaPhiPisa.NPC
         {
             Vector3 look;
             float speed;
-            if ((state == State.JumpScaring || state == State.Hazing) && _target != null) { look = _target.transform.position; speed = 720f; }
+            if (IsBusy && _target != null) { look = _target.transform.position; speed = 720f; }
             else if (state == State.Lurking && KnowsWhere(_target, memoryTime, out Vector3 p)) { look = p; speed = 120f; } // peeking at you
             else return;
 
@@ -642,7 +668,7 @@ namespace DonkaPhiPisa.NPC
         public bool ServerForceEncounter(PlayerHazing player, int outcome)
         {
             if (!_ready || player == null || !player.ServerCanBeHazed) return false;
-            if (state == State.JumpScaring || state == State.Hazing) return false;
+            if (IsBusy) return false;
             _target = player;
             _forcedOutcome = outcome;
             StartJumpScare();
