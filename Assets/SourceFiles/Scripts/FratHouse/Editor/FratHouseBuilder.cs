@@ -275,19 +275,22 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
             Slab(g, "Upstairs floor", 0f, 0f, W, D, U, SlabT, "WoodFloor", true, MainStairHole);
-            Finish(g, "Bedroom carpet (left)", 0f, 0f, 7f, D, U, "Carpet");
-            Finish(g, "Bedroom carpet (right)", 13f, 0f, W, D, U, "Carpet");
+            // party room (x 0-20, z 0-12) keeps the wood floor; carpet in the back bedrooms
+            Finish(g, "Bedroom carpet (left)", 0f, 12f, 7f, D, U, "Carpet");
+            Finish(g, "Bedroom carpet (right)", 13f, 12f, W, D, U, "Carpet");
             Finish(g, "Bathroom tile", 7f, 12f, 13f, D, U, "Tile");
 
             WallX(g, "Front wall", 0f, 0f, W, U, Ceil, ExtT, "WallUp", "Siding", -1,
                 Window(1.5f, 1.6f), Window(4.4f, 1.6f), Window(7.6f, 1.2f), Window(11.2f, 1.2f), Window(15f, 1.6f, boarded: false), Window(17.4f, 1.6f));
             WallX(g, "Back wall", D, 0f, W, U, Ceil, ExtT, "WallUp", "Siding", 1, Window(2.5f, 1.6f), Window(9.5f, 1f, 1.4f, 2.1f), Window(16f, 1.6f));
-            WallZ(g, "Left wall", 0f, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", -1, Window(4f, 1.6f), Window(12f, 1.6f));
-            WallZ(g, "Right wall", W, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", 1, Window(4f, 1.6f), Window(12f, 1.6f));
+            WallZ(g, "Left wall", 0f, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", -1, Window(4f, 1.6f), Window(13.5f, 1.6f));
+            WallZ(g, "Right wall", W, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", 1, Window(4f, 1.6f), Window(13.5f, 1.6f));
 
-            WallZ(g, "Bedroom 1 wall", 7f, 0f, D, U, Ceil, IntT, "WallUp", null, 0, Door(9f, 1f));
-            WallZ(g, "Bedroom 2 wall", 13f, 0f, D, U, Ceil, IntT, "WallUp", null, 0, Door(9f, 1f));
-            WallX(g, "Bathroom wall", 12f, 7f, 13f, U, Ceil, IntT, "WallUp", null, 0, Door(9.5f, 1f));
+            // PARTY FLOOR: the front two-thirds (z 0-12) is one open room; bedrooms + bathroom along the back
+            WallX(g, "Party room | back rooms", 12f, 0f, W, U, Ceil, IntT, "WallUp", null, 0,
+                Door(2.7f, 1f), Door(7.3f, 0.9f), Door(16f, 1f));
+            WallZ(g, "Bedroom 1 | bathroom", 7f, 12f, D, U, Ceil, IntT, "WallUp", null, 0);
+            WallZ(g, "Bathroom | bedroom 2", 13f, 12f, D, U, Ceil, IntT, "WallUp", null, 0);
 
             Slab(g, "Ceiling", 0f, 0f, W, D, U + Ceil + 0.001f, 0.01f, "Ceiling", false);
 
@@ -394,28 +397,42 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private static void FurnishUpstairs(Transform p)
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
-            // chapter room on the landing
-            Box(g, "Chapter table", new Vector3(8.8f, U + 0.74f, 3.5f), new Vector3(1.1f, 0.06f, 3.2f), "DarkWood");
-            for (int i = 0; i < 4; i++)
-            {
-                float z = 2.2f + i * 0.87f;
-                Box(g, "Chair", new Vector3(8.0f, U + 0.23f, z), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
-                Box(g, "Chair", new Vector3(9.6f, U + 0.23f, z), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
-            }
-            Box(g, "Gavel", new Vector3(8.8f, U + 0.8f, 2.0f), new Vector3(0.08f, 0.06f, 0.25f), "DarkWood", false);
-            Letters(g, "Frat letters (chapter room)", new Vector3(10f, U + 1.4f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.38f, "Gold");
 
-            // bedroom 1 (x 0-7) and bedroom 2 (x 13-20)
-            Bed(g, new Vector3(1.2f, U, 2.5f), 0f); Bed(g, new Vector3(1.2f, U, 7f), 0f);
-            Bed(g, new Vector3(1.2f, U, 15.5f), 0f);
-            Desk(g, new Vector3(6.4f, U, 15f), 90f); Box(g, "Dresser", new Vector3(5.5f, U + 0.55f, 0.4f), new Vector3(1f, 1.1f, 0.5f), "Wood");
-            Bed(g, new Vector3(18.8f, U, 2.5f), 0f); Bed(g, new Vector3(18.8f, U, 7f), 0f);
-            Bed(g, new Vector3(18.8f, U, 15.5f), 0f);
-            Desk(g, new Vector3(13.6f, U, 15f), -90f); Box(g, "Dresser", new Vector3(14.5f, U + 0.55f, 0.4f), new Vector3(1f, 1.1f, 0.5f), "Wood");
-            Cups(g, new Vector3(3.5f, U, 11f), 4, 1.2f);
-            Cups(g, new Vector3(16.5f, U, 11f), 4, 1.2f);
+            // ---- party room (x 0-20, z 0-12): open floor for now. The DJ booth (back wall), bar (left wall)
+            //      and lounge (right wall) come later; the middle stays clear as the dance floor ----
 
-            // bathroom (x 7-13, z 12-18)
+            // chapter table along the front-right windows, chairs on the room side, gavel at the head
+            Transform ct = Group(g, "Chapter table", new Vector3(16.2f, U, 1.4f));
+            Box(ct, "Top", new Vector3(0f, 0.74f, 0f), new Vector3(4.4f, 0.06f, 1.1f), "DarkWood");
+            foreach (Vector2 o in new[] { new Vector2(-2.05f, -0.45f), new Vector2(2.05f, -0.45f), new Vector2(-2.05f, 0.45f), new Vector2(2.05f, 0.45f) })
+                Box(ct, "Leg", new Vector3(o.x, 0.36f, o.y), new Vector3(0.08f, 0.72f, 0.08f), "DarkWood");
+            for (int i = 0; i < 5; i++)
+                Box(ct, "Chair", new Vector3(-1.7f + i * 0.85f, 0.23f, 1.05f), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
+            Box(ct, "Head chair", new Vector3(-2.65f, 0.23f, 0f), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
+            Box(ct, "Gavel", new Vector3(-1.9f, 0.8f, 0f), new Vector3(0.25f, 0.06f, 0.08f), "DarkWood", false);
+            Letters(g, "Frat letters (over the chapter table)", new Vector3(13.7f, U + 1.4f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.38f, "Gold");
+
+            // the composite: every member's photo in one big frame, on the front wall facing the stairs
+            Transform comp = Group(g, "Composite (all members)", new Vector3(10f, U + 1.65f, ExtT * 0.5f + 0.03f));
+            Box(comp, "Frame", Vector3.zero, new Vector3(2.0f, 1.3f, 0.05f), "DarkWood", false);
+            Box(comp, "Matting", new Vector3(0f, 0f, 0.03f), new Vector3(1.85f, 1.15f, 0.01f), "Paper", false);
+            Box(comp, "Banner", new Vector3(0f, 0.47f, 0.04f), new Vector3(1.4f, 0.12f, 0.01f), "Maroon", false);
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 7; col++)
+                    Box(comp, "Member photo", new Vector3(-0.72f + col * 0.24f, 0.22f - row * 0.3f, 0.04f), new Vector3(0.17f, 0.22f, 0.01f), "SignBoard", false);
+
+            Cups(g, new Vector3(3.5f, U, 10.5f), 5, 1.4f);
+            Cups(g, new Vector3(9f, U, 6f), 6, 2.5f);
+
+            // ---- bedroom 1 (x 0-7, z 12-18) and bedroom 2 (x 13-20, z 12-18) ----
+            Bed(g, new Vector3(1.2f, U, 13.9f), 0f); Bed(g, new Vector3(1.2f, U, 16.5f), 0f);
+            Desk(g, new Vector3(6.4f, U, 15f), 90f);
+            Box(g, "Dresser", new Vector3(5.6f, U + 0.55f, 12.45f), new Vector3(1f, 1.1f, 0.5f), "Wood");
+            Bed(g, new Vector3(18.8f, U, 13.9f), 0f); Bed(g, new Vector3(18.8f, U, 16.5f), 0f);
+            Desk(g, new Vector3(13.6f, U, 15f), -90f);
+            Box(g, "Dresser", new Vector3(14.4f, U + 0.55f, 12.45f), new Vector3(1f, 1.1f, 0.5f), "Wood");
+
+            // ---- bathroom (x 7-13, z 12-18) ----
             Toilet(g, new Vector3(12.4f, U, 17.4f), 0f);
             Box(g, "Bathtub", new Vector3(8.2f, U + 0.3f, 17.2f), new Vector3(1.6f, 0.6f, 0.75f), "Porcelain");
             Box(g, "Bathroom sink", new Vector3(12.6f, U + 0.82f, 13.5f), new Vector3(0.5f, 0.12f, 0.6f), "Porcelain");
@@ -603,13 +620,15 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // stairwell (x 0-5, z 12-18): no light. That's the flashlight lesson.
 
             // ---- upstairs ----
-            Lamp(p, "Landing light (front)", new Vector3(10f, uc, 3.5f), Cozy, 3f, 8f, shadows: true);
-            Lamp(p, "Landing light (back)", new Vector3(10f, uc, 10f), Cozy, 2.6f, 7f);
-            Lamp(p, "Bedroom 1 light (front)", new Vector3(3.5f, uc, 4.5f), Cozy, 2.8f, 8f);
-            Lamp(p, "Bedroom 1 light (back)", new Vector3(3.5f, uc, 13.5f), Cozy, 2.6f, 8f);
+            // party room: a 3 x 2 grid of ceiling lights over the open floor
+            foreach (float x in new[] { 3.5f, 10f, 16.5f })
+            {
+                Lamp(p, "Party room light (front)", new Vector3(x, uc, 3.5f), Cozy, 2.8f, 8f, shadows: x == 10f);
+                Lamp(p, "Party room light (back)", new Vector3(x, uc, 9f), Cozy, 2.6f, 8f);
+            }
+            Lamp(p, "Bedroom 1 light", new Vector3(3.5f, uc, 15f), Cozy, 2.4f, 7f);
             DeskLamp(p, "Bedroom 1 desk lamp", new Vector3(6.4f, U + 0.76f, 15.4f));
-            Lamp(p, "Bedroom 2 light (front)", new Vector3(16.5f, uc, 4.5f), Cozy, 2.8f, 8f);
-            Lamp(p, "Bedroom 2 light (back)", new Vector3(16.5f, uc, 13.5f), Cozy, 2.6f, 8f);
+            Lamp(p, "Bedroom 2 light", new Vector3(16.5f, uc, 15f), Cozy, 2.4f, 7f);
             DeskLamp(p, "Bedroom 2 desk lamp", new Vector3(13.6f, U + 0.76f, 15.4f));
             Lamp(p, "Upstairs bathroom light", new Vector3(10f, uc, 15f), Cozy, 2.4f, 5.5f);
 
@@ -752,7 +771,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                      {
                          new Vector3(5.8f, G, 3.8f), new Vector3(17.9f, G, 9.6f), new Vector3(18.6f, G, 16.4f), new Vector3(10.1f, G, 16.8f),
                          new Vector3(4.2f, G, 17.2f), new Vector3(5.7f, G, 16.6f), new Vector3(0.8f, U, 17f), new Vector3(6.1f, U, 0.9f),
-                         new Vector3(19.1f, U, 17f), new Vector3(13.9f, U, 0.9f), new Vector3(12.1f, U, 16.4f), new Vector3(7.9f, U, 11.2f),
+                         new Vector3(19.1f, U, 17f), new Vector3(12.6f, U, 0.9f), new Vector3(12.1f, U, 16.4f), new Vector3(7.9f, U, 11.2f),
                          new Vector3(8.6f, B, 1f), new Vector3(6f, B, 15.8f), new Vector3(19f, B, 13f), new Vector3(19f, B, 1f)
                      })
                 Group(spots, "Hiding spot", s).gameObject.AddComponent<HidingSpot>();
