@@ -2599,6 +2599,7 @@ MonoBehaviour:
   refillSeconds: 7
   refillDelay: 0
   recoverAt: 0.35
+  hideAfter: 0.6
   windedSound: {fileID: 0}
 --- !u!114 &7897080751604710007
 MonoBehaviour:
