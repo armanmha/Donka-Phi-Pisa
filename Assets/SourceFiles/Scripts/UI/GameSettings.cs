@@ -19,6 +19,7 @@ namespace DonkaPhiPisa.UI
 
         public const float DefaultMasterVolume = 1f;
         public const float DefaultAmbienceVolume = 1f;
+        public const float DefaultVoiceVolume = 1f;
         public const float DefaultMouseSensitivity = 1f;
         public const bool DefaultInvertY = false;
         public const float DefaultFieldOfView = 60f;
@@ -32,6 +33,9 @@ namespace DonkaPhiPisa.UI
 
         /// <summary>0..1, the forest ambience (wind, insects, owls...).</summary>
         public static float AmbienceVolume = DefaultAmbienceVolume;
+
+        /// <summary>0..3, how loud other players' voices are (1 = normal, above 1 = boosted).</summary>
+        public static float VoiceVolume = DefaultVoiceVolume;
 
         /// <summary>Multiplies the mouse look speed (1 = normal).</summary>
         public static float MouseSensitivity = DefaultMouseSensitivity;
@@ -65,6 +69,7 @@ namespace DonkaPhiPisa.UI
         {
             MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", DefaultMasterVolume);
             AmbienceVolume = PlayerPrefs.GetFloat(Prefix + "ambienceVolume", DefaultAmbienceVolume);
+            VoiceVolume = PlayerPrefs.GetFloat(Prefix + "voiceVolume", DefaultVoiceVolume);
             MouseSensitivity = PlayerPrefs.GetFloat(Prefix + "mouseSensitivity", DefaultMouseSensitivity);
             InvertY = PlayerPrefs.GetInt(Prefix + "invertY", DefaultInvertY ? 1 : 0) == 1;
             FieldOfView = PlayerPrefs.GetFloat(Prefix + "fieldOfView", DefaultFieldOfView);
@@ -77,6 +82,7 @@ namespace DonkaPhiPisa.UI
         {
             PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
             PlayerPrefs.SetFloat(Prefix + "ambienceVolume", AmbienceVolume);
+            PlayerPrefs.SetFloat(Prefix + "voiceVolume", VoiceVolume);
             PlayerPrefs.SetFloat(Prefix + "mouseSensitivity", MouseSensitivity);
             PlayerPrefs.SetInt(Prefix + "invertY", InvertY ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "fieldOfView", FieldOfView);
@@ -89,6 +95,7 @@ namespace DonkaPhiPisa.UI
         {
             MasterVolume = DefaultMasterVolume;
             AmbienceVolume = DefaultAmbienceVolume;
+            VoiceVolume = DefaultVoiceVolume;
             MouseSensitivity = DefaultMouseSensitivity;
             InvertY = DefaultInvertY;
             FieldOfView = DefaultFieldOfView;

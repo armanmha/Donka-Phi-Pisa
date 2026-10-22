@@ -89,6 +89,7 @@ namespace DonkaPhiPisa.UI
             Section("AUDIO");
             Slider("Master Volume", ref GameSettings.MasterVolume, 0f, 1f, Percent(GameSettings.MasterVolume));
             Slider("Ambience Volume", ref GameSettings.AmbienceVolume, 0f, 1f, Percent(GameSettings.AmbienceVolume));
+            Slider("Voice Chat Volume", ref GameSettings.VoiceVolume, 0f, 3f, Percent(GameSettings.VoiceVolume));
 
             Section("CONTROLS");
             Slider("Mouse Sensitivity", ref GameSettings.MouseSensitivity, 0.2f, 3f, $"x{GameSettings.MouseSensitivity:0.0}");

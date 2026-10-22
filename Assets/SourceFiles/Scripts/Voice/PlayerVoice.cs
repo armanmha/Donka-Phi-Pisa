@@ -60,9 +60,9 @@ namespace DonkaPhiPisa.Voice
         [Tooltip("Full volume up to this distance.")]
         public float fullVolumeDistance = 3f;
         [Tooltip("How loud a voice still is halfway to the hearing range (0-1). Higher = carries further.")]
-        [Range(0.05f, 1f)] public float halfRangeVolume = 0.5f;
+        [Range(0.05f, 1f)] public float halfRangeVolume = 0.65f;
         [Tooltip("Overall voice loudness. Above 1 is boosted; a soft limiter stops loud voices from crackling.")]
-        [Range(0f, 4f)] public float voiceVolume = 2f;
+        [Range(0f, 6f)] public float voiceVolume = 3.5f;
 
         [Header("Microphone")]
         [Tooltip("Voice activation: how loud you have to be to transmit (RMS 0-1). Raise it if background noise keeps your mic open.")]
@@ -147,7 +147,7 @@ namespace DonkaPhiPisa.Voice
         private float _noiseFloor = 0.003f;   // background level of this mic, tracked over time
         private float _effectiveThreshold;
         private float _agcGain = 1f;
-        private const float AgcTargetRms = 0.16f;
+        private const float AgcTargetRms = 0.2f;
         private int _packetsSent, _packetsReceived;
 
         // ---- toast ----
@@ -429,7 +429,7 @@ namespace DonkaPhiPisa.Voice
                 if (talking && rms >= _effectiveThreshold)
                 {
                     // never boost so much that the mic's background hiss itself becomes audible static
-                    float hissLimit = Mathf.Max(1f, 0.01f / Mathf.Max(_noiseFloor, 1e-4f));
+                    float hissLimit = Mathf.Max(1f, 0.03f / Mathf.Max(_noiseFloor, 1e-4f)); // was 0.01: noisy laptop mics were barely boosted
                     float desired = Mathf.Clamp(AgcTargetRms / Mathf.Max(rms, 1e-4f), 1f, Mathf.Min(maxAutoGain, hissLimit));
                     _agcGain = Mathf.Lerp(_agcGain, desired, desired < _agcGain ? 0.5f : 0.05f); // duck fast, rise slowly
                 }
@@ -582,7 +582,7 @@ namespace DonkaPhiPisa.Voice
         private void PushDecoded(int samples)
         {
             if (samples <= 0) return;
-            float gain = voiceVolume / 32768f;
+            float gain = voiceVolume * DonkaPhiPisa.UI.GameSettings.VoiceVolume / 32768f; // the listener's Voice Chat Volume setting too
             for (int i = 0; i < samples; i++) _floatIn[i] = _pcmIn[i] * gain;
             _buffer.Write(_floatIn, samples);
         }

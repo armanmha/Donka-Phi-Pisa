@@ -2591,8 +2591,8 @@ MonoBehaviour:
   syncInterval: 0
   hearingRange: 25
   fullVolumeDistance: 3
-  halfRangeVolume: 0.5
-  voiceVolume: 2
+  halfRangeVolume: 0.65
+  voiceVolume: 3.5
   activationThreshold: 0.015
   activationHold: 0.4
   autoGain: 1
