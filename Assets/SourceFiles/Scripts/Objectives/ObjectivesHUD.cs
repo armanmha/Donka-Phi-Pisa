@@ -1,0 +1,205 @@
+using System.Collections.Generic;
+using DonkaPhiPisa.UI;
+using Mirror;
+using StarterAssets;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.Objectives
+{
+    /// <summary>
+    /// Tonight's orders, top-right (local, visual only). Lives next to ObjectiveTracker.
+    ///
+    /// Normally only a row of hand-carved tally marks shows: one per required order, bright when it's done,
+    /// faint when it isn't. Hold Tab and the full list slides out from the right edge (Tab also shows your
+    /// strike card at the bottom). A new order glows with a small NEW tag for a few seconds.
+    /// </summary>
+    [AddComponentMenu("Donka Phi Pisa/Objectives HUD")]
+    public class ObjectivesHUD : MonoBehaviour
+    {
+        [Header("Look")]
+        [Tooltip("How dark the board behind the list is (0 = none).")]
+        [Range(0f, 1f)] public float panelOpacity = 0.3f;
+        [Tooltip("Width of the list at 1080p.")]
+        public float panelWidth = 440f;
+        [Tooltip("Height of the tally marks at 1080p.")]
+        public float tallyHeight = 46f;
+        [Tooltip("Seconds a new order glows with its NEW tag.")]
+        public float newGlowTime = 6f;
+        [Tooltip("Seconds to slide in / out.")]
+        public float slideTime = 0.22f;
+
+        private static readonly Color Rust = new Color(0.79f, 0.38f, 0.31f);
+        private const float Margin = 34f;
+
+        private ObjectiveTracker _tracker;
+        private float _open;        // 0 = tucked away, 1 = fully out
+        private float _visible;     // fades everything out during cutscenes
+        private float _startTime;
+        private readonly Dictionary<string, float> _firstSeen = new Dictionary<string, float>();
+        private FirstPersonController _localFpc;
+
+        private void Awake()
+        {
+            _tracker = GetComponent<ObjectiveTracker>();
+            _startTime = Time.time;
+        }
+
+        private void Update()
+        {
+            if (_tracker == null) _tracker = ObjectiveTracker.Instance;
+            FindLocalPlayer();
+
+            bool busy = PauseMenu.IsOpen || (_localFpc != null && _localFpc.InputLocked);
+            bool show = NetworkClient.active && _tracker != null && _tracker.objectives.Count > 0 && !busy;
+            _visible = Mathf.MoveTowards(_visible, show ? 1f : 0f, Time.deltaTime / 0.25f);
+            _open = Mathf.MoveTowards(_open, show && TabHeld() ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, slideTime));
+
+            // remember when each order first showed up (the ones there from the start don't count as new)
+            if (_tracker != null)
+                foreach (ObjectiveState o in _tracker.objectives)
+                    if (!_firstSeen.ContainsKey(o.id))
+                        _firstSeen[o.id] = Time.time - _startTime < 2f ? -100f : Time.time;
+        }
+
+        private void FindLocalPlayer()
+        {
+            if (_localFpc != null) return;
+            NetworkIdentity me = NetworkClient.localPlayer;
+            if (me != null) _localFpc = me.GetComponentInChildren<FirstPersonController>();
+        }
+
+        private static bool TabHeld()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+#else
+            return Input.GetKey(KeyCode.Tab);
+#endif
+        }
+
+        // =====================================================================
+        // Drawing
+        // =====================================================================
+
+        private void OnGUI()
+        {
+            if (_tracker == null || _visible <= 0.001f) return;
+            float s = HudTheme.Scale;
+            float open = Mathf.SmoothStep(0f, 1f, _open);
+
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, _visible);
+
+            // tally marks when tucked away (fade as the list slides out)
+            int total = 0, done = 0;
+            foreach (ObjectiveState o in _tracker.objectives)
+            {
+                if (o.optional) continue;
+                total++;
+                if (o.done) done++;
+            }
+            if (open < 0.99f)
+            {
+                GUI.color = new Color(1f, 1f, 1f, _visible * (1f - open));
+                Color bright = new Color(HudTheme.White.r, HudTheme.White.g, HudTheme.White.b, 0.95f);
+                Color faint = new Color(HudTheme.White.r, HudTheme.White.g, HudTheme.White.b, 0.22f);
+                // a soft dark smudge behind them so they read over a bright flashlight beam
+                TallyMarks.Draw(Screen.width - (Margin + 2f) * s + 1.5f * s, Margin * s + 2f * s, tallyHeight * s, total, done,
+                    new Color(0f, 0f, 0f, 0.7f), new Color(0f, 0f, 0f, 0.35f));
+                TallyMarks.Draw(Screen.width - (Margin + 2f) * s, Margin * s, tallyHeight * s, total, done, bright, faint);
+            }
+
+            // the list, sliding in from the right edge
+            if (open > 0.001f)
+            {
+                GUI.color = new Color(1f, 1f, 1f, _visible * Mathf.Clamp01(open * 1.5f));
+                float w = panelWidth * s;
+                float x = Screen.width - Margin * s - w + (1f - open) * (w + Margin * s);
+                DrawList(new Rect(x, Margin * s, w, 0f), s);
+            }
+            GUI.color = old;
+        }
+
+        private void DrawList(Rect r, float s)
+        {
+            float pad = 18f * s, rowH = 30f * s, valueW = 74f * s, gap = 18f * s;
+            int rows = _tracker.objectives.Count;
+            float height = pad + 30f * s + rows * rowH + 16f * s + 26f * s + pad;
+            r.height = height;
+            HudTheme.Fill(r, new Color(0.024f, 0.031f, 0.027f, panelOpacity));
+
+            float right = r.xMax - pad, y = r.y + pad;
+            Color bone = HudTheme.White;
+
+            // heading
+            HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), "T O N I G H T",
+                HudTheme.Body(18f, TextAnchor.MiddleRight), WithAlpha(bone, 0.55f));
+            y += 30f * s;
+
+            Vector3 me = _localFpc != null ? _localFpc.transform.position : Vector3.zero;
+            GUIStyle titleStyle = HudTheme.Body(22f, TextAnchor.MiddleRight);
+            GUIStyle valueStyle = HudTheme.Body(19f, TextAnchor.MiddleRight);
+            GUIStyle tagStyle = HudTheme.Body(14f, TextAnchor.MiddleRight);
+
+            foreach (ObjectiveState o in _tracker.objectives)
+            {
+                Rect valueRect = new Rect(right - valueW, y, valueW, rowH);
+                Rect titleRect = new Rect(r.x + pad, y, valueRect.x - gap - (r.x + pad), rowH);
+                string title = o.optional ? "Optional: " + o.title : o.title;
+
+                if (o.done)
+                {
+                    Color faded = WithAlpha(bone, 0.32f);
+                    HudTheme.Text(titleRect, title, titleStyle, faded);
+                    HudTheme.Text(valueRect, "done", valueStyle, faded);
+                    float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
+                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f, tw, Mathf.Max(1f, 1.5f * s)), faded);
+                }
+                else
+                {
+                    bool isNew = _firstSeen.TryGetValue(o.id, out float seen) && Time.time - seen < newGlowTime;
+                    float glow = isNew ? 1f - Mathf.Clamp01((Time.time - seen) / newGlowTime) : 0f;
+                    Color titleColor = Color.Lerp(WithAlpha(bone, o.optional ? 0.7f : 0.88f), new Color(1f, 0.97f, 0.9f, 1f), glow);
+
+                    if (glow > 0f)
+                    {
+                        // soft glow: the title drawn a few times faintly around itself
+                        Color halo = WithAlpha(bone, 0.18f * glow);
+                        float o2 = 1.5f * s;
+                        foreach (Vector2 d in new[] { new Vector2(o2, 0), new Vector2(-o2, 0), new Vector2(0, o2), new Vector2(0, -o2) })
+                            HudTheme.Text(new Rect(titleRect.x + d.x, titleRect.y + d.y, titleRect.width, titleRect.height), title, titleStyle, halo);
+                        float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
+                        HudTheme.Text(new Rect(titleRect.xMax - tw - 70f * s, y, 60f * s, rowH), "NEW", tagStyle, WithAlpha(bone, 0.55f * glow + 0.1f));
+                    }
+                    HudTheme.Text(titleRect, title, titleStyle, titleColor);
+                    HudTheme.Text(valueRect, ValueText(o, me), valueStyle, WithAlpha(bone, 0.5f));
+                }
+                y += rowH;
+            }
+
+            // rule + whether you can leave
+            y += 6f * s;
+            HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
+            y += 10f * s;
+            bool canLeave = _tracker.AllMainDone;
+            HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
+                HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
+        }
+
+        private string ValueText(ObjectiveState o, Vector3 me)
+        {
+            if (o.hasTarget && _localFpc != null)
+            {
+                float d = Vector3.Distance(me, o.target);
+                return d < 3f ? "here" : $"{Mathf.RoundToInt(d / 5f) * 5} m";
+            }
+            if (o.goal > 1) return $"{o.progress}/{o.goal}";
+            return "";
+        }
+
+        private static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
+    }
+}
