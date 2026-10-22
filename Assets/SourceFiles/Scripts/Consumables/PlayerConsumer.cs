@@ -31,6 +31,9 @@ namespace DonkaPhiPisa.Consumables
         /// <summary>Items you've ever consumed this match (never resets, not counting hazing chugs). Used by tutorial gates.</summary>
         [SyncVar] public int itemsConsumed;
 
+        /// <summary>Local: when true you can't drink from your inventory (e.g. a consequence hands you a drink instead).</summary>
+        [HideInInspector] public bool Suppressed;
+
         private PlayerHealth _health;
         private bool _wasDead;
 
@@ -81,6 +84,14 @@ namespace DonkaPhiPisa.Consumables
         {
             TrackDeath();
             if (!isLocalPlayer) return;
+
+            if (Suppressed)
+            {
+                // F is busy with something else (a handed drink): make them let go of F before drinking their own
+                _waitForRelease = true;
+                Cancel();
+                return;
+            }
 
             bool held = ConsumeHeld() && !(_fpc != null && _fpc.InputLocked) && !PauseMenu.IsOpen;
             if (!held) _waitForRelease = false;
@@ -216,7 +227,7 @@ namespace DonkaPhiPisa.Consumables
 
         private void OnGUI()
         {
-            if (!isLocalPlayer) return;
+            if (!isLocalPlayer || Suppressed) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.consumable) return;
 
