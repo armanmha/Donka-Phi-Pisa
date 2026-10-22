@@ -130,6 +130,7 @@ namespace DonkaPhiPisa.Objectives
             float height = pad + 30f * s + rows * rowH + 16f * s + 26f * s + pad;
             r.height = height;
             HudTheme.Fill(r, new Color(0.024f, 0.031f, 0.027f, panelOpacity));
+            DrawScratchedBorder(r, s);
 
             float right = r.xMax - pad, y = r.y + pad;
             Color bone = HudTheme.White;
@@ -187,6 +188,70 @@ namespace DonkaPhiPisa.Objectives
             bool canLeave = _tracker.AllMainDone;
             HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
                 HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
+        }
+
+        // ---------------- the border: scratched in by hand, not a clean frame ----------------
+
+        /// <summary>
+        /// A rough, hand-scratched frame: one uneven outer line that wavers and breaks, and short gouged brackets
+        /// at the corners. Deterministic (same every frame), so it doesn't shimmer.
+        /// </summary>
+        private void DrawScratchedBorder(Rect r, float s)
+        {
+            Color bone = HudTheme.White;
+            float t1 = Mathf.Max(1f, 1.3f * s);
+
+            // one uneven outer line that wavers a little and breaks now and then
+            RoughEdges(r, s, 18f * s, t1, 0.12f, 0.26f, 0.1f, 0.9f * s, 11);
+
+            // short gouged brackets at the corners
+            float len = 16f * s, th = Mathf.Max(2f, 2f * s);
+            Color corner = WithAlpha(bone, 0.5f);
+            Corner(new Vector2(r.xMin, r.yMin), 1, 1, len, th, corner);
+            Corner(new Vector2(r.xMax, r.yMin), -1, 1, len, th, corner);
+            Corner(new Vector2(r.xMin, r.yMax), 1, -1, len, th, corner);
+            Corner(new Vector2(r.xMax, r.yMax), -1, -1, len, th, corner);
+        }
+
+        /// <summary>The four edges as short pieces that waver a pixel or two, vary in strength, and sometimes break.</summary>
+        private static void RoughEdges(Rect r, float s, float piece, float thick, float minA, float maxA, float gapChance, float wobble, int seed)
+        {
+            Color bone = HudTheme.White;
+            for (int side = 0; side < 4; side++)
+            {
+                bool horizontal = side < 2;
+                float length = horizontal ? r.width : r.height;
+                int n = Mathf.Max(1, Mathf.CeilToInt(length / piece));
+                for (int i = 0; i < n; i++)
+                {
+                    float h = Hash(seed + side * 131 + i * 17);
+                    if (h < gapChance) continue; // a break in the line
+                    float a = Mathf.Lerp(minA, maxA, Hash(seed + side * 71 + i * 29));
+                    float off = (Hash(seed + side * 53 + i * 41) - 0.5f) * 2f * wobble;
+                    float from = i * piece, to = Mathf.Min(length, from + piece + 1f);
+                    Rect seg;
+                    if (side == 0) seg = new Rect(r.xMin + from, r.yMin + off, to - from, thick);
+                    else if (side == 1) seg = new Rect(r.xMin + from, r.yMax - thick + off, to - from, thick);
+                    else if (side == 2) seg = new Rect(r.xMin + off, r.yMin + from, thick, to - from);
+                    else seg = new Rect(r.xMax - thick + off, r.yMin + from, thick, to - from);
+                    HudTheme.Fill(seg, WithAlpha(bone, a));
+                }
+            }
+        }
+
+        /// <summary>An L bracket at a corner; dx/dy say which way the arms go.</summary>
+        private static void Corner(Vector2 c, int dx, int dy, float len, float th, Color color)
+        {
+            float x = dx > 0 ? c.x : c.x - len, y = dy > 0 ? c.y : c.y - th;
+            HudTheme.Fill(new Rect(x, y, len, th), color);
+            float vx = dx > 0 ? c.x : c.x - th, vy = dy > 0 ? c.y : c.y - len;
+            HudTheme.Fill(new Rect(vx, vy, th, len), color);
+        }
+
+        private static float Hash(int n)
+        {
+            float x = Mathf.Sin(n * 12.9898f) * 43758.5453f;
+            return x - Mathf.Floor(x);
         }
 
         private string ValueText(ObjectiveState o, Vector3 me)
