@@ -14,7 +14,7 @@ namespace DonkaPhiPisa.NPC
     ///      <see cref="ShowBanner"/> from its hook when it turns on.
     ///      Instant consequences (e.g. PlayerSlap) just return false from IsActive and do their thing in ServerApply,
     ///      showing the banner from a ClientRpc instead.
-    ///   4. Want it to slow you down or stop sprinting? Override <see cref="SpeedMultiplier"/> / <see cref="BlocksSprint"/>.
+    ///   4. Want it to slow you down or stop sprinting? Override <see cref="SpeedMultiplier"/> / <see cref="BlocksSprint"/> / <see cref="BlocksJump"/>.
     ///      Don't write to FirstPersonController yourself; PlayerConsequences combines every consequence's values.
     ///   5. Add the component to Robot in the PlayerRobot prefab. That's it: the frat brother picks among
     ///      every consequence on the player (by <see cref="weight"/>), and they all clear when you die.
@@ -42,6 +42,8 @@ namespace DonkaPhiPisa.NPC
         public virtual float SpeedMultiplier => 1f;
         /// <summary>Stops sprinting while active.</summary>
         public virtual bool BlocksSprint => false;
+        /// <summary>Stops jumping while active.</summary>
+        public virtual bool BlocksJump => false;
 
         /// <summary>Server: start the consequence.</summary>
         public abstract void ServerApply();

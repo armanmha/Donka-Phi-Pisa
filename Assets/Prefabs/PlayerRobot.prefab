@@ -2637,7 +2637,7 @@ MonoBehaviour:
   speedMultiplier: 0.55
   stepLength: 0.4
   pullUpTime: 2.5
-  pullUpKey: 38
+  pullUpKey: 1
 --- !u!114 &5533572783014108158
 MonoBehaviour:
   m_ObjectHideFlags: 0
