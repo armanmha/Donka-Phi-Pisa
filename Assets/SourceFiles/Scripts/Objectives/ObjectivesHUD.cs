@@ -31,6 +31,12 @@ namespace DonkaPhiPisa.Objectives
         [Tooltip("Seconds to slide in / out.")]
         public float slideTime = 0.22f;
 
+        /// <summary>Where the full list sits when it's out (screen pixels), so other HUD pieces can line up under it
+        /// (the strike card does). Bottom is -1 when there's no list on screen.</summary>
+        public static float LocalPanelBottom { get; private set; } = -1f;
+        public static float LocalPanelRight { get; private set; }
+        public static float LocalPanelWidth { get; private set; }
+
         private static readonly Color Rust = new Color(0.79f, 0.38f, 0.31f);
         private const float Margin = 34f;
 
@@ -86,8 +92,11 @@ namespace DonkaPhiPisa.Objectives
 
         private void OnGUI()
         {
-            if (_tracker == null || _visible <= 0.001f) return;
+            if (_tracker == null || _visible <= 0.001f) { LocalPanelBottom = -1f; return; }
             float s = HudTheme.Scale;
+            LocalPanelWidth = panelWidth * s;
+            LocalPanelRight = Screen.width - Margin * s;
+            LocalPanelBottom = Margin * s + ListHeight(s);
             float open = Mathf.SmoothStep(0f, 1f, _open);
 
             Color old = GUI.color;
@@ -126,9 +135,7 @@ namespace DonkaPhiPisa.Objectives
         private void DrawList(Rect r, float s)
         {
             float pad = 18f * s, rowH = 30f * s, valueW = 74f * s, gap = 18f * s;
-            int rows = _tracker.objectives.Count;
-            float height = pad + 30f * s + rows * rowH + 16f * s + 26f * s + pad;
-            r.height = height;
+            r.height = ListHeight(s);
             HudTheme.Fill(r, new Color(0.024f, 0.031f, 0.027f, panelOpacity));
             DrawScratchedBorder(r, s);
 
@@ -253,6 +260,11 @@ namespace DonkaPhiPisa.Objectives
             float x = Mathf.Sin(n * 12.9898f) * 43758.5453f;
             return x - Mathf.Floor(x);
         }
+
+        private float ListHeight(float s) =>
+            18f * s + 30f * s + _tracker.objectives.Count * 30f * s + 16f * s + 26f * s + 18f * s;
+
+        private void OnDisable() => LocalPanelBottom = -1f;
 
         private string ValueText(ObjectiveState o, Vector3 me)
         {
