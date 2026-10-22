@@ -25,8 +25,8 @@ namespace DonkaPhiPisa.Consumables
         [Tooltip("Drinks in one buzz (Fermented Donkey Juice + chug minigames) that kill you. Resets once you've fully sobered up, or when you die. 0 = off.")]
         [Min(0)] public int lethalDrinks = 5;
 
-        /// <summary>Drinks since you were last sober. Synced so the HUD/others could show it later.</summary>
-        [SyncVar] public int drinkCount;
+        /// <summary>Drinks since you were last sober (fractional: half a chug = 0.5). Synced so the HUD/others could show it later.</summary>
+        [SyncVar] public float drinkCount;
 
         /// <summary>Items you've ever consumed this match (never resets, not counting hazing chugs). Used by tutorial gates.</summary>
         [SyncVar] public int itemsConsumed;
@@ -70,7 +70,7 @@ namespace DonkaPhiPisa.Consumables
         private void OnSoberedUp() => CmdSoberedUp();
 
         [Command]
-        private void CmdSoberedUp() => drinkCount = 0; // the drink wore off: start counting from zero again
+        private void CmdSoberedUp() => drinkCount = 0f; // the drink wore off: start counting from zero again
 
         private void OnDisable()
         {
@@ -152,22 +152,35 @@ namespace DonkaPhiPisa.Consumables
             if (item.intoxication > 0f) ServerRegisterDrink();
         }
 
-        /// <summary>Counts one drink (also called by the chug minigame). Too many and you die.</summary>
+        /// <summary>
+        /// Counts drinks toward alcohol poisoning: 1 = a whole drink, 0.25 = a quarter of one (a partial chug).
+        /// Reach lethalDrinks in one buzz and you die.
+        /// </summary>
         [Server]
-        public void ServerRegisterDrink()
+        public void ServerRegisterDrink(float amount = 1f)
         {
-            if (_health != null && _health.isDead) return;
-            drinkCount++;
+            if (_health != null && _health.isDead || amount <= 0f) return;
+            float before = drinkCount;
+            drinkCount += amount;
             if (lethalDrinks <= 0) return;
 
-            if (drinkCount >= lethalDrinks)
+            const float epsilon = 0.001f;
+            if (drinkCount >= lethalDrinks - epsilon)
             {
                 _inventory.TargetShowMessage("You drank yourself to death.");
                 if (_health != null) _health.TakeDamage(_health.health);
                 else Debug.LogWarning("[PlayerConsumer] No PlayerHealth on this player, so drinking can't kill them.");
             }
-            else if (drinkCount == lethalDrinks - 1)
+            else if (before < lethalDrinks - 1 - epsilon && drinkCount >= lethalDrinks - 1 - epsilon)
                 _inventory.TargetShowMessage("You feel really sick... one more might kill you.");
+        }
+
+        /// <summary>The chug minigame tells the server how much of the cup you got down (0-1).</summary>
+        [Command]
+        public void CmdChugged(float fraction)
+        {
+            fraction = Mathf.Clamp01(fraction);
+            if (fraction > 0.01f) ServerRegisterDrink(fraction);
         }
 
         /// <summary>When you die: the server resets your drink count, and your screen sobers up.</summary>
@@ -176,7 +189,7 @@ namespace DonkaPhiPisa.Consumables
             bool dead = _health != null && _health.isDead;
             if (dead && !_wasDead)
             {
-                if (isServer) drinkCount = 0;
+                if (isServer) drinkCount = 0f;
                 if (isLocalPlayer)
                 {
                     if (_effects == null) _effects = GetComponent<DrunkEffects>();

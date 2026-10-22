@@ -159,12 +159,7 @@ namespace DonkaPhiPisa.NPC
             FratBrotherNPC npc = _hazer;
             ServerRelease();
 
-            // the chug minigame counts toward alcohol poisoning, pass or fail
-            if (HazingMinigames.Get(index) == typeof(ChugMinigame))
-            {
-                Consumables.PlayerConsumer consumer = GetComponent<Consumables.PlayerConsumer>();
-                if (consumer != null) consumer.ServerRegisterDrink();
-            }
+            // (the chug minigame reports how much you actually drank itself, see ChugMinigame)
 
             ServerMinigameFinished?.Invoke(this, index, success);
             if (!success) HazingConsequences.ServerApplyFailure(this, npc != null ? npc.forceConsequence : null);

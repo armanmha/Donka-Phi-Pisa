@@ -1,4 +1,5 @@
 using DonkaPhiPisa.Consumables;
+using DonkaPhiPisa.Inventory;
 using DonkaPhiPisa.UI;
 using UnityEngine;
 
@@ -7,7 +8,9 @@ namespace DonkaPhiPisa.NPC.Minigames
     /// <summary>
     /// Minigame 1: HOLD SPACE to chug the whole cup before time runs out.
     /// Chugging fills your gag meter (with random surges); let go to catch your breath. Max it out and you fail.
-    /// Pass or fail, you get drunk (DrunkEffects) because you drank it either way.
+    /// How drunk you get depends on how much of the cup you actually drank, pass or fail: none = sober,
+    /// half = half a drink, the whole cup = one full drink (a Fermented Donkey Juice). It counts toward
+    /// alcohol poisoning the same way (PlayerConsumer.drinkCount).
     /// </summary>
     public class ChugMinigame : HazingMinigame
     {
@@ -22,9 +25,16 @@ namespace DonkaPhiPisa.NPC.Minigames
         [Tooltip("How fast the gag meter empties when you let go.")]
         public float gagRecover = 0.45f;
 
-        [Header("Drunk effect (pass or fail)")]
-        [Range(0f, 1f)] public float intoxication = 0.7f;
-        public float effectDuration = 42f; // + ~18 s fade (it is a stronger dose) = about 1:00 total
+        [Header("Drunk effect (scaled by how much you drank)")]
+        [Tooltip("The item a full cup counts as. Its intoxication and duration are used, so they stay in sync.")]
+        public string oneDrinkItemId = "fermented_donkey_juice";
+        [Tooltip("Used if that item can't be found: how drunk a full cup makes you.")]
+        [Range(0f, 1f)] public float intoxication = 0.4f;
+        [Tooltip("Used if that item can't be found: how long a full cup lasts (seconds, before the fade).")]
+        public float effectDuration = 50f;
+
+        /// <summary>How much of the cup you've drunk (0-1).</summary>
+        public float Drunk01 => 1f - _drink;
 
         private float _drink = 1f, _gag;
         private bool _holding;
@@ -59,9 +69,20 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         protected override void OnFinished(bool success)
         {
-            // you drank it, pass or fail
+            // you get exactly as drunk as what you got down, pass or fail
+            float drank = Drunk01;
+            if (!success) ResultLine += $"  (You drank {Mathf.RoundToInt(drank * 100f)}% of it.)";
+            if (drank <= 0.01f) return;
+
+            float strength = intoxication, duration = effectDuration;
+            ItemData oneDrink = ItemDatabase.Get(oneDrinkItemId);
+            if (oneDrink != null && oneDrink.intoxication > 0f) { strength = oneDrink.intoxication; duration = oneDrink.effectDuration; }
+
             DrunkEffects effects = GetComponent<DrunkEffects>();
-            if (effects != null) effects.AddDose(intoxication, effectDuration);
+            if (effects != null) effects.AddDose(strength * drank, duration * drank);
+
+            PlayerConsumer consumer = GetComponent<PlayerConsumer>();
+            if (consumer != null) consumer.CmdChugged(drank); // counts toward alcohol poisoning
         }
 
         protected override void DrawGame(Rect area)
