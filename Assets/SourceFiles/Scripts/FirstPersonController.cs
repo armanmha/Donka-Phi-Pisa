@@ -110,6 +110,9 @@ namespace StarterAssets
         /// <summary>Scales walk/sprint/crouch speed (1 = normal). E.g. PlayerPants slows you while your pants are down.</summary>
         [HideInInspector] public float SpeedMultiplier = 1f;
 
+        /// <summary>When true you can't sprint (e.g. PlayerPants while your pants are down).</summary>
+        [HideInInspector] public bool SprintBlocked;
+
         /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
         [HideInInspector] public bool InputLocked;
 
@@ -338,7 +341,7 @@ namespace StarterAssets
             // sprinting needs stamina (PlayerStamina); without that component it's unlimited, as before
             if (_stamina == null) _stamina = GetComponent<DonkaPhiPisa.Health.PlayerStamina>();
             bool canSprint = _stamina == null || _stamina.CanSprint;
-            IsSprinting = !IsCrouching && _input.sprint && !InputLocked && canSprint && MoveInput != Vector2.zero;
+            IsSprinting = !IsCrouching && !SprintBlocked && _input.sprint && !InputLocked && canSprint && MoveInput != Vector2.zero;
 
             if (IsCrouching) {
                 targetSpeed = CrouchSpeed;

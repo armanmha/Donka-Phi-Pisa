@@ -15,7 +15,7 @@ namespace DonkaPhiPisa.NPC
     /// The "pantsed" consequence. Lives on the "Robot" object next to PlayerHazing.
     ///
     /// When you fail a minigame the frat brother yanks your pants down (server sets <see cref="pantsDown"/>).
-    /// While they're down you walk slower and waddle like a penguin (the camera rocks side to side as you walk,
+    /// While they're down you can't sprint, walk slower and waddle like a penguin (the camera rocks side to side as you walk,
     /// see PantsWaddleCamera). Hold the pull-up key to put them back on; you can't walk while doing it,
     /// and letting go early makes them slip back down. Dying also resets them.
     /// </summary>
@@ -30,7 +30,7 @@ namespace DonkaPhiPisa.NPC
         [SyncVar(hook = nameof(OnPantsChanged))] public bool pantsDown;
 
         [Header("Pants down")]
-        [Tooltip("Walk and sprint speed while your pants are down (1 = normal).")]
+        [Tooltip("Walk speed while your pants are down (1 = normal). Sprinting is blocked entirely.")]
         [Range(0.1f, 1f)] public float speedMultiplier = 0.55f;
         [Tooltip("Length of one waddle step in meters. Shorter = faster waddle.")]
         public float stepLength = 0.4f;
@@ -122,7 +122,11 @@ namespace DonkaPhiPisa.NPC
             else _hold = Mathf.MoveTowards(_hold, 0f, dt * 2f); // let go and they slip back down
 
             // slower with them down, and you stand still while pulling them up
-            if (_fpc != null) _fpc.SpeedMultiplier = !pantsDown ? 1f : IsPullingUp ? 0f : speedMultiplier;
+            if (_fpc != null)
+            {
+                _fpc.SpeedMultiplier = !pantsDown ? 1f : IsPullingUp ? 0f : speedMultiplier;
+                _fpc.SprintBlocked = pantsDown; // can't run with your pants around your ankles
+            }
 
             // waddle follows how far you actually walk
             float speed = 0f;
@@ -175,7 +179,7 @@ namespace DonkaPhiPisa.NPC
         private void OnDisable()
         {
             if (!isLocalPlayer) return;
-            if (_fpc != null) _fpc.SpeedMultiplier = 1f;
+            if (_fpc != null) { _fpc.SpeedMultiplier = 1f; _fpc.SprintBlocked = false; }
             LocalWaddle = 0f;
         }
 
