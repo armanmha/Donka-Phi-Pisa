@@ -10,10 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0eaccdc78a7cbe4992d1e23c73a8e91, type: 3}
-  m_Name: Jungle Juice
+  m_Name: Fermented Donkey Juice
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemData
-  itemId: jungle_juice
-  displayName: Jungle Juice
+  itemId: fermented_donkey_juice
+  displayName: Fermented Donkey Juice
   icon: {fileID: 0}
   maxStack: 1
   description: Mystery punch from the frat house. Nobody knows what's in it.

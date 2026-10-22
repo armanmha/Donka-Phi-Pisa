@@ -11,7 +11,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
 {
     /// <summary>
     /// One-click setup under  Tools > Donka Phi Pisa > Consumables.
-    /// Makes a placeholder "Jungle Juice" (red cup), adds the drinking + drunk components to the player,
+    /// Makes a placeholder "Fermented Donkey Juice" (red cup), adds the drinking + drunk components to the player,
     /// and drops a few cups in the scene. Safe to run more than once: skips anything that already exists.
     /// </summary>
     public static class ConsumableSetupMenu
@@ -22,8 +22,8 @@ namespace DonkaPhiPisa.Consumables.EditorTools
         private const string DropPrefabsFolder = "Assets/Prefabs/Items";
         private const string Menu = "Tools/Donka Phi Pisa/Consumables/";
 
-        private const string ItemId = "jungle_juice";
-        private const string ItemName = "Jungle Juice";
+        private const string ItemId = "fermented_donkey_juice";
+        private const string ItemName = "Fermented Donkey Juice";
         private static readonly Color CupColor = new Color(0.85f, 0.1f, 0.12f); // red party cup
 
         [MenuItem(Menu + "Set Up Everything", priority = 0)]
@@ -37,7 +37,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
 
         // ------------------------------------------------------------------
 
-        [MenuItem(Menu + "1. Create Jungle Juice Item + Prefab", priority = 20)]
+        [MenuItem(Menu + "1. Create Fermented Donkey Juice Item + Prefab", priority = 20)]
         public static ItemData CreateItemAndPrefab()
         {
             EnsureFolder(ItemsFolder);
@@ -136,7 +136,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
                 return;
             }
 
-            Undo.RecordObject(manager, "Register Jungle Juice");
+            Undo.RecordObject(manager, "Register Fermented Donkey Juice");
             manager.spawnPrefabs.Add(item.worldPrefab);
             EditorUtility.SetDirty(manager);
             EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);

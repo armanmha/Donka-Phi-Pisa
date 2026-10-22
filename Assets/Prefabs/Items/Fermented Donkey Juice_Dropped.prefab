@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 1467377970809797069}
   - component: {fileID: 665365148777451855}
   m_Layer: 0
-  m_Name: Jungle Juice_Dropped
+  m_Name: Fermented Donkey Juice_Dropped
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
