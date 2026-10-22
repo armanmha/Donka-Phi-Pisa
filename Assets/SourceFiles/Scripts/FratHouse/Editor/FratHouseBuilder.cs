@@ -275,19 +275,22 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
             Slab(g, "Upstairs floor", 0f, 0f, W, D, U, SlabT, "WoodFloor", true, MainStairHole);
-            Finish(g, "Bedroom carpet (left)", 0f, 0f, 7f, D, U, "Carpet");
-            Finish(g, "Bedroom carpet (right)", 13f, 0f, W, D, U, "Carpet");
+            // party room (x 0-20, z 0-12) keeps the wood floor; carpet in the back bedrooms
+            Finish(g, "Bedroom carpet (left)", 0f, 12f, 7f, D, U, "Carpet");
+            Finish(g, "Bedroom carpet (right)", 13f, 12f, W, D, U, "Carpet");
             Finish(g, "Bathroom tile", 7f, 12f, 13f, D, U, "Tile");
 
             WallX(g, "Front wall", 0f, 0f, W, U, Ceil, ExtT, "WallUp", "Siding", -1,
                 Window(1.5f, 1.6f), Window(4.4f, 1.6f), Window(7.6f, 1.2f), Window(11.2f, 1.2f), Window(15f, 1.6f, boarded: false), Window(17.4f, 1.6f));
             WallX(g, "Back wall", D, 0f, W, U, Ceil, ExtT, "WallUp", "Siding", 1, Window(2.5f, 1.6f), Window(9.5f, 1f, 1.4f, 2.1f), Window(16f, 1.6f));
-            WallZ(g, "Left wall", 0f, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", -1, Window(4f, 1.6f), Window(12f, 1.6f));
-            WallZ(g, "Right wall", W, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", 1, Window(4f, 1.6f), Window(12f, 1.6f));
+            WallZ(g, "Left wall", 0f, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", -1, Window(4f, 1.6f), Window(13.5f, 1.6f));
+            WallZ(g, "Right wall", W, 0f, D, U, Ceil, ExtT, "WallUp", "Siding", 1, Window(4f, 1.6f), Window(13.5f, 1.6f));
 
-            WallZ(g, "Bedroom 1 wall", 7f, 0f, D, U, Ceil, IntT, "WallUp", null, 0, Door(9f, 1f));
-            WallZ(g, "Bedroom 2 wall", 13f, 0f, D, U, Ceil, IntT, "WallUp", null, 0, Door(9f, 1f));
-            WallX(g, "Bathroom wall", 12f, 7f, 13f, U, Ceil, IntT, "WallUp", null, 0, Door(9.5f, 1f));
+            // PARTY FLOOR: the front two-thirds (z 0-12) is one open room; bedrooms + bathroom along the back
+            WallX(g, "Party room | back rooms", 12f, 0f, W, U, Ceil, IntT, "WallUp", null, 0,
+                Door(2.7f, 1f), Door(7.3f, 0.9f), Door(16f, 1f));
+            WallZ(g, "Bedroom 1 | bathroom", 7f, 12f, D, U, Ceil, IntT, "WallUp", null, 0);
+            WallZ(g, "Bathroom | bedroom 2", 13f, 12f, D, U, Ceil, IntT, "WallUp", null, 0);
 
             Slab(g, "Ceiling", 0f, 0f, W, D, U + Ceil + 0.001f, 0.01f, "Ceiling", false);
 
@@ -394,28 +397,74 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private static void FurnishUpstairs(Transform p)
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
-            // chapter room on the landing
-            Box(g, "Chapter table", new Vector3(8.8f, U + 0.74f, 3.5f), new Vector3(1.1f, 0.06f, 3.2f), "DarkWood");
-            for (int i = 0; i < 4; i++)
+
+            // ---- party room (x 0-20, z 0-12): DJ booth against the front wall facing into the room,
+            //      bar on the left wall, lounge on the right wall, open floor in the middle to dance.
+            //      Placeholder shapes for now. ----
+
+            // DJ booth: a raised stage against the front wall (turned to face into the room), step up, decks, speakers
+            Transform dj = Group(g, "DJ booth", new Vector3(10f, U, 0.95f), 180f);
+            Box(dj, "Stage", new Vector3(0f, 0.2f, 0f), new Vector3(3.0f, 0.4f, 1.8f), "DarkWood");
+            Box(dj, "Step", new Vector3(0f, 0.1f, -1.1f), new Vector3(1.2f, 0.2f, 0.4f), "DarkWood");
+            Box(dj, "Decks table", new Vector3(0f, 0.85f, 0.2f), new Vector3(1.6f, 0.9f, 0.6f), "Black");
+            Cyl(dj, "Turntable", new Vector3(-0.45f, 1.3f, 0.2f), 0.17f, 0.03f, "Metal", false);
+            Cyl(dj, "Turntable", new Vector3(0.45f, 1.3f, 0.2f), 0.17f, 0.03f, "Metal", false);
+            Box(dj, "Mixer", new Vector3(0f, 1.32f, 0.2f), new Vector3(0.35f, 0.04f, 0.3f), "Metal", false);
+            Box(dj, "Speaker", new Vector3(-1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            Box(dj, "Speaker", new Vector3(1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            Letters(g, "Frat letters (behind the DJ)", new Vector3(10f, U + 1.75f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.5f, "Gold");
+
+            // bar along the left wall: counter with a bartender lane behind it, back shelf of bottles, stools
+            Transform bar = Group(g, "Bar", Vector3.zero);
+            Box(bar, "Counter", new Vector3(1.6f, U + 0.55f, 5.7f), new Vector3(0.6f, 1.1f, 7.6f), "DarkWood");
+            Box(bar, "Counter top", new Vector3(1.6f, U + 1.12f, 5.7f), new Vector3(0.7f, 0.05f, 7.7f), "Wood");
+            Box(bar, "Back shelf", new Vector3(0.35f, U + 1.0f, 5.7f), new Vector3(0.35f, 2.0f, 7.6f), "Wood");
+            for (int i = 0; i < 12; i++)
             {
-                float z = 2.2f + i * 0.87f;
-                Box(g, "Chair", new Vector3(8.0f, U + 0.23f, z), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
-                Box(g, "Chair", new Vector3(9.6f, U + 0.23f, z), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
+                string mat = i % 3 == 0 ? "Felt" : i % 3 == 1 ? "Cardboard" : "RedCup";
+                Cyl(bar, "Bottle", new Vector3(0.45f, U + 2.0f, 2.3f + i * 0.6f), 0.04f, 0.3f, mat, false);
             }
-            Box(g, "Gavel", new Vector3(8.8f, U + 0.8f, 2.0f), new Vector3(0.08f, 0.06f, 0.25f), "DarkWood", false);
-            Letters(g, "Frat letters (chapter room)", new Vector3(10f, U + 1.4f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.38f, "Gold");
+            for (int i = 0; i < 6; i++)
+                Cyl(bar, "Stool", new Vector3(2.3f, U, 2.5f + i * 1.3f), 0.18f, 0.75f, "Metal");
 
-            // bedroom 1 (x 0-7) and bedroom 2 (x 13-20)
-            Bed(g, new Vector3(1.2f, U, 2.5f), 0f); Bed(g, new Vector3(1.2f, U, 7f), 0f);
-            Bed(g, new Vector3(1.2f, U, 15.5f), 0f);
-            Desk(g, new Vector3(6.4f, U, 15f), 90f); Box(g, "Dresser", new Vector3(5.5f, U + 0.55f, 0.4f), new Vector3(1f, 1.1f, 0.5f), "Wood");
-            Bed(g, new Vector3(18.8f, U, 2.5f), 0f); Bed(g, new Vector3(18.8f, U, 7f), 0f);
-            Bed(g, new Vector3(18.8f, U, 15.5f), 0f);
-            Desk(g, new Vector3(13.6f, U, 15f), -90f); Box(g, "Dresser", new Vector3(14.5f, U + 0.55f, 0.4f), new Vector3(1f, 1.1f, 0.5f), "Wood");
-            Cups(g, new Vector3(3.5f, U, 11f), 4, 1.2f);
-            Cups(g, new Vector3(16.5f, U, 11f), 4, 1.2f);
+            // lounge along the right wall: two couches and a coffee table
+            Transform lounge = Group(g, "Lounge", Vector3.zero);
+            Couch(lounge, new Vector3(19.3f, U, 4.6f), 90f, 2.4f, "FabricRed");
+            Couch(lounge, new Vector3(19.3f, U, 8.0f), 90f, 2.4f, "Fabric");
+            Box(lounge, "Coffee table", new Vector3(17.8f, U + 0.22f, 6.3f), new Vector3(0.8f, 0.44f, 1.6f), "Wood");
 
-            // bathroom (x 7-13, z 12-18)
+            // chapter table along the front-right windows, chairs on the room side, gavel at the head
+            Transform ct = Group(g, "Chapter table", new Vector3(16.2f, U, 1.4f));
+            Box(ct, "Top", new Vector3(0f, 0.74f, 0f), new Vector3(4.4f, 0.06f, 1.1f), "DarkWood");
+            foreach (Vector2 o in new[] { new Vector2(-2.05f, -0.45f), new Vector2(2.05f, -0.45f), new Vector2(-2.05f, 0.45f), new Vector2(2.05f, 0.45f) })
+                Box(ct, "Leg", new Vector3(o.x, 0.36f, o.y), new Vector3(0.08f, 0.72f, 0.08f), "DarkWood");
+            for (int i = 0; i < 5; i++)
+                Box(ct, "Chair", new Vector3(-1.7f + i * 0.85f, 0.23f, 1.05f), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
+            Box(ct, "Head chair", new Vector3(-2.65f, 0.23f, 0f), new Vector3(0.45f, 0.46f, 0.45f), "Wood");
+            Box(ct, "Gavel", new Vector3(-1.9f, 0.8f, 0f), new Vector3(0.25f, 0.06f, 0.08f), "DarkWood", false);
+            Letters(g, "Frat letters (over the chapter table)", new Vector3(13.7f, U + 1.4f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.38f, "Gold");
+
+            // the composite: every member's photo in one big frame, on the back wall facing the room
+            Transform comp = Group(g, "Composite (all members)", new Vector3(10f, U + 1.65f, 12f - IntT * 0.5f - 0.03f), 180f);
+            Box(comp, "Frame", Vector3.zero, new Vector3(2.0f, 1.3f, 0.05f), "DarkWood", false);
+            Box(comp, "Matting", new Vector3(0f, 0f, 0.03f), new Vector3(1.85f, 1.15f, 0.01f), "Paper", false);
+            Box(comp, "Banner", new Vector3(0f, 0.47f, 0.04f), new Vector3(1.4f, 0.12f, 0.01f), "Maroon", false);
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 7; col++)
+                    Box(comp, "Member photo", new Vector3(-0.72f + col * 0.24f, 0.22f - row * 0.3f, 0.04f), new Vector3(0.17f, 0.22f, 0.01f), "SignBoard", false);
+
+            Cups(g, new Vector3(3.5f, U, 10.5f), 5, 1.4f);
+            Cups(g, new Vector3(9f, U, 6f), 6, 2.5f);
+
+            // ---- bedroom 1 (x 0-7, z 12-18) and bedroom 2 (x 13-20, z 12-18) ----
+            Bed(g, new Vector3(1.2f, U, 13.9f), 0f); Bed(g, new Vector3(1.2f, U, 16.5f), 0f);
+            Desk(g, new Vector3(6.4f, U, 15f), 90f);
+            Box(g, "Dresser", new Vector3(5.6f, U + 0.55f, 12.45f), new Vector3(1f, 1.1f, 0.5f), "Wood");
+            Bed(g, new Vector3(18.8f, U, 13.9f), 0f); Bed(g, new Vector3(18.8f, U, 16.5f), 0f);
+            Desk(g, new Vector3(13.6f, U, 15f), -90f);
+            Box(g, "Dresser", new Vector3(14.4f, U + 0.55f, 12.45f), new Vector3(1f, 1.1f, 0.5f), "Wood");
+
+            // ---- bathroom (x 7-13, z 12-18) ----
             Toilet(g, new Vector3(12.4f, U, 17.4f), 0f);
             Box(g, "Bathtub", new Vector3(8.2f, U + 0.3f, 17.2f), new Vector3(1.6f, 0.6f, 0.75f), "Porcelain");
             Box(g, "Bathroom sink", new Vector3(12.6f, U + 0.82f, 13.5f), new Vector3(0.5f, 0.12f, 0.6f), "Porcelain");
@@ -603,15 +652,18 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // stairwell (x 0-5, z 12-18): no light. That's the flashlight lesson.
 
             // ---- upstairs ----
-            Lamp(p, "Landing light (front)", new Vector3(10f, uc, 3.5f), Cozy, 3f, 8f, shadows: true);
-            Lamp(p, "Landing light (back)", new Vector3(10f, uc, 10f), Cozy, 2.6f, 7f);
-            Lamp(p, "Bedroom 1 light (front)", new Vector3(3.5f, uc, 4.5f), Cozy, 2.8f, 8f);
-            Lamp(p, "Bedroom 1 light (back)", new Vector3(3.5f, uc, 13.5f), Cozy, 2.6f, 8f);
+            // party room: a 3 x 2 grid of ceiling lights over the open floor, dimmed so the party lights read
+            foreach (float x in new[] { 3.5f, 10f, 16.5f })
+            {
+                Lamp(p, "Party room light (front)", new Vector3(x, uc, 3.5f), Cozy, 2.8f * PartyRoomHouseLights, 8f, shadows: x == 10f);
+                Lamp(p, "Party room light (back)", new Vector3(x, uc, 9f), Cozy, 2.6f * PartyRoomHouseLights, 8f);
+            }
+            Lamp(p, "Bedroom 1 light", new Vector3(3.5f, uc, 15f), Cozy, 2.4f * BackRoomHouseLights, 7f);
             DeskLamp(p, "Bedroom 1 desk lamp", new Vector3(6.4f, U + 0.76f, 15.4f));
-            Lamp(p, "Bedroom 2 light (front)", new Vector3(16.5f, uc, 4.5f), Cozy, 2.8f, 8f);
-            Lamp(p, "Bedroom 2 light (back)", new Vector3(16.5f, uc, 13.5f), Cozy, 2.6f, 8f);
+            Lamp(p, "Bedroom 2 light", new Vector3(16.5f, uc, 15f), Cozy, 2.4f * BackRoomHouseLights, 7f);
             DeskLamp(p, "Bedroom 2 desk lamp", new Vector3(13.6f, U + 0.76f, 15.4f));
-            Lamp(p, "Upstairs bathroom light", new Vector3(10f, uc, 15f), Cozy, 2.4f, 5.5f);
+            Lamp(p, "Upstairs bathroom light", new Vector3(10f, uc, 15f), Cozy, 2.4f * BackRoomHouseLights, 5.5f);
+            PartyLights(p);
 
             // ---- basement: dim (a few weak bulbs), the flashlight still helps ----
             Light bulb = Lamp(p, "Hazing bulb", new Vector3(16f, bc, 6f), new Color(1f, 0.55f, 0.35f), BasementBrightness * 3.2f, 8f, shadows: true, boost: false);
@@ -623,6 +675,206 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             bf.jitter = 0.1f; bf.blackoutEvery = 9f;
 
             InteriorExposure(p);
+        }
+
+        // ---------------- party lights (upstairs) ----------------
+
+        /// <summary>How bright the normal ceiling lights stay in the party room (1 = full). Lower = more club.</summary>
+        private const float PartyRoomHouseLights = 0.55f;
+        /// <summary>Same for the bedrooms and bathroom upstairs.</summary>
+        private const float BackRoomHouseLights = 0.65f;
+
+        private static readonly string[] StringColors = { "LED_Red", "LED_Yellow", "LED_Green", "LED_Blue", "LED_Pink" };
+
+        /// <summary>
+        /// The whole second floor is a party: string lights around the ceiling, color washes that pulse on the beat,
+        /// moving heads on the DJ speakers, LED strips on the bar and stage, a lava lamp in the lounge,
+        /// colored LED strips in the bedrooms and a blacklight in the bathroom. Animated by PartyLight.
+        /// </summary>
+        private static void PartyLights(Transform p)
+        {
+            Transform g = Group(p, "Party lights (upstairs)", Vector3.zero);
+            float top = U + Ceil;
+
+            // string lights: scalloped strands hooked along the walls, plus strands draped from a center hook
+            //   out to the corners and side walls, like a tent of lights over the dance floor
+            float e = 0.18f, sy = top - 0.12f;
+            StringLights(g, "String lights (front wall)", new Vector3(e, sy, e), new Vector3(W - e, sy, e), 0.32f, 1.7f);
+            StringLights(g, "String lights (back wall)", new Vector3(e, sy, 12f - e), new Vector3(W - e, sy, 12f - e), 0.32f, 1.7f);
+            StringLights(g, "String lights (left wall)", new Vector3(e, sy, e), new Vector3(e, sy, 12f - e), 0.32f, 1.7f);
+            StringLights(g, "String lights (right wall)", new Vector3(W - e, sy, e), new Vector3(W - e, sy, 12f - e), 0.32f, 1.7f);
+            Vector3 hub = new Vector3(8f, top - 0.05f, 6f);
+            Ball(g, "String lights hook", hub, 0.08f, "Black");
+            foreach (Vector3 end in new[]
+                     {
+                         new Vector3(e, top - 0.05f, e), new Vector3(W - e, top - 0.05f, e),
+                         new Vector3(e, top - 0.05f, 12f - e), new Vector3(W - e, top - 0.05f, 12f - e),
+                         new Vector3(e, top - 0.05f, 6f), new Vector3(W - e, top - 0.05f, 6f),
+                     })
+                StringLights(g, "String lights (drape)", hub, end, 0.6f, 100f);
+
+            // color washes in the four corners, rainbow-cycling a quarter apart and pulsing on the beat
+            float wy = top - 0.35f;
+            Vector2[] corners = { new Vector2(4f, 2.5f), new Vector2(16f, 2.5f), new Vector2(16f, 10f), new Vector2(4f, 10f) };
+            for (int i = 0; i < corners.Length; i++)
+            {
+                Light l = Lamp(g, "Color wash", new Vector3(corners[i].x, wy, corners[i].y), Color.white, 1.4f, 7f, bulb: false);
+                PartyLight pl = l.gameObject.AddComponent<PartyLight>();
+                pl.hueOffset = i * 0.25f;
+                pl.pulse = 0.35f;
+            }
+
+            // moving heads on top of the DJ speakers, sweeping the crowd
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = 10f + side * 1.2f;
+                Box(g, "Moving head base", new Vector3(x, U + 1.95f, 0.55f), new Vector3(0.28f, 0.1f, 0.28f), "Black", false);
+                var head = new GameObject("Moving head");
+                head.transform.SetParent(g, false);
+                head.transform.localPosition = new Vector3(x, U + 2.15f, 0.55f);
+                head.transform.localRotation = Quaternion.LookRotation(new Vector3(side * 0.35f, -0.4f, 1f));
+                Light spot = head.AddComponent<Light>();
+                spot.type = LightType.Spot;
+                spot.spotAngle = 24f;
+                spot.innerSpotAngle = 10f;
+                spot.range = 14f;
+                spot.intensity = 9f;
+                spot.shadows = LightShadows.None;
+                spot.lightmapBakeType = LightmapBakeType.Realtime;
+                Box(head.transform, "Housing", new Vector3(0f, 0f, -0.05f), new Vector3(0.2f, 0.2f, 0.26f), "Black", false);
+                GameObject lens = Ball(head.transform, "Lens", new Vector3(0f, 0f, 0.09f), 0.14f, "LED");
+                PartyLight pl = head.AddComponent<PartyLight>();
+                pl.hueOffset = side < 0 ? 0f : 0.5f;
+                pl.hueSpeed = 0.1f;
+                pl.pulse = 0.2f;
+                pl.sweepYaw = 40f;
+                pl.sweepPitch = 12f;
+                pl.sweepSpeed = 0.13f;
+                pl.tint = new[] { lens.GetComponent<Renderer>() };
+            }
+
+            // party spotlights: ceiling cans around the room aimed at the floor and furniture, slowly sweeping
+            float cy = top - 0.12f;
+            PartySpot(g, "Party spot (front left)", new Vector3(3f, cy, 0.5f), new Vector3(6f, U, 5f), 0.0f, 20f);
+            PartySpot(g, "Party spot (front right)", new Vector3(18.2f, cy, 2.4f), new Vector3(13f, U, 6f), 0.2f, 20f);
+            PartySpot(g, "Party spot (back left)", new Vector3(3f, cy, 11.5f), new Vector3(6f, U, 7f), 0.4f, 20f);
+            PartySpot(g, "Party spot (back right)", new Vector3(17f, cy, 11.5f), new Vector3(14f, U, 7f), 0.6f, 20f);
+            PartySpot(g, "Party spot (dance floor)", new Vector3(7f, cy, 3f), new Vector3(7.5f, U, 8f), 0.8f, 30f);
+            PartySpot(g, "Party spot (dance floor)", new Vector3(9.5f, cy, 10f), new Vector3(7f, U, 4f), 0.1f, 30f);
+            PartySpot(g, "Party spot (bar)", new Vector3(3.6f, cy, 5.7f), new Vector3(1.6f, U + 1.1f, 5.7f), 0.3f, 8f);
+            PartySpot(g, "Party spot (lounge)", new Vector3(15.8f, cy, 6.3f), new Vector3(18.2f, U + 0.4f, 6.3f), 0.7f, 10f);
+            PartySpot(g, "Party spot (composite)", new Vector3(10f, cy, 9.6f), new Vector3(10f, U + 1.65f, 12f), 0.5f, 0f);
+            PartySpot(g, "Party spot (bedroom 1)", new Vector3(6.5f, cy, 12.4f), new Vector3(2.5f, U, 15f), 0.05f, 15f);
+            PartySpot(g, "Party spot (bedroom 2)", new Vector3(13.5f, cy, 12.4f), new Vector3(17.5f, U, 15f), 0.55f, 15f);
+
+            // DJ booth: the glow behind the decks plus an LED strip along the front edge of the stage
+            Light djGlow = Lamp(g, "DJ booth glow", new Vector3(10f, U + 1.7f, 1.6f), Color.white, 1.2f, 4.5f, bulb: false);
+            djGlow.gameObject.AddComponent<PartyLight>().hueOffset = 0.6f;
+            LedStrip(g, "Stage LED strip", new Vector3(10f, U + 0.37f, 1.87f), new Vector3(3.0f, 0.03f, 0.02f), 0.8f, 3f, 0.3f);
+
+            // bar: underglow along the counter, and a strip lighting up the bottles on the back shelf
+            LedStrip(g, "Bar underglow", new Vector3(1.92f, U + 0.12f, 5.7f), new Vector3(0.02f, 0.04f, 7.6f), 1.2f, 3.5f, 0.25f,
+                new[] { new Color(0.1f, 0.9f, 1f), new Color(1f, 0.2f, 0.8f) });
+            LedStrip(g, "Bottle shelf glow", new Vector3(0.53f, U + 1.98f, 5.7f), new Vector3(0.03f, 0.03f, 7.6f), 1.0f, 3f, 0.2f,
+                new[] { new Color(1f, 0.2f, 0.8f), new Color(0.1f, 0.9f, 1f) });
+
+            // lounge: a lava lamp on the coffee table, slowly drifting through colors
+            Light lava = Lamp(g, "Lava lamp", new Vector3(17.8f, U + 0.95f, 6.75f), Color.white, 1.1f, 4f, bulb: false);
+            Cyl(lava.transform, "Lamp base", new Vector3(0f, -0.51f, 0f), 0.07f, 0.1f, "Metal", false);
+            GameObject glass = Cyl(lava.transform, "Lamp glass", new Vector3(0f, -0.41f, 0f), 0.05f, 0.35f, "LED", false);
+            PartyLight ll = lava.gameObject.AddComponent<PartyLight>();
+            ll.hueSpeed = 0.02f;
+            ll.saturation = 0.8f;
+            ll.pulse = 0f;
+            ll.tint = new[] { glass.GetComponent<Renderer>() };
+
+            // bedrooms: LED strips along the top of the back wall (red room / blue room), bathroom: blacklight tube
+            LedStrip(g, "Bedroom 1 LED strip", new Vector3(3.5f, top - 0.06f, D - ExtT * 0.5f - 0.03f), new Vector3(6.6f, 0.03f, 0.03f), 1.6f, 6f, 0.15f,
+                new[] { new Color(1f, 0.1f, 0.2f), new Color(1f, 0.15f, 0.6f) });
+            LedStrip(g, "Bedroom 2 LED strip", new Vector3(16.5f, top - 0.06f, D - ExtT * 0.5f - 0.03f), new Vector3(6.6f, 0.03f, 0.03f), 1.6f, 6f, 0.15f,
+                new[] { new Color(0.2f, 0.3f, 1f), new Color(0.55f, 0.2f, 1f) });
+            Box(g, "Blacklight tube", new Vector3(10f, top - 0.05f, 16.6f), new Vector3(1.0f, 0.05f, 0.07f), "Blacklight", false);
+            Lamp(g, "Blacklight", new Vector3(10f, top - 0.2f, 16.6f), new Color(0.45f, 0.15f, 1f), 1.2f, 5f, bulb: false);
+        }
+
+        /// <summary>
+        /// A strand of colored bulbs on a thin wire from a to b, hooked every <paramref name="hookEvery"/> meters and drooping
+        /// between hooks. Each droop sags a slightly different amount so it looks hung by hand. No real lights, just glowing bulbs.
+        /// </summary>
+        private static void StringLights(Transform p, string name, Vector3 a, Vector3 b, float sag, float hookEvery)
+        {
+            Transform g = Group(p, name, Vector3.zero);
+            var rng = new System.Random(name.GetHashCode() ^ a.GetHashCode() ^ b.GetHashCode());
+            float len = Vector3.Distance(a, b);
+            int spans = Mathf.Max(1, Mathf.RoundToInt(len / hookEvery));
+            var sags = new float[spans];
+            for (int s = 0; s < spans; s++) sags[s] = sag * (0.75f + 0.5f * (float)rng.NextDouble());
+
+            Vector3 Point(float t)
+            {
+                float st = t * spans;
+                int s = Mathf.Min(spans - 1, Mathf.FloorToInt(st));
+                float u = st - s;
+                return Vector3.Lerp(a, b, t) + Vector3.down * (sags[s] * 4f * u * (1f - u));
+            }
+
+            // the wire
+            int segs = Mathf.Max(spans * 6, Mathf.RoundToInt(len / 0.3f));
+            Vector3 prev = Point(0f);
+            for (int i = 1; i <= segs; i++)
+            {
+                Vector3 next = Point(i / (float)segs);
+                Vector3 d = next - prev;
+                Box(g, "Wire", (prev + next) * 0.5f, new Vector3(0.012f, 0.012f, d.magnitude + 0.01f), "Black", false,
+                    Quaternion.LookRotation(d));
+                prev = next;
+            }
+            // the bulbs, hanging just under the wire
+            int n = Mathf.Max(2, Mathf.RoundToInt(len / 0.4f));
+            for (int i = 1; i < n; i++)
+                Ball(g, "Bulb", Point(i / (float)n) + Vector3.down * 0.035f, 0.07f, StringColors[(i + rng.Next(2)) % StringColors.Length]);
+        }
+
+        /// <summary>A ceiling spotlight can aimed at <paramref name="target"/>, color-cycling and sweeping a little.</summary>
+        private static void PartySpot(Transform p, string name, Vector3 pos, Vector3 target, float hueOffset, float sweep,
+            float intensity = 7f, float angle = 30f)
+        {
+            Box(p, name + " mount", pos + Vector3.up * 0.07f, new Vector3(0.1f, 0.1f, 0.1f), "Black", false);
+            var go = new GameObject(name);
+            go.transform.SetParent(p, false);
+            go.transform.localPosition = pos - Vector3.up * 0.05f;
+            go.transform.localRotation = Quaternion.LookRotation(target - go.transform.localPosition);
+            Light l = go.AddComponent<Light>();
+            l.type = LightType.Spot;
+            l.spotAngle = angle;
+            l.innerSpotAngle = angle * 0.45f;
+            l.range = Vector3.Distance(go.transform.localPosition, target) + 4f;
+            l.intensity = intensity;
+            l.shadows = LightShadows.None;
+            l.lightmapBakeType = LightmapBakeType.Realtime;
+            Box(go.transform, "Can", new Vector3(0f, 0f, -0.08f), new Vector3(0.16f, 0.16f, 0.24f), "Black", false);
+            GameObject lens = Ball(go.transform, "Lens", new Vector3(0f, 0f, 0.04f), 0.12f, "LED");
+            PartyLight pl = go.AddComponent<PartyLight>();
+            pl.hueOffset = hueOffset;
+            pl.hueSpeed = 0.07f;
+            pl.pulse = 0.25f;
+            pl.sweepYaw = sweep;
+            pl.sweepPitch = sweep * 0.4f;
+            pl.sweepSpeed = 0.08f + hueOffset * 0.05f;
+            pl.tint = new[] { lens.GetComponent<Renderer>() };
+        }
+
+        /// <summary>A thin glowing strip with a light at its middle; both cycle together (or step through a palette).</summary>
+        private static void LedStrip(Transform p, string name, Vector3 center, Vector3 size, float intensity, float range, float pulse,
+            Color[] palette = null)
+        {
+            Light l = Lamp(p, name, center, Color.white, intensity, range, bulb: false);
+            GameObject strip = Box(l.transform, "Strip", Vector3.zero, size, "LED", false);
+            PartyLight pl = l.gameObject.AddComponent<PartyLight>();
+            pl.pulse = pulse;
+            pl.palette = palette;
+            pl.beatsPerColor = 8;
+            pl.tint = new[] { strip.GetComponent<Renderer>() };
         }
 
         /// <summary>A brighter look while you're in the lit rooms (see InteriorLighting). Stairwell + basement excluded.</summary>
@@ -752,7 +1004,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                      {
                          new Vector3(5.8f, G, 3.8f), new Vector3(17.9f, G, 9.6f), new Vector3(18.6f, G, 16.4f), new Vector3(10.1f, G, 16.8f),
                          new Vector3(4.2f, G, 17.2f), new Vector3(5.7f, G, 16.6f), new Vector3(0.8f, U, 17f), new Vector3(6.1f, U, 0.9f),
-                         new Vector3(19.1f, U, 17f), new Vector3(13.9f, U, 0.9f), new Vector3(12.1f, U, 16.4f), new Vector3(7.9f, U, 11.2f),
+                         new Vector3(19.1f, U, 17f), new Vector3(12.6f, U, 0.9f), new Vector3(12.1f, U, 16.4f), new Vector3(7.9f, U, 11.2f),
+                         new Vector3(0.9f, U, 1.4f), new Vector3(7.5f, U, 0.9f),
                          new Vector3(8.6f, B, 1f), new Vector3(6f, B, 15.8f), new Vector3(19f, B, 13f), new Vector3(19f, B, 1f)
                      })
                 Group(spots, "Hiding spot", s).gameObject.AddComponent<HidingSpot>();
