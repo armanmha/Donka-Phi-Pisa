@@ -1950,6 +1950,7 @@ GameObject:
   - component: {fileID: 7897080751604710007}
   - component: {fileID: 5533572783014108158}
   - component: {fileID: 5367989207878539935}
+  - component: {fileID: 838843973003642048}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2289,6 +2290,7 @@ MonoBehaviour:
   ExtraVelocity: {x: 0, y: 0, z: 0}
   SpeedMultiplier: 1
   SprintBlocked: 0
+  JumpBlocked: 0
   InputLocked: 0
   IsRiding: 0
   IsSprinting: 0
@@ -2438,6 +2440,7 @@ MonoBehaviour:
   lethalDrinks: 5
   drinkCount: 0
   itemsConsumed: 0
+  Suppressed: 0
 --- !u!114 &9164173210556498815
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2569,6 +2572,8 @@ MonoBehaviour:
   maxStrikes: 4
   dropWhenFull: 1
   strikes: 0
+  cardDelay: 0.9
+  cardTime: 3.3
 --- !u!114 &822059567349136190
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2673,6 +2678,27 @@ MonoBehaviour:
   delay: 0.5
   headWhip: {x: 28, y: 10}
   volume: 1
+--- !u!114 &838843973003642048
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f72012ffb45d842148a1793793ca24ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerForcedDrink
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  canBePicked: 1
+  weight: 1
+  mustDrink: 0
+  drinkItemId: fermented_donkey_juice
+  fallbackDrinkTime: 1.5
+  drinkKey: 20
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0

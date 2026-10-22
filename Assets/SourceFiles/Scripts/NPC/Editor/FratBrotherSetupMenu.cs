@@ -72,6 +72,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 if (controller.GetComponent<PlayerConsequences>() == null) { controller.gameObject.AddComponent<PlayerConsequences>(); changed = true; }
                 if (controller.GetComponent<PlayerPants>() == null) { controller.gameObject.AddComponent<PlayerPants>(); changed = true; }
                 if (controller.GetComponent<PlayerSlap>() == null) { controller.gameObject.AddComponent<PlayerSlap>(); changed = true; }
+                if (controller.GetComponent<PlayerForcedDrink>() == null) { controller.gameObject.AddComponent<PlayerForcedDrink>(); changed = true; }
                 Unity.Cinemachine.CinemachineCamera followCam = root.GetComponentInChildren<Unity.Cinemachine.CinemachineCamera>(true);
                 if (followCam != null && followCam.GetComponent<CameraEffects.PantsWaddleCamera>() == null)
                 {
@@ -87,7 +88,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 if (changed)
                 {
                     PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-                    Debug.Log("[FratBrother] Added the consequences (PlayerConsequences, PlayerPants, PlayerSlap) to Robot and their camera effects to PlayerFollowCamera.");
+                    Debug.Log("[FratBrother] Added the consequences (PlayerConsequences, PlayerPants, PlayerSlap, PlayerForcedDrink) to Robot and their camera effects to PlayerFollowCamera.");
                 }
                 else Debug.Log("[FratBrother] PlayerRobot already has the consequences.");
             }

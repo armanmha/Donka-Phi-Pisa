@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DonkaPhiPisa.NPC
 {
     /// <summary>
-    /// Base class for anything the frat brother does to you when you fail a minigame (pantsed, slapped, ...).
+    /// Base class for anything the frat brother does to you when you fail a minigame (pantsed, slapped, forced drink, ...).
     /// Each consequence is its own component on the "Robot" object of the PlayerRobot prefab.
     ///
     /// ADDING A NEW CONSEQUENCE
@@ -44,6 +44,10 @@ namespace DonkaPhiPisa.NPC
         public virtual bool BlocksSprint => false;
         /// <summary>Stops jumping while active.</summary>
         public virtual bool BlocksJump => false;
+        /// <summary>Stops you using your own items (drinking from your inventory) while active.</summary>
+        public virtual bool BlocksItems => false;
+        /// <summary>The frat brother stays and watches you until this ends, instead of running off.</summary>
+        public virtual bool HoldsHazer => false;
 
         /// <summary>Server: start the consequence.</summary>
         public abstract void ServerApply();
