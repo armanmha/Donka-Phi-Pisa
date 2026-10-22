@@ -72,7 +72,7 @@ namespace DonkaPhiPisa.NPC
             // not while paused or while a hazing minigame (with its own strike cutscene) is up
             bool busy = PauseMenu.IsOpen || (_controller != null && _controller.InputLocked);
             float target = TabHeld() && !busy ? 1f : 0f;
-            _peek = Mathf.MoveTowards(_peek, target, Time.deltaTime / 0.18f);
+            _peek = Mathf.MoveTowards(_peek, target, Time.deltaTime / 0.32f);
         }
 
         private void OnGUI()
@@ -80,10 +80,33 @@ namespace DonkaPhiPisa.NPC
             if (!isLocalPlayer) return;
             if (CardPlaying) { DrawStrikeCard(Time.time - _cardStart); return; }
             if (_peek <= 0f) return;
+            DrawPeekCard(_peek);
+        }
+
+        /// <summary>
+        /// Hold Tab: the card slides in from the right edge and drops into place under tonight's orders
+        /// (ObjectivesHUD), the same width as that list. With no orders on screen it hangs in the top-right corner.
+        /// </summary>
+        private void DrawPeekCard(float peek)
+        {
             float s = HudTheme.Scale;
-            float up = Mathf.SmoothStep(0f, 1f, _peek);
-            Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 200f * s, Screen.height * 0.6f, up));
-            DrawCard(centre, 520f * s, -3f, maxStrikes, strikes, 0f, PledgeNumber, strikes >= maxStrikes - 1, 0f);
+            bool underOrders = Objectives.ObjectivesHUD.LocalPanelBottom >= 0f;
+            float width = underOrders ? Objectives.ObjectivesHUD.LocalPanelWidth : 440f * s;
+            float right = underOrders ? Objectives.ObjectivesHUD.LocalPanelRight : Screen.width - 34f * s;
+            float top = underOrders ? Objectives.ObjectivesHUD.LocalPanelBottom + 26f * s : 34f * s;
+            float height = width * 320f / 520f;
+            Vector2 rest = new Vector2(right - width / 2f, top + height / 2f);
+
+            // in from the right first...
+            float slide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(peek / 0.6f));
+            float x = Mathf.Lerp(Screen.width + width * 0.6f, rest.x, slide);
+            // ...then it falls the last bit into place, with a small settle
+            float fallT = Mathf.Clamp01((peek - 0.3f) / 0.7f);
+            float fall = 1f - Mathf.Pow(1f - fallT, 3f) + Mathf.Sin(fallT * Mathf.PI) * 0.08f;
+            float y = Mathf.LerpUnclamped(rest.y - 70f * s, rest.y, fall);
+            float tilt = Mathf.Lerp(9f, -3f, fall);
+
+            DrawCard(new Vector2(x, y), width, tilt, maxStrikes, strikes, 0f, PledgeNumber, strikes >= maxStrikes - 1, 0f);
         }
 
         private static bool TabHeld()
