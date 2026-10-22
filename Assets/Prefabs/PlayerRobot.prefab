@@ -1702,10 +1702,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 180a7413bc7d14d3fbb50b2f00dc51f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.CameraEffects.PantsWaddleCamera
-  roll: 3
+  roll: 1.2
   sideShift: 0.035
   bob: 0.015
-  yaw: 0.8
+  yaw: 0.3
 --- !u!1 &4861241860270245870
 GameObject:
   m_ObjectHideFlags: 0

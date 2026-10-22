@@ -14,13 +14,13 @@ namespace DonkaPhiPisa.CameraEffects
     public class PantsWaddleCamera : CinemachineExtension
     {
         [Tooltip("Head tilt side to side at each step (degrees).")]
-        public float roll = 3f;
+        public float roll = 1.2f;
         [Tooltip("Head shift side to side at each step (meters).")]
         public float sideShift = 0.035f;
         [Tooltip("Little up/down bob per step (meters).")]
         public float bob = 0.015f;
         [Tooltip("The view turns slightly toward each step (degrees).")]
-        public float yaw = 0.8f;
+        public float yaw = 0.3f;
 
         private bool _isLocal;
 
