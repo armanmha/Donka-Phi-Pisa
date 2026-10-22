@@ -75,6 +75,15 @@ namespace DonkaPhiPisa.Voice
 
         private void Awake() => _outputRate = AudioSettings.outputSampleRate;
 
+        /// <summary>Leaves normal speech alone and rounds off peaks above 0.7, so a boosted voice doesn't crackle.</summary>
+        private static float SoftLimit(float x)
+        {
+            float a = x < 0f ? -x : x;
+            if (a <= 0.7f) return x;
+            float limited = 0.7f + 0.3f * (float)System.Math.Tanh((a - 0.7f) / 0.3f);
+            return x < 0f ? -limited : limited;
+        }
+
         private void OnAudioFilterRead(float[] data, int channels)
         {
             VoiceJitterBuffer buffer = Buffer;
@@ -86,7 +95,7 @@ namespace DonkaPhiPisa.Voice
                 if (!_primed) { _a = buffer.Next(); _b = buffer.Next(); _primed = true; }
                 _phase += step;
                 while (_phase >= 1.0) { _a = _b; _b = buffer.Next(); _phase -= 1.0; }
-                float v = _a + (_b - _a) * (float)_phase;
+                float v = SoftLimit(_a + (_b - _a) * (float)_phase);
                 for (int c = 0; c < channels; c++) data[i + c] *= v;
             }
         }

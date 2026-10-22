@@ -58,8 +58,11 @@ namespace DonkaPhiPisa.Voice
         [Tooltip("Voices fade out completely at this distance (metres).")]
         public float hearingRange = 25f;
         [Tooltip("Full volume up to this distance.")]
-        public float fullVolumeDistance = 1.5f;
-        [Range(0f, 2f)] public float voiceVolume = 1f;
+        public float fullVolumeDistance = 3f;
+        [Tooltip("How loud a voice still is halfway to the hearing range (0-1). Higher = carries further.")]
+        [Range(0.05f, 1f)] public float halfRangeVolume = 0.5f;
+        [Tooltip("Overall voice loudness. Above 1 is boosted; a soft limiter stops loud voices from crackling.")]
+        [Range(0f, 4f)] public float voiceVolume = 2f;
 
         [Header("Microphone")]
         [Tooltip("Voice activation: how loud you have to be to transmit (RMS 0-1). Raise it if background noise keeps your mic open.")]
@@ -144,7 +147,7 @@ namespace DonkaPhiPisa.Voice
         private float _noiseFloor = 0.003f;   // background level of this mic, tracked over time
         private float _effectiveThreshold;
         private float _agcGain = 1f;
-        private const float AgcTargetRms = 0.12f;
+        private const float AgcTargetRms = 0.16f;
         private int _packetsSent, _packetsReceived;
 
         // ---- toast ----
@@ -609,9 +612,7 @@ namespace DonkaPhiPisa.Voice
             _source.spread = 0f;
             bool self = isLocalPlayer; // hearMyself: in your head, not in 3D
             _source.spatialBlend = self ? 0f : 1f;
-            _source.rolloffMode = AudioRolloffMode.Linear;
-            _source.minDistance = fullVolumeDistance;
-            _source.maxDistance = hearingRange;
+            ApplyFalloff();
 
             VoiceOutput output = go.AddComponent<VoiceOutput>(); // after the AudioSource...
             output.Buffer = _buffer;
@@ -621,6 +622,34 @@ namespace DonkaPhiPisa.Voice
             _lowPass.cutoffFrequency = 22000f;
 
             _source.Play();
+        }
+
+        /// <summary>
+        /// How a voice fades with distance: full volume up close, still clearly audible across a room
+        /// (halfRangeVolume at half the range), then a gentle fade to silence at hearingRange.
+        /// (Unity's linear fade dropped off too early, so nearby voices sounded quiet.)
+        /// </summary>
+        private void ApplyFalloff()
+        {
+            if (_source == null) return;
+            float range = Mathf.Max(1f, hearingRange);
+            float full = Mathf.Clamp01(fullVolumeDistance / range);
+            var curve = new AnimationCurve(
+                new Keyframe(0f, 1f),
+                new Keyframe(full, 1f),
+                new Keyframe(Mathf.Max(full + 0.01f, 0.5f), Mathf.Clamp01(halfRangeVolume)),
+                new Keyframe(1f, 0f));
+            for (int i = 1; i < curve.length - 1; i++) curve.SmoothTangents(i, 0f);
+            _source.rolloffMode = AudioRolloffMode.Custom;
+            _source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, curve);
+            _source.minDistance = Mathf.Min(fullVolumeDistance, range);
+            _source.maxDistance = range;
+        }
+
+        protected override void OnValidate()
+        {
+            base.OnValidate();
+            ApplyFalloff(); // tweak the falloff live in Play mode
         }
 
         /// <summary>Muffle the voice when there's a wall between the speaker and whoever is listening.</summary>
