@@ -5,12 +5,14 @@ namespace DonkaPhiPisa.FratHouse
     /// <summary>
     /// Party lighting: color cycling, pulsing on the beat, sweeping (moving heads) and spinning (mirror ball).
     /// Every PartyLight shares one beat clock, so the whole floor pulses together. Purely local and visual.
+    /// While <see cref="DjMusic"/> is playing the lights follow the song instead: they hit on the kick and snare,
+    /// step colors on the kick, and dim in the quiet parts.
     /// Renderers listed in <see cref="tint"/> (LED strips, lenses) glow in the light's current color.
     /// </summary>
     [AddComponentMenu("Donka Phi Pisa/Party Light")]
     public class PartyLight : MonoBehaviour
     {
-        /// <summary>Tempo of the whole party, in beats per minute.</summary>
+        /// <summary>Tempo of the whole party when there's no music, in beats per minute.</summary>
         public static float Bpm = 124f;
 
         [Header("Color")]
@@ -29,6 +31,8 @@ namespace DonkaPhiPisa.FratHouse
         [Header("Pulse")]
         [Tooltip("How far it dips between beats (0 = steady, 1 = full strobe-ish).")]
         [Range(0f, 1f)] public float pulse = 0.3f;
+        [Tooltip("With music: brightness in the quietest part of the song, relative to the loudest.")]
+        [Range(0f, 1f)] public float quietBrightness = 0.4f;
 
         [Header("Motion")]
         [Tooltip("Constant spin, degrees per second (mirror ball).")]
@@ -65,15 +69,26 @@ namespace DonkaPhiPisa.FratHouse
         private void Update()
         {
             float t = Time.time;
-            float beat = t * Bpm / 60f;
+            DjMusic music = DjMusic.Current;
+            bool live = music != null && music.Playing;
+            float beat = live ? music.Beats : t * Bpm / 60f;
             Color color = CurrentColor(t, beat);
 
             if (_light != null)
             {
                 _light.color = color;
-                float phase = beat + hueOffset;
-                float hit = 1f - (phase - Mathf.Floor(phase)); // 1 right on the beat, fading to 0
-                _light.intensity = _baseIntensity * (1f - pulse + pulse * hit * hit);
+                float hit, energy = 1f;
+                if (live)
+                {
+                    hit = Mathf.Sqrt(Mathf.Max(music.Kick, music.Snare * 0.6f));
+                    energy = Mathf.Lerp(quietBrightness, 1f, music.Level);
+                }
+                else
+                {
+                    float phase = beat + hueOffset;
+                    hit = 1f - (phase - Mathf.Floor(phase)); // 1 right on the beat, fading to 0
+                }
+                _light.intensity = _baseIntensity * energy * (1f - pulse + pulse * hit * hit);
             }
 
             if (tint != null)

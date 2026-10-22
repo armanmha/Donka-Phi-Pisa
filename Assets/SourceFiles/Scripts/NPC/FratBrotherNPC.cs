@@ -34,6 +34,22 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("Optional jump scare sound. Empty = a placeholder scream.")]
         public AudioClip jumpScareSound;
 
+        [Header("Hazing sounds (only the pledge being hazed hears them)")]
+        [Tooltip("Him talking when he introduces a minigame.")]
+        public AudioClip minigameIntroSound;
+        [Tooltip("A good rep / hit in a minigame.")]
+        public AudioClip hitSound;
+        [Tooltip("A missed rep / hit in a minigame.")]
+        public AudioClip missSound;
+        [Tooltip("Minigame passed.")]
+        public AudioClip passSound;
+        [Tooltip("Minigame failed.")]
+        public AudioClip failSound;
+        [Tooltip("The strike being written on the pledge card after a fail.")]
+        public AudioClip strikeWriteSound;
+        [Tooltip("A gulp, repeated while the pledge chugs.")]
+        public AudioClip gulpSound;
+
         [Header("Movement")]
         public float sneakSpeed = 2.2f;
         public float runSpeed = 6.5f;

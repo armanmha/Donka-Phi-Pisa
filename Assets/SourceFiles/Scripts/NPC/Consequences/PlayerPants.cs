@@ -43,6 +43,8 @@ namespace DonkaPhiPisa.NPC
 #else
         public KeyCode pullUpKey = KeyCode.Space;
 #endif
+        [Tooltip("Cloth rustle + belt buckle while you hold the key. Follows your progress, stops if you let go.")]
+        public AudioClip pullUpSound;
 
         // ---- PlayerConsequence ----
         public override string Id => ConsequenceId;
@@ -61,6 +63,7 @@ namespace DonkaPhiPisa.NPC
         private FirstPersonController _fpc;
         private CharacterController _cc;
         private PlayerHazing _hazing;
+        private AudioSource _audio;
 
         private float _hold;
         private float _sentAt = -100f;
@@ -109,7 +112,9 @@ namespace DonkaPhiPisa.NPC
             if (!isLocalPlayer) return;
 
             float dt = Time.deltaTime;
+            bool wasPulling = IsPullingUp;
             IsPullingUp = pantsDown && !Busy && !PauseMenu.IsOpen && KeyHeld();
+            if (IsPullingUp != wasPulling) PullUpSound(IsPullingUp);
 
             if (IsPullingUp)
             {
@@ -130,6 +135,27 @@ namespace DonkaPhiPisa.NPC
             _phase += speed * dt / Mathf.Max(0.05f, stepLength * 2f);
             LocalWaddle = _waddle;
             LocalWaddlePhase = _phase;
+        }
+
+        /// <summary>Starts the rustle from wherever you got to (so picking it back up carries on), or cuts it when you let go.</summary>
+        private void PullUpSound(bool pulling)
+        {
+            if (pullUpSound == null) return;
+            if (_audio == null)
+            {
+                _audio = gameObject.AddComponent<AudioSource>();
+                _audio.playOnAwake = false;
+                _audio.spatialBlend = 0f; // your own pants, right in your ears
+                _audio.clip = pullUpSound;
+            }
+
+            if (!pulling)
+            {
+                if (pantsDown) _audio.Stop(); // still down = let go early; once they're up the buckle plays out
+                return;
+            }
+            _audio.time = Mathf.Clamp01(_hold / pullUpTime) * pullUpSound.length * 0.98f;
+            _audio.Play();
         }
 
         private bool KeyHeld()

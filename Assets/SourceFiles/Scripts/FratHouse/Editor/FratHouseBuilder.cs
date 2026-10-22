@@ -410,8 +410,9 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Cyl(dj, "Turntable", new Vector3(-0.45f, 1.3f, 0.2f), 0.17f, 0.03f, "Metal", false);
             Cyl(dj, "Turntable", new Vector3(0.45f, 1.3f, 0.2f), 0.17f, 0.03f, "Metal", false);
             Box(dj, "Mixer", new Vector3(0f, 1.32f, 0.2f), new Vector3(0.35f, 0.04f, 0.3f), "Metal", false);
-            Box(dj, "Speaker", new Vector3(-1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
-            Box(dj, "Speaker", new Vector3(1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            GameObject speakerL = Box(dj, "Speaker", new Vector3(-1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            GameObject speakerR = Box(dj, "Speaker", new Vector3(1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            DjSpeakers(dj, speakerL, speakerR);
             Letters(g, "Frat letters (behind the DJ)", new Vector3(10f, U + 1.75f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.5f, "Gold");
 
             // bar along the left wall: counter with a bartender lane behind it, back shelf of bottles, stools
@@ -1014,6 +1015,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Reverb(p, "Basement reverb", new Vector3(10f, B + 1.5f, 9f), 7f, 14f, AudioReverbPreset.Stoneroom);
             Reverb(p, "Bathroom reverb", new Vector3(7f, G + 1.5f, 15f), 1.5f, 3f, AudioReverbPreset.Bathroom);
             Reverb(p, "Upstairs bathroom reverb", new Vector3(10f, U + 1.5f, 15f), 1.5f, 3f, AudioReverbPreset.Bathroom);
+            Reverb(p, "Party room reverb", new Vector3(10f, U + 1.5f, 6f), 4f, 7f, AudioReverbPreset.Livingroom);
 
             // move the revive point and the recharge station from the test scene into the house
             MoveRoot(scene, "Revive Point", p.TransformPoint(new Vector3(2.2f, G, 9.2f)));
@@ -1039,6 +1041,76 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Bounds bounds = renderers[0].bounds;
             foreach (Renderer r in renderers) bounds.Encapsulate(r.bounds);
             go.transform.position += Vector3.up * (p.TransformPoint(surface).y - bounds.min.y + 0.005f);
+        }
+
+        private const string DjTrack = "Assets/SourceFiles/SoundFX/Music/house slop v1.wav";
+        private const string DjBeatMap = "Assets/SourceFiles/SoundFX/Music/house slop v1_Beats.bytes";
+
+        /// <summary>
+        /// The DJ track plays out of the booth speakers as 3D sound: full volume within 5 metres,
+        /// fading across the party room, and muffled through the floors (SoundOcclusion). The party lights follow it.
+        /// </summary>
+        private static void DjSpeakers(Transform dj, params GameObject[] speakers)
+        {
+            // stream it rather than holding the whole song in memory
+            if (AssetImporter.GetAtPath(DjTrack) is AudioImporter importer)
+            {
+                AudioImporterSampleSettings s = importer.defaultSampleSettings;
+                if (s.loadType != AudioClipLoadType.Streaming)
+                {
+                    s.loadType = AudioClipLoadType.Streaming;
+                    s.compressionFormat = AudioCompressionFormat.Vorbis;
+                    s.quality = 0.6f;
+                    importer.defaultSampleSettings = s;
+                    importer.SaveAndReimport();
+                }
+            }
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(DjTrack);
+            if (clip == null)
+            {
+                Debug.LogWarning($"[FratHouse] No DJ track at {DjTrack}, the speakers stay quiet.");
+                return;
+            }
+
+            DjMusic music = dj.gameObject.AddComponent<DjMusic>();
+            music.beatMap = AssetDatabase.LoadAssetAtPath<TextAsset>(DjBeatMap);
+            music.speakers = speakers.Select(go =>
+            {
+                AudioSource src = go.AddComponent<AudioSource>();
+                src.clip = clip;
+                src.playOnAwake = false;
+                src.loop = true;
+                src.volume = 1f;
+                src.priority = 0;
+                src.spatialBlend = 1f;
+                src.rolloffMode = AudioRolloffMode.Logarithmic;
+                src.minDistance = 5f;
+                src.maxDistance = 40f;
+                src.spread = 60f;
+                src.dopplerLevel = 0f;
+                go.AddComponent<SoundOcclusion>();
+                return src;
+            }).Append(HouseThumpSource(dj, clip)).ToArray();
+        }
+
+        /// <summary>The bass-only copy of the track that thumps through the whole house from behind walls and floors.</summary>
+        private static AudioSource HouseThumpSource(Transform dj, AudioClip clip)
+        {
+            Transform t = Group(dj, "House thump", new Vector3(0f, 1.8f, 0.4f)); // above the decks, between the speakers
+            AudioSource src = t.gameObject.AddComponent<AudioSource>();
+            src.clip = clip;
+            src.playOnAwake = false;
+            src.loop = true;
+            src.volume = 0f; // HouseThump fades it in behind walls
+            src.priority = 0;
+            src.spatialBlend = 1f;
+            src.rolloffMode = AudioRolloffMode.Logarithmic;
+            src.minDistance = 25f; // the whole house
+            src.maxDistance = 80f;
+            src.spread = 180f;
+            src.dopplerLevel = 0f;
+            t.gameObject.AddComponent<HouseThump>();
+            return src;
         }
 
         private static void Reverb(Transform p, string name, Vector3 pos, float min, float max, AudioReverbPreset preset)

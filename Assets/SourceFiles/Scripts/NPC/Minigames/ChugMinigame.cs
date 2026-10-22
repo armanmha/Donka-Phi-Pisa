@@ -36,8 +36,12 @@ namespace DonkaPhiPisa.NPC.Minigames
         /// <summary>How much of the cup you've drunk (0-1).</summary>
         public float Drunk01 => 1f - _drink;
 
+        [Tooltip("Seconds between gulp sounds while chugging (random between x and y).")]
+        public Vector2 gulpInterval = new Vector2(0.55f, 0.8f);
+
         private float _drink = 1f, _gag;
         private bool _holding;
+        private float _nextGulp;
 
         private static readonly string[] Chant = { "CHUG! CHUG! CHUG!", "Don't you dare stop!", "Bottoms up, pledge!", "Every. Last. Drop." };
         private static readonly string[] Resting = { "Why'd you stop?!", "Weak.", "We're waiting...", "Keep. Going." };
@@ -47,11 +51,18 @@ namespace DonkaPhiPisa.NPC.Minigames
         protected override void Tick(float dt)
         {
             bool holding = SpaceHeld();
+            bool started = holding && !_holding;
             if (holding != _holding) BrotherLine = Pick(holding ? Chant : Resting);
             _holding = holding;
 
             if (holding)
             {
+                // gulp right away, then keep gulping
+                if (started || Time.time >= _nextGulp)
+                {
+                    PlaySound(Player.Brother != null ? Player.Brother.gulpSound : null);
+                    _nextGulp = Time.time + Random.Range(gulpInterval.x, gulpInterval.y);
+                }
                 _drink -= chugRate * dt;
                 // the gag reflex comes in waves, so watch the meter instead of counting
                 float surge = 1f + 1.2f * Mathf.PerlinNoise(Time.time * 1.6f, 5.7f);

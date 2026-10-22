@@ -18,6 +18,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
         private const string PrefabPath = PrefabFolder + "/FratBrother.prefab";
         private const string MaterialsFolder = "Assets/SourceFiles/Materials/NPC";
         private const string PlayerPrefabPath = "Assets/Prefabs/PlayerRobot.prefab";
+        private const string SoundsFolder = "Assets/SourceFiles/SoundFX/FratSounds";
         private const string Menu = "Tools/Donka Phi Pisa/Frat Brother NPC/";
 
         [MenuItem(Menu + "Set Up Everything", priority = 0)]
@@ -25,7 +26,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
         {
             AddHazingToPlayerPrefab();
             AddConsequencesToPlayerPrefab();
-            CreatePrefab();
+            CreatePrefab(); // also assigns the hazing sounds
             RegisterWithNetworkManager();
             AddToScene();
         }
@@ -70,7 +71,13 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 bool changed = false;
                 // the manager first, then every consequence (add new ones here too)
                 if (controller.GetComponent<PlayerConsequences>() == null) { controller.gameObject.AddComponent<PlayerConsequences>(); changed = true; }
-                if (controller.GetComponent<PlayerPants>() == null) { controller.gameObject.AddComponent<PlayerPants>(); changed = true; }
+                PlayerPants pants = controller.GetComponent<PlayerPants>();
+                if (pants == null) { pants = controller.gameObject.AddComponent<PlayerPants>(); changed = true; }
+                if (pants.pullUpSound == null)
+                {
+                    pants.pullUpSound = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SoundsFolder}/pants_on.wav");
+                    changed |= pants.pullUpSound != null;
+                }
                 if (controller.GetComponent<PlayerSlap>() == null) { controller.gameObject.AddComponent<PlayerSlap>(); changed = true; }
                 if (controller.GetComponent<PlayerForcedDrink>() == null) { controller.gameObject.AddComponent<PlayerForcedDrink>(); changed = true; }
                 Unity.Cinemachine.CinemachineCamera followCam = root.GetComponentInChildren<Unity.Cinemachine.CinemachineCamera>(true);
@@ -88,7 +95,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 if (changed)
                 {
                     PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-                    Debug.Log("[FratBrother] Added the consequences (PlayerConsequences, PlayerPants, PlayerSlap, PlayerForcedDrink) to Robot and their camera effects to PlayerFollowCamera.");
+                    Debug.Log("[FratBrother] Added the consequences (PlayerConsequences, PlayerPants with its pull-up sound, PlayerSlap, PlayerForcedDrink) to Robot and their camera effects to PlayerFollowCamera.");
                 }
                 else Debug.Log("[FratBrother] PlayerRobot already has the consequences.");
             }
@@ -102,7 +109,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
         public static GameObject CreatePrefab()
         {
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            if (existing != null) return existing;
+            if (existing != null) { AssignHazingSounds(); return existing; }
             EnsureFolder(PrefabFolder);
 
             GameObject root = new GameObject("FratBrother");
@@ -141,11 +148,52 @@ namespace DonkaPhiPisa.NPC.EditorTools
 
             FratBrotherNPC npc = root.AddComponent<FratBrotherNPC>();
             npc.face = faceGo.transform;
+            FillHazingSounds(npc);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             Debug.Log($"[FratBrother] Created {PrefabPath}. Swap 'Model (placeholder)' for the real model later.");
             return prefab;
+        }
+
+        [MenuItem(Menu + "6. Assign Hazing Sounds To Frat Brother Prefab", priority = 25)]
+        public static void AssignHazingSounds()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null) return;
+            GameObject root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                FratBrotherNPC npc = root.GetComponent<FratBrotherNPC>();
+                if (npc != null && FillHazingSounds(npc))
+                {
+                    PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+                    Debug.Log($"[FratBrother] Assigned the hazing sounds from {SoundsFolder}.");
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Fills any empty hazing sound slot from the FratSounds folder. True if anything changed.</summary>
+        private static bool FillHazingSounds(FratBrotherNPC npc)
+        {
+            bool changed = false;
+            void Fill(ref AudioClip slot, string file)
+            {
+                if (slot != null) return;
+                slot = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SoundsFolder}/{file}");
+                changed |= slot != null;
+            }
+            Fill(ref npc.minigameIntroSound, "talking.wav");
+            Fill(ref npc.hitSound, "gotit.wav");
+            Fill(ref npc.missSound, "missed.wav");
+            Fill(ref npc.passSound, "game_pass.wav");
+            Fill(ref npc.failSound, "game_fail.wav");
+            Fill(ref npc.strikeWriteSound, "pencil_writing.wav");
+            Fill(ref npc.gulpSound, "gulp.wav");
+            return changed;
         }
 
         [MenuItem(Menu + "3. Register With NetworkManager (open scene)", priority = 22)]

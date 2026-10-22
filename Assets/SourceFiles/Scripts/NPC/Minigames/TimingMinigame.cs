@@ -108,6 +108,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             ShowFeedback("GOOD", HudTheme.Green);
 
             if (_reps >= pushUpsToWin) { ResultLine = "\"...Fine. Get up.\""; Finish(true); }
+            else PlayHit();
         }
 
         private void Miss(string why)
@@ -116,6 +117,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             BrotherLine = Pick(Bad);
             ShowFeedback(why, HudTheme.Red);
             if (_misses >= maxMisses) { ResultLine = "\"You'll pay for that.\""; Finish(false); }
+            else PlayMiss();
         }
 
         private void ShowFeedback(string text, Color color)

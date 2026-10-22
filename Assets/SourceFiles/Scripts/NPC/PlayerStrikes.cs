@@ -48,7 +48,9 @@ namespace DonkaPhiPisa.NPC
         private bool _cardPending;
         private float _cardQueuedAt, _cardStart = -1f;
         private int _cardBefore;
+        private bool _cardWritten;
         private PlayerConsequences _consequences;
+        private const float StrikeWriteAt = 0.6f; // seconds into the card when the new X starts being drawn
 
         // ---- server: a full card drops you, but only after you've seen it ----
         private bool _dropPending;
@@ -178,9 +180,17 @@ namespace DonkaPhiPisa.NPC
                 bool waiting = Time.time - _cardQueuedAt < cardDelay
                                || (_hazing != null && _hazing.state != HazeState.None)
                                || (_consequences != null && _consequences.BannerShowing);
-                if (!waiting || Time.time - _cardQueuedAt > 10f) _cardStart = Time.time;
+                if (!waiting || Time.time - _cardQueuedAt > 10f) { _cardStart = Time.time; _cardWritten = false; }
                 return;
             }
+
+            // the pencil scratch as the new strike gets written on the card
+            if (!_cardWritten && Time.time - _cardStart >= StrikeWriteAt)
+            {
+                _cardWritten = true;
+                if (_hazing != null && _hazing.Brother != null) _hazing.PlayLocal(_hazing.Brother.strikeWriteSound);
+            }
+
             if (Time.time - _cardStart >= cardTime)
             {
                 _cardPending = false;
@@ -205,7 +215,7 @@ namespace DonkaPhiPisa.NPC
             Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 220f * s, Screen.height * 0.64f, inT));
             centre.y = Mathf.Lerp(centre.y, Screen.height + 220f * s, outT);
 
-            float newX = Mathf.Clamp01((t - 0.6f) / 0.6f);
+            float newX = Mathf.Clamp01((t - StrikeWriteAt) / 0.6f);
             float stamp = dropped ? Mathf.Clamp01((t - 1.3f) / 0.5f) : 0f;
             DrawCard(centre, width, -4f, max, _cardBefore, newX, PledgeNumber, lastStrike, stamp);
 

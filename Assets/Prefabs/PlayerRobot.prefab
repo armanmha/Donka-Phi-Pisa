@@ -2620,6 +2620,7 @@ MonoBehaviour:
   refillSeconds: 7
   refillDelay: 0
   recoverAt: 0.35
+  hideAfter: 0.6
   windedSound: {fileID: 0}
 --- !u!114 &7897080751604710007
 MonoBehaviour:
@@ -2643,6 +2644,7 @@ MonoBehaviour:
   stepLength: 0.4
   pullUpTime: 2.5
   pullUpKey: 1
+  pullUpSound: {fileID: 8300000, guid: fa19a4659012f44e4a9bcf3c5b394352, type: 3}
 --- !u!114 &5533572783014108158
 MonoBehaviour:
   m_ObjectHideFlags: 0

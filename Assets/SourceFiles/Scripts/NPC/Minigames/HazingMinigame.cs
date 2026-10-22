@@ -60,6 +60,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             Player = player;
             _onDone = onDone;
             _startTime = Time.time;
+            PlaySound(player.Brother != null ? player.Brother.minigameIntroSound : null);
             OnBegin();
         }
 
@@ -77,7 +78,22 @@ namespace DonkaPhiPisa.NPC.Minigames
             Finished = true;
             Passed = success;
             _finishTime = Time.time;
+            FratBrotherNPC brother = Player != null ? Player.Brother : null;
+            if (brother != null) PlaySound(success ? brother.passSound : brother.failSound);
             OnFinished(success);
+        }
+
+        // ---------------- sounds ----------------
+
+        /// <summary>Plays the frat brother's "got it" sound. Call on a good rep / hit.</summary>
+        protected void PlayHit() { if (Player != null && Player.Brother != null) PlaySound(Player.Brother.hitSound); }
+
+        /// <summary>Plays the frat brother's "missed" sound. Call on a missed rep / hit.</summary>
+        protected void PlayMiss() { if (Player != null && Player.Brother != null) PlaySound(Player.Brother.missSound); }
+
+        protected void PlaySound(AudioClip clip)
+        {
+            if (Player != null) Player.PlayLocal(clip);
         }
 
         private void Update()
