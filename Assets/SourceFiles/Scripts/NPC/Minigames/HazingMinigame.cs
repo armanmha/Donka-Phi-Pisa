@@ -57,8 +57,10 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         // the strike-card cutscene after a failed minigame (PlayerStrikes)
         private const float CardTime = 3.3f;
+        private const float StrikeWriteAt = 0.6f; // seconds into the card cutscene when the new X starts being drawn
         private PlayerStrikes _strikes;
         private int _strikesBefore;
+        private bool _strikeWritten;
         private bool StrikeCutscene => Finished && !Passed && _strikes != null;
 
         public void Begin(PlayerHazing player, Action<bool> onDone)
@@ -67,6 +69,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             _strikes = player.GetComponent<PlayerStrikes>();
             _onDone = onDone;
             _startTime = Time.time;
+            PlaySound(player.Brother != null ? player.Brother.minigameIntroSound : null);
             OnBegin();
         }
 
@@ -85,12 +88,34 @@ namespace DonkaPhiPisa.NPC.Minigames
             Passed = success;
             if (_strikes != null) _strikesBefore = _strikes.strikes; // the server adds the new strike after the cutscene
             _finishTime = Time.time;
+            FratBrotherNPC brother = Player != null ? Player.Brother : null;
+            if (brother != null) PlaySound(success ? brother.passSound : brother.failSound);
             OnFinished(success);
+        }
+
+        // ---------------- sounds ----------------
+
+        /// <summary>Plays the frat brother's "got it" sound. Call on a good rep / hit.</summary>
+        protected void PlayHit() { if (Player != null && Player.Brother != null) PlaySound(Player.Brother.hitSound); }
+
+        /// <summary>Plays the frat brother's "missed" sound. Call on a missed rep / hit.</summary>
+        protected void PlayMiss() { if (Player != null && Player.Brother != null) PlaySound(Player.Brother.missSound); }
+
+        protected void PlaySound(AudioClip clip)
+        {
+            if (Player != null) Player.PlayLocal(clip);
         }
 
         private void Update()
         {
             if (Playing) Tick(Time.deltaTime);
+
+            // the pencil scratch as the new strike gets written on the card
+            if (StrikeCutscene && !_strikeWritten && Time.time - _finishTime >= resultTime + StrikeWriteAt)
+            {
+                _strikeWritten = true;
+                if (Player.Brother != null) PlaySound(Player.Brother.strikeWriteSound);
+            }
 
             float hold = resultTime + (StrikeCutscene ? CardTime : 0f);
             if (Finished && _onDone != null && Time.time - _finishTime >= hold)
@@ -187,7 +212,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             Vector2 centre = new Vector2(Screen.width / 2f, Mathf.Lerp(Screen.height + 220f * s, Screen.height * 0.55f, inT));
             centre.y = Mathf.Lerp(centre.y, Screen.height + 220f * s, outT);
 
-            float newX = Mathf.Clamp01((t - 0.6f) / 0.6f);
+            float newX = Mathf.Clamp01((t - StrikeWriteAt) / 0.6f);
             float stamp = dropped ? Mathf.Clamp01((t - 1.3f) / 0.5f) : 0f;
             PlayerStrikes.DrawCard(centre, width, -4f, max, _strikesBefore, newX, _strikes.PledgeNumber, lastStrike, stamp);
 

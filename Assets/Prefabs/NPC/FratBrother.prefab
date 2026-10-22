@@ -452,6 +452,12 @@ MonoBehaviour:
   syncInterval: 0
   face: {fileID: 5766458579250379090}
   jumpScareSound: {fileID: 0}
+  minigameIntroSound: {fileID: 8300000, guid: 3be2c7d5501f640ec8a994e13f5780f0, type: 3}
+  hitSound: {fileID: 8300000, guid: a4d63fe4a02e349a59b8b3f330866b04, type: 3}
+  missSound: {fileID: 8300000, guid: 3855543acc09f47a6b38d1b22a5c1011, type: 3}
+  passSound: {fileID: 8300000, guid: 3e78e78864b474de2818c888562b1562, type: 3}
+  failSound: {fileID: 8300000, guid: 86f2686ff4bbd44199e60eb67607a309, type: 3}
+  strikeWriteSound: {fileID: 8300000, guid: 02b59e4e66361487c9382bf5e6568ef4, type: 3}
   sneakSpeed: 2.2
   runSpeed: 6.5
   sightRange: 22
@@ -460,6 +466,9 @@ MonoBehaviour:
   sprintNoiseRange: 18
   walkNoiseRange: 9
   crouchNoiseRange: 3
+  talkNoiseRange: 10
+  yellNoiseRange: 24
+  closeSenseRange: 6
   memoryTime: 25
   spottedRange: 25
   playerViewAngle: 35
@@ -470,6 +479,8 @@ MonoBehaviour:
   lurkTime: {x: 3, y: 7}
   roamRadius: 25
   fleeDistance: 20
+  trackingHintAfter: 20
+  trackingHintError: 6
   ambushStartDistance: 7
   ambushCommitDistance: 4
   scareDistance: 1.6
@@ -477,12 +488,17 @@ MonoBehaviour:
   jumpScareDuration: 1.3
   scareCooldown: {x: 25, y: 45}
   startDelay: 10
+  bumpDistance: 1.1
+  bumpGrace: 3
   hazeChance: 0.5
   minigameEnabled: 0101y
+  forceConsequence: 
   hazeStandDistance: 2.2
   hazeTimeout: 90
+  testMode: 0
   showDebug: 1
   state: 0
+  debugInfo: 
 --- !u!1 &5742777567282291324
 GameObject:
   m_ObjectHideFlags: 0

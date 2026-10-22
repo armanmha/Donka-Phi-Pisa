@@ -62,6 +62,9 @@ namespace DonkaPhiPisa.NPC
 
         public bool IsAlive => _health == null || !_health.isDead;
 
+        /// <summary>Local: the frat brother hazing us right now (for his sounds).</summary>
+        public FratBrotherNPC Brother { get; private set; }
+
         /// <summary>Server: can the NPC start something on this player right now?</summary>
         public bool ServerCanBeHazed => state == HazeState.None && IsAlive && connectionToClient != null;
 
@@ -190,8 +193,7 @@ namespace DonkaPhiPisa.NPC
             _safetyReleaseAt = Time.time + duration + 8f;
             UpdateScareCamera();
 
-            FratBrotherNPC brother = npc.GetComponent<FratBrotherNPC>();
-            PlaySting(brother != null && brother.jumpScareSound != null ? brother.jumpScareSound : GetSting());
+            PlayLocal(Brother != null && Brother.jumpScareSound != null ? Brother.jumpScareSound : GetSting(), scareVolume);
         }
 
         [TargetRpc]
@@ -350,8 +352,8 @@ namespace DonkaPhiPisa.NPC
         {
             if (npc == null) return false;
             _npcTransform = npc.transform;
-            FratBrotherNPC brother = npc.GetComponent<FratBrotherNPC>();
-            _npcFace = brother != null ? brother.face : null;
+            Brother = npc.GetComponent<FratBrotherNPC>();
+            _npcFace = Brother != null ? Brother.face : null;
             return true;
         }
 
@@ -372,9 +374,10 @@ namespace DonkaPhiPisa.NPC
 
         private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
-        // ---------------- jump scare sound + flash ----------------
+        // ---------------- sounds (jump scare, minigames) + flash ----------------
 
-        private void PlaySting(AudioClip clip)
+        /// <summary>Plays a sound right in the victim's ears (the jump scare sting, the minigame sounds).</summary>
+        public void PlayLocal(AudioClip clip, float volume = 1f)
         {
             if (clip == null) return;
             if (_audio == null)
@@ -383,7 +386,7 @@ namespace DonkaPhiPisa.NPC
                 _audio.playOnAwake = false;
                 _audio.spatialBlend = 0f; // right in your ears
             }
-            _audio.PlayOneShot(clip, scareVolume);
+            _audio.PlayOneShot(clip, volume);
         }
 
         /// <summary>Placeholder scream: a screeching dissonant saw sweep, a noise burst and a low thump. Swap for a real clip on the NPC.</summary>
