@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DonkaPhiPisa.NPC
 {
     /// <summary>
-    /// Base class for anything the frat brother does to you when you fail a minigame (pantsed, ...).
+    /// Base class for anything the frat brother does to you when you fail a minigame (pantsed, slapped, ...).
     /// Each consequence is its own component on the "Robot" object of the PlayerRobot prefab.
     ///
     /// ADDING A NEW CONSEQUENCE
@@ -12,6 +12,8 @@ namespace DonkaPhiPisa.NPC
     ///   2. Give it an <see cref="Id"/>, a <see cref="DisplayName"/> (the banner) and a [SyncVar] that says whether it's on.
     ///   3. Implement <see cref="ServerApply"/> / <see cref="ServerClear"/> to flip that SyncVar, and call
     ///      <see cref="ShowBanner"/> from its hook when it turns on.
+    ///      Instant consequences (e.g. PlayerSlap) just return false from IsActive and do their thing in ServerApply,
+    ///      showing the banner from a ClientRpc instead.
     ///   4. Want it to slow you down or stop sprinting? Override <see cref="SpeedMultiplier"/> / <see cref="BlocksSprint"/>.
     ///      Don't write to FirstPersonController yourself; PlayerConsequences combines every consequence's values.
     ///   5. Add the component to Robot in the PlayerRobot prefab. That's it: the frat brother picks among
