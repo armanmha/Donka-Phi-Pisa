@@ -23,7 +23,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     ///  UPSTAIRS (y 3.2)   chapter room landing, two big bedrooms, bathroom
     ///
     /// Tutorial route: spawn in the living room (move/look/sprint) -> foyer table (pick up/drop) ->
-    /// crouch under the beam into the kitchen (Jungle Juice) -> stairwell (flashlight) -> basement,
+    /// crouch under the beam into the kitchen (Fermented Donkey Juice) -> stairwell (flashlight) -> basement,
     /// where the frat brother welcomes each pledge with a jump scare and a chug.
     ///
     /// Everything is generated from simple shapes; change the numbers here and run "Rebuild" to iterate.
@@ -114,7 +114,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private static void Build(Scene scene)
         {
             CreateMaterials();
-            ConsumableSetupMenu.CreateItemAndPrefab(); // make sure Jungle Juice exists
+            ConsumableSetupMenu.CreateItemAndPrefab(); // make sure Fermented Donkey Juice exists
             BasketballSetupMenu.CreateItemAndPrefab();
 
             // house-local (0,0,0) = front-left corner; centred on the world origin
@@ -240,7 +240,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(door, "Frame side", new Vector3(-0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
             Box(door, "Frame side", new Vector3(0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
 
-            // the stairwell door stays shut until you've chugged a Jungle Juice (TutorialGate)
+            // the stairwell door stays shut until you've chugged a Fermented Donkey Juice (TutorialGate)
             Transform gate = Group(g, "Stairwell door (tutorial gate)", new Vector3(3f, G, 12f));
             Transform hinge = Group(gate, "Hinge", Vector3.zero);
             Box(hinge, "Door", new Vector3(0.6f, DoorHeight * 0.5f, 0f), new Vector3(1.18f, DoorHeight, 0.05f), "DarkWood");
@@ -720,18 +720,18 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Sign(p, "Sign: items", new Vector3(7.1f, G + 1.65f, 9.5f), Vector3.right, 1.3f, 0.9f,
                 "E  pick up\nG  drop\n1-4 / scroll  switch item");
             Sign(p, "Sign: crouch", new Vector3(12.84f, G + 2.05f, 2f), Vector3.left, 1.2f, 0.45f, "Hold C to crouch");
-            Sign(p, "Sign: jungle juice", new Vector3(17.6f, G + 1.7f, 11.9f), Vector3.back, 1.5f, 0.9f,
-                "JUNGLE JUICE\n\nHold F to chug\n5 in one night = dead");
+            Sign(p, "Sign: fermented donkey juice", new Vector3(17.6f, G + 1.7f, 11.9f), Vector3.back, 1.5f, 0.9f,
+                "FERMENTED DONKEY JUICE\n\nHold F to chug");
             Sign(p, "Sign: flashlight", new Vector3(4.9f, G + 1.6f, 15.8f), Vector3.left, 1.3f, 1.0f,
                 "TOO DARK?\n\nF  flashlight\nR  new battery\n\nBASEMENT: down the stairs");
-            Sign(p, "Sign: basement", new Vector3(3.6f, G + 2.55f, 11.92f), Vector3.back, 1.5f, 0.55f, "PLEDGES ONLY\nChug your Jungle Juice first");
+            Sign(p, "Sign: basement", new Vector3(3.6f, G + 2.55f, 11.92f), Vector3.back, 1.5f, 0.55f, "PLEDGES ONLY\nChug your Fermented Donkey Juice first");
 
-            // items: batteries + a flare on the foyer table, Jungle Juice on the kitchen island
+            // items: batteries + a flare on the foyer table, Fermented Donkey Juice on the kitchen island
             Item(p, "Battery", new Vector3(7.45f, G + 0.8f, 9.1f), 2);
             Item(p, "Flare", new Vector3(7.45f, G + 0.8f, 9.8f));
             Item(p, "Basketball", new Vector3(5.9f, G, 9.6f)); // by the beer pong table, no use yet
             foreach (float z in new[] { 5.2f, 5.75f, 6.3f, 6.85f }) // one per pledge (up to 4)
-                Item(p, "Jungle Juice", new Vector3(16.5f, G + 0.95f, z));
+                Item(p, "Fermented Donkey Juice", new Vector3(16.5f, G + 0.95f, z));
 
             // the frat brother waits in the hazing room and welcomes each pledge at the bottom of the stairs
             GameObject brotherPrefab = FratBrotherSetupMenu.CreatePrefab();

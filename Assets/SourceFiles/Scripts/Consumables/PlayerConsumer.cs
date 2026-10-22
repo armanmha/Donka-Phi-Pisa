@@ -22,7 +22,7 @@ namespace DonkaPhiPisa.Consumables
     public class PlayerConsumer : NetworkBehaviour
     {
         [Header("Alcohol poisoning")]
-        [Tooltip("Drinks in one buzz (Jungle Juice + chug minigames) that kill you. Resets once you've fully sobered up, or when you die. 0 = off.")]
+        [Tooltip("Drinks in one buzz (Fermented Donkey Juice + chug minigames) that kill you. Resets once you've fully sobered up, or when you die. 0 = off.")]
         [Min(0)] public int lethalDrinks = 5;
 
         /// <summary>Drinks since you were last sober. Synced so the HUD/others could show it later.</summary>

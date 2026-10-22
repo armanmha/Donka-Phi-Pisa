@@ -7,7 +7,7 @@ namespace DonkaPhiPisa.FratHouse
 {
     /// <summary>
     /// A tutorial door that stays shut until YOU have done the step before it (here: consumed an item, i.e.
-    /// chugged a Jungle Juice). Each player's own game decides, so the door blocks you until you've done it,
+    /// chugged a Fermented Donkey Juice). Each player's own game decides, so the door blocks you until you've done it,
     /// even if a teammate already has. (They'll look like they walk through it on your screen; that's expected.)
     /// NPCs ignore it. Put it on the hinge side of a doorway; the "hinge" child swings open.
     /// </summary>
@@ -25,7 +25,7 @@ namespace DonkaPhiPisa.FratHouse
         [Min(1)] public int itemsRequired = 1;
 
         [Tooltip("Shown when you walk up to it while it's locked.")]
-        public string lockedMessage = "Locked. Chug your Jungle Juice first (kitchen).";
+        public string lockedMessage = "Locked. Chug your Fermented Donkey Juice first (kitchen).";
         public float messageRange = 2.5f;
 
         private PlayerConsumer _local;

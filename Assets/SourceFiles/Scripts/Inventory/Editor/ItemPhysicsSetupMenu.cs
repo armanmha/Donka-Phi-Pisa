@@ -21,7 +21,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             { "battery", 0.1f },
             { "flare", 0.3f },
             { "flashlight", 0.4f },
-            { "jungle_juice", 0.35f },
+            { "fermented_donkey_juice", 0.35f },
             { "basketball", 0.62f },
         };
 

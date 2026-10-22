@@ -34,7 +34,7 @@ namespace DonkaPhiPisa.Consumables
         [Tooltip("How fast the drink kicks in (level per second). 0.25 = a 0.4 drink takes ~1.6 s to fully hit.")]
         public float kickInSpeed = 0.25f;
 
-        [Tooltip("How fast you sober up once the buzz runs out (level per second). 0.04 = one Jungle Juice (0.4) fades in 10 s.")]
+        [Tooltip("How fast you sober up once the buzz runs out (level per second). 0.04 = one Fermented Donkey Juice (0.4) fades in 10 s.")]
         public float soberSpeed = 0.04f;
 
         [Tooltip("Longest the buzz can be stacked up for, in seconds.")]
