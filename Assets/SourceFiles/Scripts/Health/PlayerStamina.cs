@@ -8,7 +8,8 @@ namespace DonkaPhiPisa.Health
     /// <summary>
     /// Stamina for sprinting. Sprinting (Shift while moving) drains it; it refills after a short rest.
     /// Run it dry and you're WINDED: no sprinting until it's back to `recoverAt`, so you can't just tap Shift.
-    /// The bar sits right on top of the hotbar, the same width, always visible. FirstPersonController asks CanSprint.
+    /// The bar sits right on top of the hotbar, the same width, and only shows while you're sprinting or winded.
+    /// FirstPersonController asks CanSprint.
     ///
     /// Only matters on your own computer (it just limits how fast you can move), so nothing here is networked.
     /// Lives on the "Robot" object next to FirstPersonController.
@@ -28,6 +29,9 @@ namespace DonkaPhiPisa.Health
 
         [Tooltip("After running dry, sprinting comes back once stamina is this full (0..1).")]
         [Range(0f, 1f)] public float recoverAt = 0.35f;
+
+        [Tooltip("Seconds the bar stays up after you stop sprinting, before it fades out.")]
+        public float hideAfter = 0.6f;
 
         [Tooltip("Optional: heavy breathing when you run out. Only you hear it.")]
         public AudioClip windedSound;
@@ -73,8 +77,9 @@ namespace DonkaPhiPisa.Health
 
             if (Winded && Stamina >= recoverAt) Winded = false;
 
-            // a touch dimmer while full, so it doesn't draw the eye until you're using it
-            _barAlpha = Mathf.MoveTowards(_barAlpha, Stamina < 1f ? 1f : 0.65f, dt / 0.4f);
+            // only while you're running (and while winded, so you can see why you can't), fading out just after you stop
+            bool show = Winded || Time.time - _lastSprintTime < hideAfter;
+            _barAlpha = Mathf.MoveTowards(_barAlpha, show ? 1f : 0f, dt / (show ? 0.15f : 0.4f));
         }
 
         private void OnGUI()
