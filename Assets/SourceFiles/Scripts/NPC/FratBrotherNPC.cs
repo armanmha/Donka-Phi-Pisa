@@ -47,6 +47,8 @@ namespace DonkaPhiPisa.NPC
         public AudioClip failSound;
         [Tooltip("The strike being written on the pledge card after a fail.")]
         public AudioClip strikeWriteSound;
+        [Tooltip("A gulp, repeated while the pledge chugs.")]
+        public AudioClip gulpSound;
 
         [Header("Movement")]
         public float sneakSpeed = 2.2f;

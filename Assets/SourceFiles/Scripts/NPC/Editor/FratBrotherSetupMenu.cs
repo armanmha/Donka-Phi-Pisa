@@ -71,7 +71,13 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 bool changed = false;
                 // the manager first, then every consequence (add new ones here too)
                 if (controller.GetComponent<PlayerConsequences>() == null) { controller.gameObject.AddComponent<PlayerConsequences>(); changed = true; }
-                if (controller.GetComponent<PlayerPants>() == null) { controller.gameObject.AddComponent<PlayerPants>(); changed = true; }
+                PlayerPants pants = controller.GetComponent<PlayerPants>();
+                if (pants == null) { pants = controller.gameObject.AddComponent<PlayerPants>(); changed = true; }
+                if (pants.pullUpSound == null)
+                {
+                    pants.pullUpSound = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SoundsFolder}/pants_on.wav");
+                    changed |= pants.pullUpSound != null;
+                }
                 Unity.Cinemachine.CinemachineCamera followCam = root.GetComponentInChildren<Unity.Cinemachine.CinemachineCamera>(true);
                 if (followCam != null && followCam.GetComponent<CameraEffects.PantsWaddleCamera>() == null)
                 {
@@ -82,7 +88,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 if (changed)
                 {
                     PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-                    Debug.Log("[FratBrother] Added PlayerConsequences + PlayerPants to Robot and PantsWaddleCamera to PlayerFollowCamera.");
+                    Debug.Log("[FratBrother] Set up PlayerConsequences + PlayerPants (and its pull-up sound) on Robot and PantsWaddleCamera on PlayerFollowCamera.");
                 }
                 else Debug.Log("[FratBrother] PlayerRobot already has the consequences.");
             }
@@ -179,6 +185,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
             Fill(ref npc.passSound, "game_pass.wav");
             Fill(ref npc.failSound, "game_fail.wav");
             Fill(ref npc.strikeWriteSound, "pencil_writing.wav");
+            Fill(ref npc.gulpSound, "gulp.wav");
             return changed;
         }
 

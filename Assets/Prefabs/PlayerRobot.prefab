@@ -2622,6 +2622,7 @@ MonoBehaviour:
   stepLength: 0.4
   pullUpTime: 2.5
   pullUpKey: 38
+  pullUpSound: {fileID: 8300000, guid: fa19a4659012f44e4a9bcf3c5b394352, type: 3}
 --- !u!114 &5785065027156687098
 MonoBehaviour:
   m_ObjectHideFlags: 0

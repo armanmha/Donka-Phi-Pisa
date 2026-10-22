@@ -458,6 +458,7 @@ MonoBehaviour:
   passSound: {fileID: 8300000, guid: 3e78e78864b474de2818c888562b1562, type: 3}
   failSound: {fileID: 8300000, guid: 86f2686ff4bbd44199e60eb67607a309, type: 3}
   strikeWriteSound: {fileID: 8300000, guid: 02b59e4e66361487c9382bf5e6568ef4, type: 3}
+  gulpSound: {fileID: 8300000, guid: e7c5d433cf6474f65b9ad4c1a708a593, type: 3}
   sneakSpeed: 2.2
   runSpeed: 6.5
   sightRange: 22
