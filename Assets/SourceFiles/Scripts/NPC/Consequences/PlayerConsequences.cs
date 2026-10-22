@@ -12,7 +12,7 @@ namespace DonkaPhiPisa.NPC
     /// Manages every PlayerConsequence on this player. Lives on "Robot" (added automatically if missing).
     ///   - Server: picks and applies consequences (weighted random, or a specific id), and clears them all when you die.
     ///   - Local player: combines their movement effects into FirstPersonController (the only thing that writes
-    ///     SpeedMultiplier / SprintBlocked), and draws the banner when one hits you.
+    ///     SpeedMultiplier / SprintBlocked / JumpBlocked), and draws the banner when one hits you.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Donka Phi Pisa/Player Consequences")]
@@ -132,25 +132,30 @@ namespace DonkaPhiPisa.NPC
         {
             if (_fpc == null) return;
             float speed = 1f;
-            bool noSprint = false;
+            bool noSprint = false, noJump = false;
             foreach (PlayerConsequence c in _all)
             {
                 if (c == null || !c.IsActive) continue;
                 speed *= c.SpeedMultiplier;
                 noSprint |= c.BlocksSprint;
+                noJump |= c.BlocksJump;
             }
             _fpc.SpeedMultiplier = speed;
             _fpc.SprintBlocked = noSprint;
+            _fpc.JumpBlocked = noJump;
         }
 
         private void OnDisable()
         {
-            if (_fpc != null) { _fpc.SpeedMultiplier = 1f; _fpc.SprintBlocked = false; }
+            if (_fpc != null) { _fpc.SpeedMultiplier = 1f; _fpc.SprintBlocked = false; _fpc.JumpBlocked = false; }
         }
 
         // =====================================================================
         // Banner (local player)
         // =====================================================================
+
+        /// <summary>Local player: is a consequence banner on screen right now? (The strike card waits for it.)</summary>
+        public bool BannerShowing => Time.time < _bannerUntil;
 
         public void ShowBanner(string title, string subtitle)
         {

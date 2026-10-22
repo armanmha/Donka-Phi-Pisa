@@ -113,6 +113,9 @@ namespace StarterAssets
         /// <summary>When true you can't sprint (e.g. PlayerPants while your pants are down).</summary>
         [HideInInspector] public bool SprintBlocked;
 
+        /// <summary>When true you can't jump (e.g. PlayerPants while your pants are down).</summary>
+        [HideInInspector] public bool JumpBlocked;
+
         /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
         [HideInInspector] public bool InputLocked;
 
@@ -220,7 +223,7 @@ namespace StarterAssets
             _hasAnimator = TryGetComponent(out _animator);
 
             // SPACE is used by minigames while locked; don't let it queue up a jump for afterwards
-            if (InputLocked) _input.jump = false;
+            if (InputLocked || JumpBlocked) _input.jump = false;
 
             if (IsRiding)
             {
@@ -411,7 +414,7 @@ namespace StarterAssets
                     _verticalVelocity = -2f;
                 }
 
-                if (_input.jump && !InputLocked && _jumpTimeoutDelta <= 0.0f)
+                if (_input.jump && !InputLocked && !JumpBlocked && _jumpTimeoutDelta <= 0.0f)
                 {
                     _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
 

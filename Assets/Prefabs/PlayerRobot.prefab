@@ -1541,6 +1541,7 @@ GameObject:
   - component: {fileID: 7349215804461920517}
   - component: {fileID: 6069039103100629292}
   - component: {fileID: 7387058237261069800}
+  - component: {fileID: 8141513322406895217}
   m_Layer: 0
   m_Name: PlayerFollowCamera
   m_TagString: Untagged
@@ -1706,6 +1707,20 @@ MonoBehaviour:
   sideShift: 0.035
   bob: 0.015
   yaw: 0.3
+--- !u!114 &8141513322406895217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ec73229efefa4b8ea65f654ee98d687, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.CameraEffects.CameraKick
+  stiffness: 140
+  damping: 14
 --- !u!1 &4861241860270245870
 GameObject:
   m_ObjectHideFlags: 0
@@ -1933,6 +1948,8 @@ GameObject:
   - component: {fileID: 822059567349136190}
   - component: {fileID: 3494651251583167746}
   - component: {fileID: 7897080751604710007}
+  - component: {fileID: 5533572783014108158}
+  - component: {fileID: 5367989207878539935}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2271,6 +2288,7 @@ MonoBehaviour:
   IsCrouching: 0
   ExtraVelocity: {x: 0, y: 0, z: 0}
   SpeedMultiplier: 1
+  SprintBlocked: 0
   InputLocked: 0
   IsRiding: 0
   IsSprinting: 0
@@ -2613,11 +2631,48 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+  canBePicked: 1
+  weight: 1
   pantsDown: 0
   speedMultiplier: 0.55
   stepLength: 0.4
   pullUpTime: 2.5
-  pullUpKey: 38
+  pullUpKey: 1
+--- !u!114 &5533572783014108158
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 902407d6b198c4a4982511e13a1f25c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerConsequences
+  bannerTime: 2.5
+--- !u!114 &5367989207878539935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2a7b7b40318443d1968216befc54f45, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerSlap
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  canBePicked: 1
+  weight: 1
+  healthLost: 0.2
+  canKill: 0
+  delay: 0.5
+  headWhip: {x: 28, y: 10}
+  volume: 1
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
