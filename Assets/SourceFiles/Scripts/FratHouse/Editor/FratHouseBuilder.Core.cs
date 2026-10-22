@@ -58,6 +58,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Mat("Paper", new Color(0.84f, 0.80f, 0.68f), 0.05f);
             Mat("Plank", new Color(0.35f, 0.25f, 0.15f), 0.1f);
             Mat("Bark", new Color(0.11f, 0.09f, 0.07f), 0f);
+            Mat("Speaker", new Color(0.08f, 0.08f, 0.09f), 0.2f);
             AssetDatabase.SaveAssets();
         }
 

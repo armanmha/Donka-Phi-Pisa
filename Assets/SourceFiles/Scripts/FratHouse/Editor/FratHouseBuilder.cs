@@ -398,8 +398,40 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
 
-            // ---- party room (x 0-20, z 0-12): open floor for now. The DJ booth (back wall), bar (left wall)
-            //      and lounge (right wall) come later; the middle stays clear as the dance floor ----
+            // ---- party room (x 0-20, z 0-12): DJ booth against the front wall facing into the room,
+            //      bar on the left wall, lounge on the right wall, open floor in the middle to dance.
+            //      Placeholder shapes for now. ----
+
+            // DJ booth: a raised stage against the front wall (turned to face into the room), step up, decks, speakers
+            Transform dj = Group(g, "DJ booth", new Vector3(10f, U, 0.95f), 180f);
+            Box(dj, "Stage", new Vector3(0f, 0.2f, 0f), new Vector3(3.0f, 0.4f, 1.8f), "DarkWood");
+            Box(dj, "Step", new Vector3(0f, 0.1f, -1.1f), new Vector3(1.2f, 0.2f, 0.4f), "DarkWood");
+            Box(dj, "Decks table", new Vector3(0f, 0.85f, 0.2f), new Vector3(1.6f, 0.9f, 0.6f), "Black");
+            Cyl(dj, "Turntable", new Vector3(-0.45f, 1.3f, 0.2f), 0.17f, 0.03f, "Metal", false);
+            Cyl(dj, "Turntable", new Vector3(0.45f, 1.3f, 0.2f), 0.17f, 0.03f, "Metal", false);
+            Box(dj, "Mixer", new Vector3(0f, 1.32f, 0.2f), new Vector3(0.35f, 0.04f, 0.3f), "Metal", false);
+            Box(dj, "Speaker", new Vector3(-1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            Box(dj, "Speaker", new Vector3(1.2f, 1.15f, 0.4f), new Vector3(0.55f, 1.5f, 0.55f), "Speaker");
+            Letters(g, "Frat letters (behind the DJ)", new Vector3(10f, U + 1.75f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.5f, "Gold");
+
+            // bar along the left wall: counter with a bartender lane behind it, back shelf of bottles, stools
+            Transform bar = Group(g, "Bar", Vector3.zero);
+            Box(bar, "Counter", new Vector3(1.6f, U + 0.55f, 5.7f), new Vector3(0.6f, 1.1f, 7.6f), "DarkWood");
+            Box(bar, "Counter top", new Vector3(1.6f, U + 1.12f, 5.7f), new Vector3(0.7f, 0.05f, 7.7f), "Wood");
+            Box(bar, "Back shelf", new Vector3(0.35f, U + 1.0f, 5.7f), new Vector3(0.35f, 2.0f, 7.6f), "Wood");
+            for (int i = 0; i < 12; i++)
+            {
+                string mat = i % 3 == 0 ? "Felt" : i % 3 == 1 ? "Cardboard" : "RedCup";
+                Cyl(bar, "Bottle", new Vector3(0.45f, U + 2.0f, 2.3f + i * 0.6f), 0.04f, 0.3f, mat, false);
+            }
+            for (int i = 0; i < 6; i++)
+                Cyl(bar, "Stool", new Vector3(2.3f, U, 2.5f + i * 1.3f), 0.18f, 0.75f, "Metal");
+
+            // lounge along the right wall: two couches and a coffee table
+            Transform lounge = Group(g, "Lounge", Vector3.zero);
+            Couch(lounge, new Vector3(19.3f, U, 4.6f), 90f, 2.4f, "FabricRed");
+            Couch(lounge, new Vector3(19.3f, U, 8.0f), 90f, 2.4f, "Fabric");
+            Box(lounge, "Coffee table", new Vector3(17.8f, U + 0.22f, 6.3f), new Vector3(0.8f, 0.44f, 1.6f), "Wood");
 
             // chapter table along the front-right windows, chairs on the room side, gavel at the head
             Transform ct = Group(g, "Chapter table", new Vector3(16.2f, U, 1.4f));
@@ -412,8 +444,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(ct, "Gavel", new Vector3(-1.9f, 0.8f, 0f), new Vector3(0.25f, 0.06f, 0.08f), "DarkWood", false);
             Letters(g, "Frat letters (over the chapter table)", new Vector3(13.7f, U + 1.4f, ExtT * 0.5f + 0.06f), Vector3.forward, 0.38f, "Gold");
 
-            // the composite: every member's photo in one big frame, on the front wall facing the stairs
-            Transform comp = Group(g, "Composite (all members)", new Vector3(10f, U + 1.65f, ExtT * 0.5f + 0.03f));
+            // the composite: every member's photo in one big frame, on the back wall facing the room
+            Transform comp = Group(g, "Composite (all members)", new Vector3(10f, U + 1.65f, 12f - IntT * 0.5f - 0.03f), 180f);
             Box(comp, "Frame", Vector3.zero, new Vector3(2.0f, 1.3f, 0.05f), "DarkWood", false);
             Box(comp, "Matting", new Vector3(0f, 0f, 0.03f), new Vector3(1.85f, 1.15f, 0.01f), "Paper", false);
             Box(comp, "Banner", new Vector3(0f, 0.47f, 0.04f), new Vector3(1.4f, 0.12f, 0.01f), "Maroon", false);
@@ -626,6 +658,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 Lamp(p, "Party room light (front)", new Vector3(x, uc, 3.5f), Cozy, 2.8f, 8f, shadows: x == 10f);
                 Lamp(p, "Party room light (back)", new Vector3(x, uc, 9f), Cozy, 2.6f, 8f);
             }
+            Lamp(p, "DJ booth glow", new Vector3(10f, U + 1.7f, 1.6f), new Color(0.35f, 0.6f, 1f), 1.2f, 4.5f, bulb: false);
             Lamp(p, "Bedroom 1 light", new Vector3(3.5f, uc, 15f), Cozy, 2.4f, 7f);
             DeskLamp(p, "Bedroom 1 desk lamp", new Vector3(6.4f, U + 0.76f, 15.4f));
             Lamp(p, "Bedroom 2 light", new Vector3(16.5f, uc, 15f), Cozy, 2.4f, 7f);
@@ -772,6 +805,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                          new Vector3(5.8f, G, 3.8f), new Vector3(17.9f, G, 9.6f), new Vector3(18.6f, G, 16.4f), new Vector3(10.1f, G, 16.8f),
                          new Vector3(4.2f, G, 17.2f), new Vector3(5.7f, G, 16.6f), new Vector3(0.8f, U, 17f), new Vector3(6.1f, U, 0.9f),
                          new Vector3(19.1f, U, 17f), new Vector3(12.6f, U, 0.9f), new Vector3(12.1f, U, 16.4f), new Vector3(7.9f, U, 11.2f),
+                         new Vector3(0.9f, U, 1.4f), new Vector3(7.5f, U, 0.9f),
                          new Vector3(8.6f, B, 1f), new Vector3(6f, B, 15.8f), new Vector3(19f, B, 13f), new Vector3(19f, B, 1f)
                      })
                 Group(spots, "Hiding spot", s).gameObject.AddComponent<HidingSpot>();
