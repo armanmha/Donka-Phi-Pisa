@@ -24,6 +24,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
         public static void SetUpEverything()
         {
             AddHazingToPlayerPrefab();
+            AddConsequencesToPlayerPrefab();
             CreatePrefab();
             RegisterWithNetworkManager();
             AddToScene();
@@ -49,6 +50,40 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 controller.gameObject.AddComponent<PlayerHazing>();
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
                 Debug.Log("[FratBrother] Added PlayerHazing to Robot in PlayerRobot.prefab.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        [MenuItem(Menu + "5. Add Consequences To PlayerRobot Prefab", priority = 24)]
+        public static void AddConsequencesToPlayerPrefab()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            if (root == null) { Debug.LogError($"[FratBrother] Couldn't open {PlayerPrefabPath}"); return; }
+            try
+            {
+                FirstPersonController controller = root.GetComponentInChildren<FirstPersonController>(true);
+                if (controller == null) { Debug.LogError("[FratBrother] No FirstPersonController in PlayerRobot prefab."); return; }
+
+                bool changed = false;
+                // the manager first, then every consequence (add new ones here too)
+                if (controller.GetComponent<PlayerConsequences>() == null) { controller.gameObject.AddComponent<PlayerConsequences>(); changed = true; }
+                if (controller.GetComponent<PlayerPants>() == null) { controller.gameObject.AddComponent<PlayerPants>(); changed = true; }
+                Unity.Cinemachine.CinemachineCamera followCam = root.GetComponentInChildren<Unity.Cinemachine.CinemachineCamera>(true);
+                if (followCam != null && followCam.GetComponent<CameraEffects.PantsWaddleCamera>() == null)
+                {
+                    followCam.gameObject.AddComponent<CameraEffects.PantsWaddleCamera>();
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+                    Debug.Log("[FratBrother] Added PlayerConsequences + PlayerPants to Robot and PantsWaddleCamera to PlayerFollowCamera.");
+                }
+                else Debug.Log("[FratBrother] PlayerRobot already has the consequences.");
             }
             finally
             {

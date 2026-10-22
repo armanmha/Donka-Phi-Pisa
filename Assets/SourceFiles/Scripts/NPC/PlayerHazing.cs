@@ -32,7 +32,7 @@ namespace DonkaPhiPisa.NPC
 
         /// <summary>
         /// Server: fired when a minigame ends -> (player, minigame index, passed?).
-        /// Hook the "consequences" for failing in here later.
+        /// Failing also applies a consequence (see PlayerConsequence).
         /// </summary>
         public static event Action<PlayerHazing, int, bool> ServerMinigameFinished;
 
@@ -167,6 +167,7 @@ namespace DonkaPhiPisa.NPC
             }
 
             ServerMinigameFinished?.Invoke(this, index, success);
+            if (!success) HazingConsequences.ServerApplyFailure(this, npc != null ? npc.forceConsequence : null);
             if (npc != null) npc.ServerOnMinigameFinished(this, success);
         }
 

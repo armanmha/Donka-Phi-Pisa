@@ -18,7 +18,7 @@ namespace DonkaPhiPisa.NPC
     ///       1) runs away, or
     ///       2) hazes you: a third-person cutscene + a minigame (see Minigames/HazingMinigame.cs).
     ///   - Then he disappears for a while before stalking again.
-    /// Failing a minigame fires PlayerHazing.ServerMinigameFinished; consequences go there later.
+    /// Failing a minigame fires PlayerHazing.ServerMinigameFinished and applies a consequence (see PlayerConsequence).
     ///
     /// For testing: right-click this component in Play mode (as host) for "Debug:" options.
     /// </summary>
@@ -109,6 +109,8 @@ namespace DonkaPhiPisa.NPC
         [Range(0f, 1f)] public float hazeChance = 0.5f;
         [Tooltip("Which minigames he can pick (same order as HazingMinigames.All: 0 = Push-ups, 1 = Chug, 2 = Rock Paper Scissors). Missing = allowed.")]
         public bool[] minigameEnabled = { true, true, true };
+        [Tooltip("Force one consequence when you fail a minigame, by id (e.g. \"pantsed\"). Leave empty to pick randomly among the player's consequences.")]
+        public string forceConsequence = "";
         [Tooltip("How far he stands from you during a minigame.")]
         public float hazeStandDistance = 2.2f;
         [Tooltip("Gives up on a minigame after this many seconds (e.g. the player disconnected).")]
