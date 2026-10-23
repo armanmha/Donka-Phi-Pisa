@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using Mirror;
+using StarterAssets;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DonkaPhiPisa.Characters
+{
+    /// <summary>
+    /// Picks which fraternity pledge model this player wears. Lives on "Robot" (the object with the Animator),
+    /// whose children hold every model (all but one switched off).
+    ///
+    /// The server hands out models so players look different: each new player gets whichever model the fewest
+    /// players are wearing (pledge 1 = the suit guy, pledge 2 = the gym bro, then they alternate).
+    /// Every client then turns that model on and points the Animator at its avatar, so the same walk/run/jump
+    /// animations drive whichever body it is.
+    /// </summary>
+    [AddComponentMenu("Donka Phi Pisa/Player Model Selector")]
+    public class PlayerModelSelector : NetworkBehaviour
+    {
+        [Tooltip("The model objects under this one, in order. One is switched on per player.")]
+        public GameObject[] models = new GameObject[0];
+        [Tooltip("Each model's humanoid avatar, same order as Models.")]
+        public Avatar[] avatars = new Avatar[0];
+
+        /// <summary>Which model this player wears (synced).</summary>
+        [SyncVar(hook = nameof(OnModelChanged))] public int modelIndex;
+
+        private static readonly List<PlayerModelSelector> ServerPlayers = new List<PlayerModelSelector>();
+
+        public GameObject CurrentModel => models != null && modelIndex >= 0 && modelIndex < models.Length ? models[modelIndex] : null;
+
+        public override void OnStartServer()
+        {
+            // the least-worn model, so friends can tell each other apart
+            int count = models != null ? models.Length : 0;
+            if (count > 0)
+            {
+                var used = new int[count];
+                foreach (PlayerModelSelector p in ServerPlayers)
+                    if (p != null && p.modelIndex >= 0 && p.modelIndex < count) used[p.modelIndex]++;
+                int best = 0;
+                for (int i = 1; i < count; i++) if (used[i] < used[best]) best = i;
+                modelIndex = best;
+            }
+            ServerPlayers.Add(this);
+            Apply(modelIndex);
+        }
+
+        public override void OnStopServer() => ServerPlayers.Remove(this);
+
+        public override void OnStartClient() => Apply(modelIndex);
+
+        public override void OnStartLocalPlayer() => Apply(modelIndex); // again, so your own body is hidden from your camera
+
+        private void OnModelChanged(int was, int now) => Apply(now);
+
+        private void Apply(int index)
+        {
+            if (models == null || models.Length == 0) return;
+            index = Mathf.Clamp(index, 0, models.Length - 1);
+            for (int i = 0; i < models.Length; i++)
+                if (models[i] != null) models[i].SetActive(i == index);
+
+            Animator animator = GetComponent<Animator>();
+            if (animator != null && avatars != null && index < avatars.Length && avatars[index] != null && animator.avatar != avatars[index])
+            {
+                animator.avatar = avatars[index];
+                animator.Rebind();
+            }
+
+            // your own body: hidden from your own camera (shadow only), like before
+            FirstPersonController fpc = GetComponent<FirstPersonController>();
+            if (fpc != null && models[index] != null)
+            {
+                fpc.BodyRoot = models[index].transform;
+                if (isLocalPlayer && fpc.HideOwnBody)
+                    foreach (Renderer r in models[index].GetComponentsInChildren<Renderer>(true))
+                        r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ServerPlayers.Clear();
+    }
+}
