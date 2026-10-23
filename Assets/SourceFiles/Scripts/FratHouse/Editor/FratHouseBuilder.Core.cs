@@ -349,6 +349,47 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             return l;
         }
 
+        // ---------------- mirrors ----------------
+
+        /// <summary>
+        /// A working mirror hung on a wall: a wooden frame and live glass (PlanarMirror).
+        /// <paramref name="pos"/> = the centre on the wall's surface; <paramref name="facing"/> = the way the glass faces.
+        /// </summary>
+        private static void WallMirror(Transform p, string name, Vector3 pos, Vector3 facing, float width, float height)
+        {
+            Transform g = Group(p, name, pos);
+            g.localRotation = Quaternion.LookRotation(facing);
+            Box(g, "Frame", new Vector3(0f, 0f, 0.015f), new Vector3(width + 0.08f, height + 0.08f, 0.03f), "DarkWood", false);
+
+            GameObject glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            glass.name = "Glass";
+            glass.transform.SetParent(g, false);
+            glass.transform.localPosition = new Vector3(0f, 0f, 0.032f);
+            glass.transform.localRotation = Quaternion.LookRotation(Vector3.back); // a quad shows its -Z side: face the room
+            glass.transform.localScale = new Vector3(width, height, 1f);
+            Object.DestroyImmediate(glass.GetComponent<Collider>());
+            Renderer r = glass.GetComponent<Renderer>();
+            r.sharedMaterial = MirrorMaterial();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            glass.AddComponent<PlanarMirror>();
+        }
+
+        private static Material MirrorMaterial()
+        {
+            string path = $"{MaterialsFolder}/Mirror.mat";
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+            Shader shader = Shader.Find("DonkaPhiPisa/PlanarMirror");
+            if (shader == null)
+            {
+                Debug.LogWarning("[FratHouse] Mirror shader not found yet (let Unity finish importing, then Rebuild).");
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
+            }
+            m = new Material(shader);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
         // ---------------- signs ----------------
 
         /// <summary>A dark board with text, facing <paramref name="facing"/> (the direction the reader stands in).</summary>
@@ -476,6 +517,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 if (t.GetComponentInParent<Light>() != null) continue;
                 if (t.GetComponentInParent<TutorialGate>() != null) continue; // it swings open, so it can't be static
                 if (t.GetComponentInParent<PartyLight>() != null) continue;  // spins, sweeps or gets recolored
+                if (t.GetComponentInParent<PlanarMirror>() != null) continue; // renders a live reflection
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             }
         }
