@@ -24,6 +24,13 @@ namespace DonkaPhiPisa.Characters
         public Avatar[] avatars = new Avatar[0];
 
         /// <summary>Which model this player wears (synced).</summary>
+        [Header("Animations")]
+        [Tooltip("Use Arman's Mixamo idle / walk / run for the pledges instead of the original Starter Assets ones. " +
+                 "Toggle it in Play mode to compare.")]
+        public bool usePledgeAnimations = true;
+        [Tooltip("Arman's animations (made by Tools > Donka Phi Pisa > Player > Use Pledge Animations).")]
+        public RuntimeAnimatorController pledgeAnimations;
+
         [Header("Camera")]
         [Tooltip("Put the first-person camera at the model's eyes (found from its head bone).")]
         public bool matchCameraToEyes = true;
@@ -69,6 +76,7 @@ namespace DonkaPhiPisa.Characters
                 if (models[i] != null) models[i].SetActive(i == index);
 
             Animator animator = GetComponent<Animator>();
+            ApplyAnimations(animator);
             if (animator != null && avatars != null && index < avatars.Length && avatars[index] != null && animator.avatar != avatars[index])
             {
                 animator.avatar = avatars[index];
@@ -90,6 +98,23 @@ namespace DonkaPhiPisa.Characters
                     foreach (Renderer r in models[index].GetComponentsInChildren<Renderer>(true))
                         r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             }
+        }
+
+        private RuntimeAnimatorController _originalAnimations;
+
+        private void ApplyAnimations(Animator animator)
+        {
+            if (animator == null) return;
+            if (_originalAnimations == null) _originalAnimations = animator.runtimeAnimatorController;
+            RuntimeAnimatorController wanted = usePledgeAnimations && pledgeAnimations != null ? pledgeAnimations : _originalAnimations;
+            if (wanted != null && animator.runtimeAnimatorController != wanted) animator.runtimeAnimatorController = wanted;
+        }
+
+        // flip "Use Pledge Animations" during Play mode to compare
+        protected override void OnValidate()
+        {
+            base.OnValidate();
+            if (Application.isPlaying && isActiveAndEnabled) ApplyAnimations(GetComponent<Animator>());
         }
 
         /// <summary>The model's eye height above this object's origin, from its eye bones (or a bit above the head bone).</summary>

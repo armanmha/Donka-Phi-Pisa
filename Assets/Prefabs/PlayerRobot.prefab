@@ -1088,6 +1088,10 @@ MonoBehaviour:
   avatars:
   - {fileID: 9000000, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
   - {fileID: 9000000, guid: cad0e7938ea789f409911fd20eea8d4a, type: 3}
+  usePledgeAnimations: 1
+  pledgeAnimations: {fileID: 22100000, guid: 8386ea4dd66194c7e8b726fe36b31055, type: 2}
+  matchCameraToEyes: 1
+  eyeHeightOffset: 0
   modelIndex: 0
 --- !u!1 &5744773588333972899
 GameObject:
