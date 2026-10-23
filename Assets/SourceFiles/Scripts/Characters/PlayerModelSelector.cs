@@ -24,6 +24,12 @@ namespace DonkaPhiPisa.Characters
         public Avatar[] avatars = new Avatar[0];
 
         /// <summary>Which model this player wears (synced).</summary>
+        [Header("Camera")]
+        [Tooltip("Put the first-person camera at the model's eyes (found from its head bone).")]
+        public bool matchCameraToEyes = true;
+        [Tooltip("Nudge the eye height up (+) or down (-), metres.")]
+        public float eyeHeightOffset = 0f;
+
         [SyncVar(hook = nameof(OnModelChanged))] public int modelIndex;
 
         private static readonly List<PlayerModelSelector> ServerPlayers = new List<PlayerModelSelector>();
@@ -69,8 +75,14 @@ namespace DonkaPhiPisa.Characters
                 animator.Rebind();
             }
 
-            // your own body: hidden from your own camera (shadow only), like before
             FirstPersonController fpc = GetComponent<FirstPersonController>();
+            if (fpc != null && matchCameraToEyes && animator != null && animator.isHuman)
+            {
+                float? eyes = EyeHeight(animator);
+                if (eyes.HasValue) fpc.SetStandingCameraHeight(eyes.Value + eyeHeightOffset);
+            }
+
+            // your own body: hidden from your own camera (shadow only), like before
             if (fpc != null && models[index] != null)
             {
                 fpc.BodyRoot = models[index].transform;
@@ -78,6 +90,22 @@ namespace DonkaPhiPisa.Characters
                     foreach (Renderer r in models[index].GetComponentsInChildren<Renderer>(true))
                         r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             }
+        }
+
+        /// <summary>The model's eye height above this object's origin, from its eye bones (or a bit above the head bone).</summary>
+        private float? EyeHeight(Animator animator)
+        {
+            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            Transform right = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            Vector3 eyes;
+            if (left != null && right != null) eyes = (left.position + right.position) * 0.5f;
+            else
+            {
+                Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
+                if (head == null) return null;
+                eyes = head.position + transform.up * 0.1f; // the head bone sits at the base of the skull
+            }
+            return transform.InverseTransformPoint(eyes).y;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
