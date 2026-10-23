@@ -387,6 +387,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(back, "Bathtub", new Vector3(6.2f, G + 0.3f, 17.2f), new Vector3(1.6f, 0.6f, 0.75f), "Porcelain");
             Box(back, "Bathroom sink", new Vector3(5.35f, G + 0.82f, 13.5f), new Vector3(0.5f, 0.12f, 0.6f), "Porcelain");
             Box(back, "Sink stand", new Vector3(5.35f, G + 0.38f, 13.5f), new Vector3(0.15f, 0.76f, 0.15f), "Porcelain");
+            // a full-length mirror on the wall between the sink and the tub, so you can see your player model
+            WallMirror(back, "Full-length mirror", new Vector3(5f + IntT * 0.5f, G + 1.1f, 15.5f), Vector3.right, 0.9f, 1.8f);
             // laundry (x 9-13, z 12-18)
             Box(back, "Washer", new Vector3(12.55f, G + 0.45f, 16.3f), new Vector3(0.75f, 0.9f, 0.75f), "Porcelain");
             Box(back, "Dryer", new Vector3(12.55f, G + 0.45f, 17.15f), new Vector3(0.75f, 0.9f, 0.75f), "Porcelain");

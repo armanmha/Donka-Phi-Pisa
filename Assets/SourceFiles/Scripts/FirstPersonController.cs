@@ -199,6 +199,7 @@ namespace StarterAssets
             _standingHeight = _controller.height;
             _standingCenter = _controller.center;
             _standingCameraPosition = CinemachineCameraTarget.transform.localPosition;
+            if (_cameraHeightOverride.HasValue) _standingCameraPosition.y = _cameraHeightOverride.Value;
 
             _input = GetComponent<StarterAssetsInputs>();
 #if ENABLE_INPUT_SYSTEM
@@ -490,6 +491,21 @@ namespace StarterAssets
             if (animationEvent.animatorClipInfo.weight > 0.5f)
             {
                 AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
+            }
+        }
+
+        private float? _cameraHeightOverride;
+
+        /// <summary>Eye height (local to this object) when standing. Set by PlayerModelSelector to match the body you're wearing.</summary>
+        public void SetStandingCameraHeight(float height)
+        {
+            _cameraHeightOverride = height;
+            _standingCameraPosition.y = height;
+            if (CinemachineCameraTarget != null && !IsCrouching)
+            {
+                Vector3 p = CinemachineCameraTarget.transform.localPosition;
+                p.y = height;
+                CinemachineCameraTarget.transform.localPosition = p;
             }
         }
 
