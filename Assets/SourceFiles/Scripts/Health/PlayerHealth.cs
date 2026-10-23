@@ -1,0 +1,327 @@
+using DonkaPhiPisa.UI;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using DonkaPhiPisa.Revive;
+using Mirror;
+using StarterAssets;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.Health
+{
+    /// <summary>
+    /// Player health. Lives on the "Robot" object next to FirstPersonController.
+    /// The SERVER owns the number: only server code calls TakeDamage / Heal
+    /// (enemies, traps, DamageZone...). Every client just reads the synced value.
+    /// At 0 the player dies, loses control, and drops their paddle. A teammate has to carry the
+    /// paddle to a RevivePoint to bring them back (like R.E.P.O.). Turn on autoRespawn for the old
+    /// "respawn after respawnDelay seconds" behaviour.
+    /// </summary>
+    public class PlayerHealth : NetworkBehaviour
+    {
+        [Min(1)] public int maxHealth = 100;
+
+        [Header("Death")]
+        [Tooltip("Off: dying drops a paddle that a teammate must carry to a RevivePoint. " +
+                 "On: respawn automatically after respawnDelay seconds instead.")]
+        public bool autoRespawn = false;
+
+        [Tooltip("Seconds between dying and respawning (only when autoRespawn is on).")]
+        public float respawnDelay = 5f;
+
+        [Tooltip("Dropped where the player dies. Set up by Tools > Donka Phi Pisa > Revive.")]
+        public RevivePaddle revivePaddlePrefab;
+
+        [Tooltip("If the whole team is dead, everyone comes back at a RevivePoint after this many seconds. " +
+                 "Placeholder until there's a game over screen.")]
+        public float teamWipeRestartDelay = 6f;
+
+        [Tooltip("Scripts switched off while dead. Leave empty to use FirstPersonController " +
+                 "(and PlayerInteractor, if the inventory system is in the project).")]
+        public Behaviour[] disableWhenDead;
+
+        [Header("Testing")]
+        [Tooltip("K = hurt yourself 10, H = heal 10. Only works in the Editor and development builds.")]
+        public bool debugKeys = true;
+
+        [SyncVar(hook = nameof(OnHealthChanged))] public int health = 100;
+        [SyncVar(hook = nameof(OnDeadChanged))] public bool isDead;
+
+        /// <summary>Every player's health on the server (used by DamageZone and future enemies).</summary>
+        public static readonly HashSet<PlayerHealth> ServerPlayers = new HashSet<PlayerHealth>();
+
+        /// <summary>Every player's health on this client (used by the HUD to tell if the whole team is dead).</summary>
+        public static readonly HashSet<PlayerHealth> ClientPlayers = new HashSet<PlayerHealth>();
+
+        /// <summary>True on a client when every player is dead.</summary>
+        public static bool EveryoneDead => AllDead(ClientPlayers);
+
+        /// <summary>Fires on every client (and host) when health changes: (oldValue, newValue).</summary>
+        public event Action<int, int> HealthChanged;
+
+        public float Fraction => maxHealth > 0 ? (float)health / maxHealth : 0f;
+
+        /// <summary>Time.time of the last hit, for the HUD's red flash.</summary>
+        public float LastHitTime { get; private set; } = -100f;
+
+        /// <summary>Time.time when this player should respawn, for the HUD countdown.</summary>
+        public float RespawnAt { get; private set; }
+
+        private RespawnPlayer _respawn;
+        private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
+
+        private void Awake()
+        {
+            _respawn = GetComponent<RespawnPlayer>();
+
+            if (disableWhenDead == null || disableWhenDead.Length == 0)
+            {
+                // found by name so health doesn't depend on the inventory scripts existing
+                var found = new List<Behaviour>();
+                FirstPersonController controller = GetComponent<FirstPersonController>();
+                if (controller != null) found.Add(controller);
+                if (GetComponent("PlayerInteractor") is Behaviour interactor) found.Add(interactor);
+                disableWhenDead = found.ToArray();
+            }
+        }
+
+        public override void OnStartServer()
+        {
+            health = maxHealth;
+            isDead = false;
+            ServerPlayers.Add(this);
+        }
+
+        public override void OnStopServer()
+        {
+            ServerPlayers.Remove(this);
+            RevivePaddle.ServerDropAllCarriedBy(netIdentity);
+            RevivePaddle.ServerDestroyPaddlesOwnedBy(netIdentity);
+        }
+
+        public override void OnStartClient() => ClientPlayers.Add(this);
+
+        public override void OnStopClient() => ClientPlayers.Remove(this);
+
+        // ---------------- server API ----------------
+
+        [Server]
+        public void TakeDamage(int amount)
+        {
+            if (isDead || amount <= 0) return;
+            health = Mathf.Max(0, health - amount);
+            if (health == 0) Die();
+        }
+
+        [Server]
+        public void Heal(int amount)
+        {
+            if (isDead || amount <= 0) return;
+            health = Mathf.Min(maxHealth, health + amount);
+        }
+
+        [Server]
+        private void Die()
+        {
+            isDead = true;
+
+            // a paddle we were carrying falls where we stand
+            RevivePaddle.ServerDropAllCarriedBy(netIdentity);
+
+            if (autoRespawn)
+            {
+                StartCoroutine(RespawnAfterDelay());
+                return;
+            }
+
+            DropPaddle();
+            if (AllDead(ServerPlayers)) StartCoroutine(RestartAfterTeamWipe());
+        }
+
+        [Server]
+        private void DropPaddle()
+        {
+            if (revivePaddlePrefab == null)
+            {
+                Debug.LogWarning("[PlayerHealth] No revive paddle prefab set (run Tools > Donka Phi Pisa > Revive), " +
+                                 "so this player respawns automatically instead.");
+                StartCoroutine(RespawnAfterDelay());
+                return;
+            }
+
+            RevivePaddle paddle = Instantiate(revivePaddlePrefab);
+            paddle.ServerInit(netIdentity, transform.position + Vector3.up * 0.03f, Quaternion.Euler(90f, transform.eulerAngles.y, 0f));
+            NetworkServer.Spawn(paddle.gameObject);
+        }
+
+        /// <summary>Nobody is left to carry paddles, so bring everyone back (placeholder for a game over screen).</summary>
+        [Server]
+        private IEnumerator RestartAfterTeamWipe()
+        {
+            yield return new WaitForSeconds(teamWipeRestartDelay);
+            if (!AllDead(ServerPlayers)) yield break;
+
+            foreach (RevivePaddle paddle in new List<RevivePaddle>(RevivePaddle.ServerPaddles))
+                if (paddle != null) NetworkServer.Destroy(paddle.gameObject);
+
+            foreach (PlayerHealth player in new List<PlayerHealth>(ServerPlayers))
+            {
+                if (player == null || !player.isDead) continue;
+
+                if (RevivePoint.All.Count > 0)
+                {
+                    RevivePoint.All[0].SpawnPose(out Vector3 position, out Quaternion rotation);
+                    player.ServerRevive(position, rotation, 1f);
+                }
+                else
+                {
+                    player.health = player.maxHealth;
+                    player.isDead = false;
+                    player.TargetRespawn();
+                }
+            }
+        }
+
+        /// <summary>Brings a dead player back at a position (a RevivePoint) and moves them there on every screen.</summary>
+        [Server]
+        public void ServerRevive(Vector3 position, Quaternion rotation, float healthFraction)
+        {
+            if (!isDead) return;
+            health = Mathf.Clamp(Mathf.RoundToInt(maxHealth * healthFraction), 1, maxHealth);
+            isDead = false;
+
+            // the owner moves itself (its CharacterController needs a proper teleport) and everyone else snaps there
+            TargetTeleport(position, rotation);
+            if (TryGetComponent(out NetworkTransformBase networkTransform))
+                networkTransform.RpcTeleport(position, rotation);
+        }
+
+        private static bool AllDead(HashSet<PlayerHealth> players)
+        {
+            if (players.Count == 0) return false;
+            foreach (PlayerHealth player in players)
+                if (player != null && !player.isDead) return false;
+            return true;
+        }
+
+        [Server]
+        private IEnumerator RespawnAfterDelay()
+        {
+            yield return new WaitForSeconds(respawnDelay);
+            health = maxHealth;
+            isDead = false;
+            TargetRespawn();
+        }
+
+        /// <summary>The owning client moves itself back to spawn (its NetworkTransform syncs the position).</summary>
+        [TargetRpc]
+        private void TargetRespawn()
+        {
+            if (_respawn != null) _respawn.Respawn();
+            else Debug.LogWarning("[PlayerHealth] No RespawnPlayer on this object, so the player respawns where they died.");
+        }
+
+        [TargetRpc]
+        private void TargetTeleport(Vector3 position, Quaternion rotation)
+        {
+            // the CharacterController ignores direct position changes unless it's switched off for a moment
+            CharacterController characterController = GetComponent<CharacterController>();
+            if (characterController != null) characterController.enabled = false;
+            transform.SetPositionAndRotation(position, rotation);
+            if (characterController != null) characterController.enabled = true;
+
+            FirstPersonController controller = GetComponent<FirstPersonController>();
+            if (controller != null)
+            {
+                controller.ResetVerticalVelocity();
+                controller.ResetCameraRotation(rotation.eulerAngles.y);
+            }
+
+            if (_respawn != null && _respawn.respawnSound != null)
+                AudioSource.PlayClipAtPoint(_respawn.respawnSound, position);
+        }
+
+        // ---------------- hooks (run on every client, and on the host) ----------------
+
+        private void OnHealthChanged(int oldValue, int newValue)
+        {
+            if (newValue < oldValue) LastHitTime = Time.time;
+            HealthChanged?.Invoke(oldValue, newValue);
+        }
+
+        private void OnDeadChanged(bool wasDead, bool nowDead)
+        {
+            if (nowDead) RespawnAt = Time.time + respawnDelay;
+            if (isLocalPlayer) SetControlsEnabled(!nowDead);
+            SetBodyVisible(!nowDead);
+        }
+
+        private void SetBodyVisible(bool visible)
+        {
+            // dead players vanish (only their paddle is left); remember what we hid so revive restores exactly that
+            if (!visible)
+            {
+                _hiddenRenderers.Clear();
+                foreach (Renderer r in GetComponentsInChildren<Renderer>())
+                {
+                    if (!r.enabled) continue;
+                    r.enabled = false;
+                    _hiddenRenderers.Add(r);
+                }
+            }
+            else
+            {
+                foreach (Renderer r in _hiddenRenderers)
+                    if (r != null) r.enabled = true;
+                _hiddenRenderers.Clear();
+            }
+
+            // other players can walk through the spot where a dead player was
+            if (!isLocalPlayer && TryGetComponent(out CharacterController characterController))
+                characterController.enabled = visible;
+        }
+
+        private void SetControlsEnabled(bool on)
+        {
+            // dead players can't walk, look around, pick up or drop
+            foreach (Behaviour b in disableWhenDead)
+                if (b != null) b.enabled = on;
+        }
+
+        // ---------------- testing ----------------
+
+        private void Update()
+        {
+            if (!isLocalPlayer || !debugKeys || !DebugAllowed || PauseMenu.IsOpen) return;
+            if (KeyPressed(KeyCodeHurt)) CmdDebugDamage(10);
+            if (KeyPressed(KeyCodeHeal)) CmdDebugHeal(10);
+        }
+
+        private static bool DebugAllowed => Application.isEditor || Debug.isDebugBuild;
+
+        [Command]
+        private void CmdDebugDamage(int amount)
+        {
+            if (DebugAllowed) TakeDamage(amount);
+        }
+
+        [Command]
+        private void CmdDebugHeal(int amount)
+        {
+            if (DebugAllowed) Heal(amount);
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        private const Key KeyCodeHurt = Key.K;
+        private const Key KeyCodeHeal = Key.H;
+        private static bool KeyPressed(Key key) => Keyboard.current != null && Keyboard.current[key].wasPressedThisFrame;
+#else
+        private const KeyCode KeyCodeHurt = KeyCode.K;
+        private const KeyCode KeyCodeHeal = KeyCode.H;
+        private static bool KeyPressed(KeyCode key) => Input.GetKeyDown(key);
+#endif
+    }
+}

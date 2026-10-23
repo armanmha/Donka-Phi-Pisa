@@ -557,7 +557,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Mirror::Mirror.NetworkIdentity
   sceneId: 0
-  _assetId: 2791143291
+  _assetId: 0
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
@@ -1538,6 +1538,10 @@ GameObject:
   - component: {fileID: 6712355593683709296}
   - component: {fileID: 6518318217412876499}
   - component: {fileID: 8936964559952981815}
+  - component: {fileID: 7349215804461920517}
+  - component: {fileID: 6069039103100629292}
+  - component: {fileID: 7387058237261069800}
+  - component: {fileID: 8141513322406895217}
   m_Layer: 0
   m_Name: PlayerFollowCamera
   m_TagString: Untagged
@@ -1646,6 +1650,77 @@ MonoBehaviour:
   AmplitudeGain: 0.5
   FrequencyGain: 0.3
   m_NoiseOffsets: {x: -451.37964, y: 684.7062, z: 648.0488}
+--- !u!114 &7349215804461920517
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5dceec62debf44c891553ec854053857, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  stepsPerMetre: 0.9
+  verticalAmount: 0.035
+  sideAmount: 0.025
+  rollAmount: 0.6
+  pitchAmount: 0.4
+  sprintMultiplier: 1.15
+  sprintStepRate: 0.7
+  crouchMultiplier: 0.6
+  blendSpeed: 6
+  landingDip: 0.08
+  landingRecovery: 8
+--- !u!114 &6069039103100629292
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ce49b76d9124471e99df06322df6082, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.CameraEffects.DrunkCameraSway
+  maxRoll: 7
+  maxPitch: 2.5
+  maxYaw: 3
+  maxDrift: 0.05
+  maxFovPulse: 5
+  swaySpeed: 0.6
+--- !u!114 &7387058237261069800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 180a7413bc7d14d3fbb50b2f00dc51f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.CameraEffects.PantsWaddleCamera
+  roll: 1.2
+  sideShift: 0.035
+  bob: 0.015
+  yaw: 0.3
+--- !u!114 &8141513322406895217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4635943162753486610}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ec73229efefa4b8ea65f654ee98d687, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.CameraEffects.CameraKick
+  stiffness: 140
+  damping: 14
 --- !u!1 &4861241860270245870
 GameObject:
   m_ObjectHideFlags: 0
@@ -1858,6 +1933,24 @@ GameObject:
   - component: {fileID: 7607314104671055290}
   - component: {fileID: 4873304812822748279}
   - component: {fileID: 2310610670615720143}
+  - component: {fileID: 1923121504253304553}
+  - component: {fileID: 4652454807757980653}
+  - component: {fileID: 7905822061538348430}
+  - component: {fileID: 1455386900663798153}
+  - component: {fileID: 626519547399832030}
+  - component: {fileID: 3093232078743316595}
+  - component: {fileID: 6529485765798635117}
+  - component: {fileID: 9164173210556498815}
+  - component: {fileID: 6047214620953460382}
+  - component: {fileID: 4941189995620029513}
+  - component: {fileID: 3541315012416244433}
+  - component: {fileID: 5699940673575012821}
+  - component: {fileID: 822059567349136190}
+  - component: {fileID: 3494651251583167746}
+  - component: {fileID: 7897080751604710007}
+  - component: {fileID: 5533572783014108158}
+  - component: {fileID: 5367989207878539935}
+  - component: {fileID: 838843973003642048}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -2191,6 +2284,424 @@ MonoBehaviour:
   LookSensitivity: {x: 7.5, y: 5}
   HideOwnBody: 1
   BodyRoot: {fileID: 1575952543968664446}
+  CrouchSpeed: 1
+  CrouchHeight: 1
+  IsCrouching: 0
+  ExtraVelocity: {x: 0, y: 0, z: 0}
+  SpeedMultiplier: 1
+  SprintBlocked: 0
+  JumpBlocked: 0
+  InputLocked: 0
+  IsRiding: 0
+  IsSprinting: 0
+--- !u!114 &1923121504253304553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9908690b23538e5418a132b5add7df54, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.PlayerInventory
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  slotCount: 4
+  dropDistance: 0
+  dropHeight: 1.2
+  selectedSlot: 0
+  handReach: 0.55
+  dropToss: 1.2
+--- !u!114 &4652454807757980653
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c283450701b8824e9bda87948a28dd6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.PlayerInteractor
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  interactRange: 2.5
+  interactMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  serverRangeTolerance: 1.5
+--- !u!114 &7905822061538348430
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a5a6593a80ab594e98a0873f006b320, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.InventoryHUD
+  slotSize: 72
+  slotSpacing: 8
+  messageDuration: 2
+--- !u!114 &1455386900663798153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de2e61a0dfa457a42a9bda4f6cb096b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerHealth
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  maxHealth: 100
+  autoRespawn: 0
+  respawnDelay: 5
+  revivePaddlePrefab: {fileID: 7437195880866405449, guid: 4d6c9b1783524479a944ba13016cebb1, type: 3}
+  teamWipeRestartDelay: 6
+  disableWhenDead: []
+  debugKeys: 1
+  health: 100
+  isDead: 0
+--- !u!114 &626519547399832030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7444e2b9ad3130449b57bee43029240e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerHealthHUD
+  showPaddleArt: 1
+  showBlood: 1
+  paddleWidth: 226
+  margin: 20
+  hitFlashTime: 0.35
+--- !u!114 &3093232078743316595
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aaf579ab354054df48d7df411fa70ab3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Consumables.DrunkEffects
+  kickInSpeed: 0.25
+  soberSpeed: 0.04
+  maxHoldTime: 150
+  maxLensWobble: 0.45
+  maxChromatic: 1
+  maxHueShift: 35
+  blurStartLevel: 0.3
+  maxMotionBlur: 0.6
+  maxVignette: 0.35
+  swayStrength: 1.8
+  swayPeriod: 2.6
+  standingSway: 0.3
+  staggerSpeed: 0.6
+  yawDrift: 22
+  lurchStrength: 3
+  lurchStartLevel: 0.25
+  lurchInterval: {x: 3, y: 7}
+  muffleAudio: 1
+  minCutoff: 1500
+--- !u!114 &6529485765798635117
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 081f2b93c598f414ea9b570cae6e740b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Consumables.PlayerConsumer
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  lethalDrinks: 5
+  drinkCount: 0
+  itemsConsumed: 0
+  Suppressed: 0
+--- !u!114 &9164173210556498815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2c5799b729dd43a184571b4b3cbcf7a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerHazing
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  scareShake: 0.12
+  scareFov: 45
+  scareVolume: 1
+  cutsceneSideDistance: 3.4
+  cutsceneHeight: 1.8
+  cutsceneBlendTime: 0.8
+  cutsceneFov: 50
+  state: 0
+--- !u!114 &6047214620953460382
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 481ba41ec91494cac88b691481403e0e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Flashlight.PlayerFlashlight
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  builtInTool: 1
+  flashlightItemId: flashlight
+  batteryItemId: battery
+  batteryLife: 150
+  dimBelow: 0.3
+  flickerBelow: 0.12
+  intensity: 14
+  range: 35
+  spotAngle: 60
+  color: {r: 1, g: 0.95, b: 0.82, a: 1}
+  followSpeed: 14
+  heldModelPrefab: {fileID: 3240345088093859573, guid: eafd54730ef614a2299b9f36c32d4356, type: 3}
+  beamStart: 0.11
+  raisedOffset: {x: 0.2, y: -0.17, z: 0.32}
+  loweredOffset: {x: 0.26, y: -0.55, z: 0.12}
+  loweredTilt: 60
+  raiseTime: 0.3
+  clickSound: {fileID: 8300000, guid: 130bfa4296ee245c392d5c0918bcc109, type: 3}
+  clickOffSound: {fileID: 8300000, guid: 2a5b3865c75714f1c99d59c07e95f179, type: 3}
+  deadClickSound: {fileID: 0}
+  raiseSound: {fileID: 0}
+  lowerSound: {fileID: 0}
+  batterySwapSound: {fileID: 8300000, guid: a17789522596a4eb780528c268e8d6cb, type: 3}
+  flickerSound: {fileID: 0}
+  batteryDeadSound: {fileID: 8300000, guid: ec0a238bf92b14740b8c15176fd5ebc0, type: 3}
+  plugInSound: {fileID: 8300000, guid: a17789522596a4eb780528c268e8d6cb, type: 3}
+  soundVolume: 0.8
+  isOn: 0
+  charge: 1
+  isCharging: 0
+  chargingAt: {fileID: 0}
+  gaugeSize: 116
+--- !u!114 &4941189995620029513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6509da29d3cc9476797dc02200855857, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.PlayerDamageSounds
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  impactSounds:
+  - {fileID: 8300000, guid: 83b858245f9af4430867e247d9a91d5c, type: 3}
+  impactVolume: 0.8
+  impactPitchVariation: 0.08
+  deathSound: {fileID: 8300000, guid: 9c0ecc1daee3b49dfa4293bbaa922491, type: 3}
+  deathVolume: 0.9
+  heartbeatLoop: {fileID: 8300000, guid: a2452fdab5bec4146838ac0a439ec4db, type: 3}
+  heartbeatBelow: 0.3
+  heartbeatVolume: 0.9
+  heartbeatMaxSpeed: 1.4
+  heartbeatFade: 1
+--- !u!114 &3541315012416244433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54060f875fbd413e8fe6a1bffdf379c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  startDelay: 2.5
+  distance: 3
+  height: 0.3
+  mouseSensitivity: 0.15
+  pitchLimits: {x: 60, y: -30}
+--- !u!114 &5699940673575012821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6de9526d8b364f46ad2fd98be902e226, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  maxStrikes: 4
+  dropWhenFull: 1
+  strikes: 0
+  cardDelay: 0.9
+  cardTime: 3.3
+--- !u!114 &822059567349136190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82ef887808c5444279ce330aafb6146b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Voice.PlayerVoice
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  hearingRange: 25
+  fullVolumeDistance: 3
+  halfRangeVolume: 0.65
+  voiceVolume: 3.5
+  activationThreshold: 0.015
+  activationHold: 0.4
+  autoGain: 1
+  maxAutoGain: 8
+  micGain: 1
+  bitrate: 24000
+  muffleThroughWalls: 1
+  muffledCutoff: 900
+  muffledVolume: 0.55
+  drunkVoice: 1
+  drunkWarble: 1
+  hearMyself: 0
+--- !u!114 &3494651251583167746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b4c83b2d552403993224ab4bcb5b2b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sprintSeconds: 5
+  refillSeconds: 7
+  refillDelay: 0
+  recoverAt: 0.35
+  hideAfter: 0.6
+  windedSound: {fileID: 0}
+--- !u!114 &7897080751604710007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4529356b395a40eabbbfd45f9b63d3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerPants
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  canBePicked: 1
+  weight: 1
+  pantsDown: 0
+  speedMultiplier: 0.55
+  stepLength: 0.4
+  pullUpTime: 2.5
+  pullUpKey: 1
+  pullUpSound: {fileID: 8300000, guid: fa19a4659012f44e4a9bcf3c5b394352, type: 3}
+--- !u!114 &5533572783014108158
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 902407d6b198c4a4982511e13a1f25c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerConsequences
+  bannerTime: 2.5
+--- !u!114 &5367989207878539935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2a7b7b40318443d1968216befc54f45, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerSlap
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  canBePicked: 1
+  weight: 1
+  healthLost: 0.2
+  canKill: 0
+  delay: 0.5
+  headWhip: {x: 28, y: 10}
+  volume: 1
+--- !u!114 &838843973003642048
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f72012ffb45d842148a1793793ca24ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.PlayerForcedDrink
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  canBePicked: 1
+  weight: 1
+  mustDrink: 0
+  drinkItemId: fermented_donkey_juice
+  fallbackDrinkTime: 1.5
+  drinkKey: 20
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0

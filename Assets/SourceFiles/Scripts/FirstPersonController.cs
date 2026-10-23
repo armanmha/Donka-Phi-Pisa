@@ -84,10 +84,51 @@ namespace StarterAssets
         [Tooltip("Root of the visible body meshes (the 'Geometry' object). Leave empty to hide every renderer on the player except the camera.")]
         public Transform BodyRoot;
 
+        [Header("Crouching")]
+
+        //sets crouching speed to 1 m/s
+        public float CrouchSpeed = 1.0f;
+
+        //sets desired crouching height
+        public float CrouchHeight = 1.0f; 
+        public bool IsCrouching = false;
+
         // camera
         private float _cameraPitch;
 
+        private float _standingHeight;
+        private Vector3 _standingCenter;
+        private Vector3 _standingCameraPosition;
+
+
         public bool IsRespawning { get; set; } = false;
+
+        /// <summary>Extra sideways push other scripts can add (m/s), e.g. drunk stumbling. Applied in the same Move() as walking.</summary>
+        [HideInInspector] public Vector3 ExtraVelocity;
+        private Vector3 _appliedExtraVelocity;
+
+        /// <summary>Scales walk/sprint/crouch speed (1 = normal). E.g. PlayerPants slows you while your pants are down.</summary>
+        [HideInInspector] public float SpeedMultiplier = 1f;
+
+        /// <summary>When true you can't sprint (e.g. PlayerPants while your pants are down).</summary>
+        [HideInInspector] public bool SprintBlocked;
+
+        /// <summary>When true you can't jump (e.g. PlayerPants while your pants are down).</summary>
+        [HideInInspector] public bool JumpBlocked;
+
+        /// <summary>When true, the player can't move, look, jump or sprint (jump scares, hazing minigames...). Gravity still works.</summary>
+        [HideInInspector] public bool InputLocked;
+
+        /// <summary>When true the player is riding something (a donkey): no walking, jumping, crouching or gravity,
+        /// but looking around still works. The ride moves the body itself.</summary>
+        [HideInInspector] public bool IsRiding;
+
+        /// <summary>True while actually sprinting (Shift held, moving, and stamina allows it). Read by PlayerStamina.</summary>
+        [HideInInspector] public bool IsSprinting;
+
+        private DonkaPhiPisa.Health.PlayerStamina _stamina;
+
+        private Vector2 MoveInput => InputLocked ? Vector2.zero : _input.move;
 
         // player
         private float _speed;
@@ -155,6 +196,10 @@ namespace StarterAssets
         {
             _hasAnimator = TryGetComponent(out _animator);
             _controller = GetComponent<CharacterController>();
+            _standingHeight = _controller.height;
+            _standingCenter = _controller.center;
+            _standingCameraPosition = CinemachineCameraTarget.transform.localPosition;
+
             _input = GetComponent<StarterAssetsInputs>();
 #if ENABLE_INPUT_SYSTEM
             _playerInput = GetComponent<PlayerInput>();
@@ -177,6 +222,26 @@ namespace StarterAssets
 
             _hasAnimator = TryGetComponent(out _animator);
 
+            // SPACE is used by minigames while locked; don't let it queue up a jump for afterwards
+            if (InputLocked || JumpBlocked) _input.jump = false;
+
+            if (IsRiding)
+            {
+                // the donkey carries us: stand still in the saddle (look-around still runs in LateUpdate)
+                IsSprinting = false;
+                _input.jump = false;
+                _verticalVelocity = 0f;
+                if (_hasAnimator)
+                {
+                    _animator.SetFloat(_animIDSpeed, 0f);
+                    _animator.SetBool(_animIDGrounded, true);
+                    _animator.SetBool(_animIDJump, false);
+                    _animator.SetBool(_animIDFreeFall, false);
+                }
+                return;
+            }
+
+            Crouch();
             JumpAndGravity();
             GroundedCheck();
             Move();
@@ -233,32 +298,69 @@ namespace StarterAssets
                 return;
             }
 
-            if (_input.look.sqrMagnitude >= _threshold)
+            if (!InputLocked && _input.look.sqrMagnitude >= _threshold)
             {
                 float deltaTimeMultiplier = IsCurrentDeviceMouse ? 1.0f : Time.deltaTime;
 
                 // up/down: tilt only the camera pivot
-                _cameraPitch += _input.look.y * deltaTimeMultiplier * LookSensitivity.y;
+                // the player's Mouse Sensitivity / Invert Y settings scale this
+                float sensitivity = DonkaPhiPisa.UI.GameSettings.MouseSensitivity;
+                float invert = DonkaPhiPisa.UI.GameSettings.InvertY ? -1f : 1f;
+                _cameraPitch += _input.look.y * deltaTimeMultiplier * LookSensitivity.y * sensitivity * invert;
                 _cameraPitch = ClampAngle(_cameraPitch, BottomClamp, TopClamp);
 
                 // left/right: turn the whole body (Mirror syncs this to other players)
-                float yawDelta = _input.look.x * deltaTimeMultiplier * LookSensitivity.x;
+                float yawDelta = _input.look.x * deltaTimeMultiplier * LookSensitivity.x * sensitivity;
                 transform.Rotate(Vector3.up * yawDelta);
             }
 
             CinemachineCameraTarget.transform.localRotation = Quaternion.Euler(_cameraPitch, 0.0f, 0.0f);
         }
+        
+        // Crouching function that calculates the players new height and height difference and changes the controller
+        private void Crouch() {
+            #if ENABLE_INPUT_SYSTEM
+
+            IsCrouching = !InputLocked && !DonkaPhiPisa.UI.PauseMenu.IsOpen && Keyboard.current != null && Keyboard.current.cKey.isPressed;
+
+            #endif
+
+            float targetHeight = IsCrouching ? Mathf.Max(CrouchHeight, _controller.radius * 2f) : _standingHeight;
+
+            float heightDifference = _standingHeight - targetHeight;
+
+            _controller.height = targetHeight;
+
+            _controller.center = _standingCenter - new Vector3(0f, heightDifference / 2f, 0f);
+
+            // lowers the camera when crouching
+            CinemachineCameraTarget.transform.localPosition = _standingCameraPosition - new Vector3(0f, heightDifference, 0f);
+        }
 
         private void Move()
         {
-            float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+            float targetSpeed;
 
-            if (_input.move == Vector2.zero) targetSpeed = 0.0f;
+            // sprinting needs stamina (PlayerStamina); without that component it's unlimited, as before
+            if (_stamina == null) _stamina = GetComponent<DonkaPhiPisa.Health.PlayerStamina>();
+            bool canSprint = _stamina == null || _stamina.CanSprint;
+            IsSprinting = !IsCrouching && !SprintBlocked && _input.sprint && !InputLocked && canSprint && MoveInput != Vector2.zero;
 
-            float currentHorizontalSpeed = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z).magnitude;
+            if (IsCrouching) {
+                targetSpeed = CrouchSpeed;
+            } else {
+                targetSpeed = IsSprinting ? SprintSpeed : MoveSpeed;
+            }
+
+            targetSpeed *= SpeedMultiplier;
+            if (MoveInput == Vector2.zero) targetSpeed = 0.0f;
+
+            // leave out last frame's ExtraVelocity (drunk sway), otherwise it counts as "already going fast" and snowballs your speed
+            Vector3 ownVelocity = _controller.velocity - _appliedExtraVelocity;
+            float currentHorizontalSpeed = new Vector3(ownVelocity.x, 0.0f, ownVelocity.z).magnitude;
 
             float speedOffset = 0.1f;
-            float inputMagnitude = _input.analogMovement ? _input.move.magnitude : 1f;
+            float inputMagnitude = _input.analogMovement ? MoveInput.magnitude : 1f;
 
             if (currentHorizontalSpeed < targetSpeed - speedOffset ||
                 currentHorizontalSpeed > targetSpeed + speedOffset)
@@ -276,15 +378,17 @@ namespace StarterAssets
             if (_animationBlend < 0.01f) _animationBlend = 0f;
 
             // move relative to where the body is facing: W/S forward/back, A/D strafe
-            Vector3 inputDirection = new Vector3(_input.move.x, 0.0f, _input.move.y).normalized;
+            Vector3 inputDirection = new Vector3(MoveInput.x, 0.0f, MoveInput.y).normalized;
             Vector3 moveDirection = Vector3.zero;
-            if (_input.move != Vector2.zero)
+            if (MoveInput != Vector2.zero)
             {
                 moveDirection = transform.right * inputDirection.x + transform.forward * inputDirection.z;
             }
 
             _controller.Move(moveDirection.normalized * (_speed * Time.deltaTime) +
-                             new Vector3(0.0f, _verticalVelocity, 0.0f) * Time.deltaTime);
+                             new Vector3(0.0f, _verticalVelocity, 0.0f) * Time.deltaTime +
+                             ExtraVelocity * Time.deltaTime);
+            _appliedExtraVelocity = ExtraVelocity;
 
             if (_hasAnimator)
             {
@@ -310,7 +414,7 @@ namespace StarterAssets
                     _verticalVelocity = -2f;
                 }
 
-                if (_input.jump && _jumpTimeoutDelta <= 0.0f)
+                if (_input.jump && !InputLocked && !JumpBlocked && _jumpTimeoutDelta <= 0.0f)
                 {
                     _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
 
