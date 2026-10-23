@@ -116,3 +116,4 @@ InitTestScene*.unity*
 
 # macOS Finder files
 .DS_Store
+.vscode/settings.json
