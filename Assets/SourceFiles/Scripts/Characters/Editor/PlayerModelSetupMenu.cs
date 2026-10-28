@@ -31,10 +31,12 @@ namespace DonkaPhiPisa.Characters.EditorTools
             {
                 FirstPersonController fpc = root.GetComponentInChildren<FirstPersonController>(true);
                 if (fpc == null) { Debug.LogError("[Player] No FirstPersonController in PlayerRobot."); return; }
-                if (fpc.GetComponent<PlayerRagdoll>() != null) { Debug.Log("[Player] PlayerRobot already has PlayerRagdoll."); return; }
-                fpc.gameObject.AddComponent<PlayerRagdoll>();
+                bool changed = false;
+                if (fpc.GetComponent<PlayerRagdoll>() == null) { fpc.gameObject.AddComponent<PlayerRagdoll>(); changed = true; }
+                if (fpc.GetComponent<RagdollOnDeath>() == null) { fpc.gameObject.AddComponent<RagdollOnDeath>(); changed = true; }
+                if (!changed) { Debug.Log("[Player] PlayerRobot already has the ragdoll."); return; }
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-                Debug.Log("[Player] Added PlayerRagdoll. In Play mode press J to flop for 3 seconds.");
+                Debug.Log("[Player] Added PlayerRagdoll + RagdollOnDeath. In Play mode press J to flop for 3 seconds.");
             }
             finally
             {

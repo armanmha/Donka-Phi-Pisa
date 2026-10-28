@@ -263,7 +263,7 @@ namespace DonkaPhiPisa.Health
         {
             // dead players vanish (only their paddle is left); remember what we hid so revive restores exactly that.
             // With a PlayerRagdoll the body stays instead: it collapses on the floor until the revive.
-            bool ragdoll = TryGetComponent(out DonkaPhiPisa.Characters.PlayerRagdoll ragdollBody) && ragdollBody.enabled && ragdollBody.ragdollOnDeath;
+            bool ragdoll = TryGetComponent(out DonkaPhiPisa.Characters.RagdollOnDeath ragdollOnDeath) && ragdollOnDeath.enabled;
             if (!ragdoll && !visible)
             {
                 _hiddenRenderers.Clear();

@@ -21,9 +21,21 @@ namespace DonkaPhiPisa.Characters
     /// HIPS (about 15 times a second). Everyone else moves the hips to match and lets their own physics flop the
     /// arms, legs and head, so the body is in the same place for everyone but limbs can land a little differently.
     ///
-    /// Use it from the server: <c>GetComponent&lt;PlayerRagdoll&gt;().ServerRagdoll(3f, push)</c>.
-    /// While ragdolled you can't move; the camera pulls out behind your body. When it ends you get back up where
-    /// your body ended up. Dying also turns you into a ragdoll that stays on the floor until you're revived.
+    /// USING IT FROM A FEATURE (built to be shared: death, slaps, passing out, falls, explosions...)
+    ///   Ragdolls are REQUESTS with a source name. The body stays limp while ANY request is active, so features
+    ///   never fight over it (a slap knockdown ending won't stand up a player who has since died).
+    ///     var ragdoll = player.GetComponent&lt;PlayerRagdoll&gt;();
+    ///     ragdoll.ServerRagdoll("slap", 1.5f, push);            // timed: ends by itself
+    ///     ragdoll.ServerRagdoll("passed_out", 0f);              // 0 = until you call ServerRelease
+    ///     ragdoll.ServerRelease("passed_out");
+    ///     ragdoll.ServerPush(force);                            // shove a body that's already limp
+    ///   standWhereLanded: true = getting up puts you where the body ended up; false = something else moves you
+    ///   (dying uses false: the revive puts you at the revive point).
+    ///   React to it anywhere: ServerRagdollStarted / ServerRagdollEnded (server, per source) and
+    ///   AnyChanged / Changed (every client) events. Hips / HipsBody let a feature grab the body (dragging, carrying).
+    ///   Example features: RagdollOnDeath (dying), and the J test key below.
+    ///
+    /// While ragdolled you can't move; the camera pulls out behind your body (and your own body shows, mirrors too).
     /// Testing: J (Editor / development builds) ragdolls you for 3 seconds.
     /// </summary>
     [AddComponentMenu("Donka Phi Pisa/Player Ragdoll")]
@@ -39,21 +51,31 @@ namespace DonkaPhiPisa.Characters
         public float cameraDistance = 2.6f;
         public float cameraHeight = 1.3f;
 
-        [Header("Dying")]
-        [Tooltip("Dead players collapse as a ragdoll and stay on the floor until revived (instead of vanishing).")]
-        public bool ragdollOnDeath = true;
-
         [Header("Testing")]
         [Tooltip("J ragdolls you for 3 seconds (Editor and development builds only).")]
         public bool debugKey = true;
 
-        /// <summary>Synced: the current ragdoll is because you died (so getting up doesn't move you: a revive puts you somewhere).</summary>
-        [SyncVar] public bool fromDeath;
+        /// <summary>Synced: when the ragdoll ends, stand up where the body is (false while any request says something
+        /// else will move you, e.g. dying -> the revive point).</summary>
+        [SyncVar] public bool standWhereLanded = true;
 
-        /// <summary>Synced: is this player a ragdoll right now?</summary>
+        /// <summary>Synced: is this player a ragdoll right now? (True while any request is active.)</summary>
         [SyncVar(hook = nameof(OnRagdollChanged))] public bool ragdolled;
 
+        /// <summary>Is the body limp on this screen right now?</summary>
         public bool IsRagdolled => _active;
+        /// <summary>The hips bone while ragdolled (null otherwise): grab or follow the body with it.</summary>
+        public Transform Hips => _active && _rig != null ? _rig.hips.t : null;
+        public Rigidbody HipsBody => _active && _rig != null ? _rig.hips.body : null;
+
+        /// <summary>Server: a source started a ragdoll on a player -> (player, source).</summary>
+        public static event System.Action<PlayerRagdoll, string> ServerRagdollStarted;
+        /// <summary>Server: a source's ragdoll ended (timed out or released) -> (player, source).</summary>
+        public static event System.Action<PlayerRagdoll, string> ServerRagdollEnded;
+        /// <summary>Every client: any player went limp (true) or got up (false).</summary>
+        public static event System.Action<PlayerRagdoll, bool> AnyChanged;
+        /// <summary>Every client: this player went limp (true) or got up (false).</summary>
+        public event System.Action<bool> Changed;
 
         private const float SendRate = 15f;
 
@@ -61,7 +83,6 @@ namespace DonkaPhiPisa.Characters
         private FirstPersonController _fpc;
         private CharacterController _cc;
         private PlayerModelSelector _models;
-        private Health.PlayerHealth _health;
         private Health.PlayerSpectator _spectator;
 
         private class Bone
@@ -81,8 +102,14 @@ namespace DonkaPhiPisa.Characters
         private Rig _rig;
         private bool _active;
 
-        // server
-        private float _serverUntil;
+        // server: who wants this player limp, and until when (0 = until released)
+        private class Request
+        {
+            public float until;
+            public bool standWhereLanded;
+        }
+        private readonly Dictionary<string, Request> _requests = new Dictionary<string, Request>();
+        private readonly List<string> _expired = new List<string>();
 
         // owner
         private float _nextSend;
@@ -105,7 +132,6 @@ namespace DonkaPhiPisa.Characters
             _models = GetComponent<PlayerModelSelector>();
             NetworkIdentity root = GetComponentInParent<NetworkIdentity>();
             Transform top = root != null ? root.transform : transform;
-            _health = top.GetComponentInChildren<Health.PlayerHealth>(true);
             _spectator = top.GetComponentInChildren<Health.PlayerSpectator>(true);
         }
 
@@ -113,22 +139,66 @@ namespace DonkaPhiPisa.Characters
         // Server API
         // =====================================================================
 
-        /// <summary>Server: go limp for <paramref name="seconds"/>, shoved by <paramref name="push"/> (world velocity, m/s).</summary>
+        /// <summary>
+        /// Server: make this player go limp for <paramref name="source"/>.
+        /// <paramref name="seconds"/> &gt; 0 = ends by itself; 0 = until <see cref="ServerRelease"/>.
+        /// <paramref name="push"/> = a shove (world velocity, m/s). Asking again with the same source restarts its timer.
+        /// </summary>
         [Server]
-        public void ServerRagdoll(float seconds, Vector3 push = default)
+        public void ServerRagdoll(string source, float seconds, Vector3 push = default, bool standWhereLanded = true)
         {
-            if (_health != null && _health.isDead) return; // already lying there
-            _serverUntil = Mathf.Max(_serverUntil, Time.time + Mathf.Max(0.5f, seconds));
-            fromDeath = false;
-            ragdolled = true;
+            if (string.IsNullOrEmpty(source)) source = RagdollSources.Default;
+            bool isNew = !_requests.ContainsKey(source);
+            _requests[source] = new Request { until = seconds > 0f ? Time.time + seconds : 0f, standWhereLanded = standWhereLanded };
+            ServerRefresh();
+            if (isNew) ServerRagdollStarted?.Invoke(this, source);
             if (push != Vector3.zero) TargetPush(push);
         }
 
+        /// <summary>Server: shorthand for a timed knockdown.</summary>
         [Server]
-        public void ServerStandUp()
+        public void ServerRagdoll(float seconds, Vector3 push = default) => ServerRagdoll(RagdollSources.Default, Mathf.Max(0.5f, seconds), push);
+
+        /// <summary>Server: this source no longer wants the player limp (they get up once nothing else does).</summary>
+        [Server]
+        public void ServerRelease(string source)
         {
-            _serverUntil = 0f;
-            ragdolled = false;
+            if (string.IsNullOrEmpty(source) || !_requests.Remove(source)) return;
+            ServerRefresh();
+            ServerRagdollEnded?.Invoke(this, source);
+        }
+
+        /// <summary>Server: drop every request and stand up.</summary>
+        [Server]
+        public void ServerReleaseAll()
+        {
+            var sources = new List<string>(_requests.Keys);
+            _requests.Clear();
+            ServerRefresh();
+            foreach (string s in sources) ServerRagdollEnded?.Invoke(this, s);
+        }
+
+        /// <summary>Server: is <paramref name="source"/> currently holding this player down?</summary>
+        public bool ServerIsRagdolledBy(string source) => source != null && _requests.ContainsKey(source);
+
+        /// <summary>Server: shove a body that's already limp (a kick, an explosion, getting dragged).</summary>
+        [Server]
+        public void ServerPush(Vector3 push)
+        {
+            if (ragdolled && push != Vector3.zero) TargetPush(push);
+        }
+
+        /// <summary>Kept for older callers: same as releasing everything.</summary>
+        [Server]
+        public void ServerStandUp() => ServerReleaseAll();
+
+        [Server]
+        private void ServerRefresh()
+        {
+            bool stand = true;
+            foreach (Request r in _requests.Values) stand &= r.standWhereLanded;
+            if (_requests.Count > 0) standWhereLanded = stand; // set before ragdolled, so the hook sees it
+            ragdolled = _requests.Count > 0;
         }
 
         [TargetRpc]
@@ -143,7 +213,7 @@ namespace DonkaPhiPisa.Characters
         private void CmdDebugRagdoll()
         {
             if (!debugKey || !(Application.isEditor || Debug.isDebugBuild)) return;
-            ServerRagdoll(3f, transform.forward * 2.5f + Vector3.up * 1.5f);
+            ServerRagdoll(RagdollSources.Debug, 3f, transform.forward * 2.5f + Vector3.up * 1.5f);
         }
 
         // =====================================================================
@@ -161,6 +231,9 @@ namespace DonkaPhiPisa.Characters
         {
             if (on == _active) return;
             if (on) Begin(); else End();
+            if (_active != on) return; // couldn't build a ragdoll (not a humanoid)
+            Changed?.Invoke(on);
+            AnyChanged?.Invoke(this, on);
         }
 
         private void Begin()
@@ -199,9 +272,9 @@ namespace DonkaPhiPisa.Characters
         {
             if (_rig == null) { _active = false; return; }
 
-            if (isLocalPlayer && !fromDeath)
+            if (isLocalPlayer && standWhereLanded)
             {
-                // get up where the body ended up (after dying, the revive puts you at the revive point instead)
+                // get up where the body ended up (unless something else moves you, e.g. a revive)
                 Vector3 hips = _rig.hips.t.position;
                 foreach (Bone b in _rig.bones) b.collider.enabled = false;
                 Vector3 stand = hips;
@@ -262,17 +335,11 @@ namespace DonkaPhiPisa.Characters
 
         private void ServerTick()
         {
-            bool dead = _health != null && _health.isDead;
-            if (dead && ragdollOnDeath && !ragdolled)
-            {
-                // collapse where you die, and stay down until someone revives you
-                _serverUntil = 0f;
-                fromDeath = true;
-                ragdolled = true;
-            }
-            else if (dead && ragdolled && !fromDeath) { fromDeath = true; _serverUntil = 0f; } // died while already down
-            else if (!dead && ragdolled && fromDeath) ragdolled = false;   // revived
-            else if (!dead && ragdolled && _serverUntil > 0f && Time.time >= _serverUntil) ServerStandUp();
+            if (_requests.Count == 0) return;
+            _expired.Clear();
+            foreach (KeyValuePair<string, Request> kv in _requests)
+                if (kv.Value.until > 0f && Time.time >= kv.Value.until) _expired.Add(kv.Key);
+            foreach (string source in _expired) ServerRelease(source);
         }
 
         [Command(channel = Channels.Unreliable)]
