@@ -23,6 +23,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             { "flashlight", 0.4f },
             { "fermented_donkey_juice", 0.35f },
             { "basketball", 0.62f },
+            { "ping_pong_ball", 0.0027f },
         };
 
         [MenuItem("Tools/Donka Phi Pisa/Items/Add Drop Physics To All Items", priority = 0)]
