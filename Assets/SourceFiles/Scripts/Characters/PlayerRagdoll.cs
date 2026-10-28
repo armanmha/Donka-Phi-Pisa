@@ -23,7 +23,8 @@ namespace DonkaPhiPisa.Characters
     ///
     /// Use it from the server: <c>GetComponent&lt;PlayerRagdoll&gt;().ServerRagdoll(3f, push)</c>.
     /// While ragdolled you can't move; the camera pulls out behind your body. When it ends you get back up where
-    /// your body ended up. Testing: J (Editor / development builds) ragdolls you for 3 seconds.
+    /// your body ended up. Dying also turns you into a ragdoll that stays on the floor until you're revived.
+    /// Testing: J (Editor / development builds) ragdolls you for 3 seconds.
     /// </summary>
     [AddComponentMenu("Donka Phi Pisa/Player Ragdoll")]
     public class PlayerRagdoll : NetworkBehaviour
@@ -38,9 +39,16 @@ namespace DonkaPhiPisa.Characters
         public float cameraDistance = 2.6f;
         public float cameraHeight = 1.3f;
 
+        [Header("Dying")]
+        [Tooltip("Dead players collapse as a ragdoll and stay on the floor until revived (instead of vanishing).")]
+        public bool ragdollOnDeath = true;
+
         [Header("Testing")]
         [Tooltip("J ragdolls you for 3 seconds (Editor and development builds only).")]
         public bool debugKey = true;
+
+        /// <summary>Synced: the current ragdoll is because you died (so getting up doesn't move you: a revive puts you somewhere).</summary>
+        [SyncVar] public bool fromDeath;
 
         /// <summary>Synced: is this player a ragdoll right now?</summary>
         [SyncVar(hook = nameof(OnRagdollChanged))] public bool ragdolled;
@@ -53,6 +61,8 @@ namespace DonkaPhiPisa.Characters
         private FirstPersonController _fpc;
         private CharacterController _cc;
         private PlayerModelSelector _models;
+        private Health.PlayerHealth _health;
+        private Health.PlayerSpectator _spectator;
 
         private class Bone
         {
@@ -93,6 +103,10 @@ namespace DonkaPhiPisa.Characters
             _fpc = GetComponent<FirstPersonController>();
             _cc = GetComponent<CharacterController>();
             _models = GetComponent<PlayerModelSelector>();
+            NetworkIdentity root = GetComponentInParent<NetworkIdentity>();
+            Transform top = root != null ? root.transform : transform;
+            _health = top.GetComponentInChildren<Health.PlayerHealth>(true);
+            _spectator = top.GetComponentInChildren<Health.PlayerSpectator>(true);
         }
 
         // =====================================================================
@@ -103,7 +117,9 @@ namespace DonkaPhiPisa.Characters
         [Server]
         public void ServerRagdoll(float seconds, Vector3 push = default)
         {
+            if (_health != null && _health.isDead) return; // already lying there
             _serverUntil = Mathf.Max(_serverUntil, Time.time + Mathf.Max(0.5f, seconds));
+            fromDeath = false;
             ragdolled = true;
             if (push != Vector3.zero) TargetPush(push);
         }
@@ -183,9 +199,9 @@ namespace DonkaPhiPisa.Characters
         {
             if (_rig == null) { _active = false; return; }
 
-            if (isLocalPlayer)
+            if (isLocalPlayer && !fromDeath)
             {
-                // get up where the body ended up
+                // get up where the body ended up (after dying, the revive puts you at the revive point instead)
                 Vector3 hips = _rig.hips.t.position;
                 foreach (Bone b in _rig.bones) b.collider.enabled = false;
                 Vector3 stand = hips;
@@ -199,8 +215,8 @@ namespace DonkaPhiPisa.Characters
 
             foreach (Bone b in _rig.bones)
             {
-                b.body.isKinematic = true;
                 b.collider.enabled = false;
+                b.body.isKinematic = true;
             }
             if (_animator != null)
             {
@@ -229,7 +245,7 @@ namespace DonkaPhiPisa.Characters
 
         private void Update()
         {
-            if (isServer && ragdolled && _serverUntil > 0f && Time.time >= _serverUntil) ServerStandUp();
+            if (isServer) ServerTick();
 
             if (isLocalPlayer && debugKey && (Application.isEditor || Debug.isDebugBuild) && !ragdolled && DebugKeyPressed())
                 CmdDebugRagdoll();
@@ -237,10 +253,26 @@ namespace DonkaPhiPisa.Characters
             if (!_active || _rig == null) return;
             if (isLocalPlayer && Time.time >= _nextSend)
             {
-                _nextSend = Time.time + 1f / SendRate;
                 Rigidbody h = _rig.hips.body;
+                // a body that has settled (lying dead) only needs the odd update
+                _nextSend = Time.time + (h.IsSleeping() ? 1f : 1f / SendRate);
                 CmdHips(h.position, h.rotation, h.linearVelocity);
             }
+        }
+
+        private void ServerTick()
+        {
+            bool dead = _health != null && _health.isDead;
+            if (dead && ragdollOnDeath && !ragdolled)
+            {
+                // collapse where you die, and stay down until someone revives you
+                _serverUntil = 0f;
+                fromDeath = true;
+                ragdolled = true;
+            }
+            else if (dead && ragdolled && !fromDeath) { fromDeath = true; _serverUntil = 0f; } // died while already down
+            else if (!dead && ragdolled && fromDeath) ragdolled = false;   // revived
+            else if (!dead && ragdolled && _serverUntil > 0f && Time.time >= _serverUntil) ServerStandUp();
         }
 
         [Command(channel = Channels.Unreliable)]
@@ -270,6 +302,7 @@ namespace DonkaPhiPisa.Characters
         private void LateUpdate()
         {
             if (_cam == null || _rig == null) return;
+            if (_spectator != null && _spectator.IsSpectating) { StopCamera(); return; } // dead: now watching a teammate
             Vector3 hips = _rig.hips.t.position;
             Vector3 want = hips + _camBack * cameraDistance + Vector3.up * cameraHeight;
             // don't put the camera inside a wall

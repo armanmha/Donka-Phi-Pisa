@@ -261,8 +261,10 @@ namespace DonkaPhiPisa.Health
 
         private void SetBodyVisible(bool visible)
         {
-            // dead players vanish (only their paddle is left); remember what we hid so revive restores exactly that
-            if (!visible)
+            // dead players vanish (only their paddle is left); remember what we hid so revive restores exactly that.
+            // With a PlayerRagdoll the body stays instead: it collapses on the floor until the revive.
+            bool ragdoll = TryGetComponent(out DonkaPhiPisa.Characters.PlayerRagdoll ragdollBody) && ragdollBody.enabled && ragdollBody.ragdollOnDeath;
+            if (!ragdoll && !visible)
             {
                 _hiddenRenderers.Clear();
                 foreach (Renderer r in GetComponentsInChildren<Renderer>())
@@ -272,7 +274,7 @@ namespace DonkaPhiPisa.Health
                     _hiddenRenderers.Add(r);
                 }
             }
-            else
+            else if (visible)
             {
                 foreach (Renderer r in _hiddenRenderers)
                     if (r != null) r.enabled = true;
