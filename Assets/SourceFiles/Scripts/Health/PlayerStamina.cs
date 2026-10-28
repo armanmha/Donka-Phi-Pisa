@@ -30,7 +30,7 @@ namespace DonkaPhiPisa.Health
         [Tooltip("After running dry, sprinting comes back once stamina is this full (0..1).")]
         [Range(0f, 1f)] public float recoverAt = 0.35f;
 
-        [Tooltip("Seconds the bar stays up after you stop sprinting, before it fades out.")]
+        [Tooltip("Seconds the bar stays up once it's full again, before it fades out.")]
         public float hideAfter = 0.6f;
 
         [Tooltip("Optional: heavy breathing when you run out. Only you hear it.")]
@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Health
         private FirstPersonController _controller;
         private InventoryHUD _hud;
         private float _lastSprintTime = -100f;
+        private float _lastNotFullTime = -100f;
         private float _barAlpha;
 
         private void Awake()
@@ -77,8 +78,10 @@ namespace DonkaPhiPisa.Health
 
             if (Winded && Stamina >= recoverAt) Winded = false;
 
-            // only while you're running (and while winded, so you can see why you can't), fading out just after you stop
-            bool show = Winded || Time.time - _lastSprintTime < hideAfter;
+            // up while you're running and while it refills; it only fades out once it's full again
+            // (a short moment after it fills, so you see it top off)
+            if (Stamina < 1f) _lastNotFullTime = Time.time;
+            bool show = Winded || Time.time - _lastSprintTime < hideAfter || Time.time - _lastNotFullTime < hideAfter;
             _barAlpha = Mathf.MoveTowards(_barAlpha, show ? 1f : 0f, dt / (show ? 0.15f : 0.4f));
         }
 
