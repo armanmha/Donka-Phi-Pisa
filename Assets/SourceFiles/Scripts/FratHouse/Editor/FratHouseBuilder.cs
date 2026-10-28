@@ -116,6 +116,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             CreateMaterials();
             ConsumableSetupMenu.CreateItemAndPrefab(); // make sure Fermented Donkey Juice exists
             BasketballSetupMenu.CreateItemAndPrefab();
+            PingPongBallSetupMenu.RegisterWithNetworkManager(); // creates it too
 
             // house-local (0,0,0) = front-left corner; centred on the world origin
             var rootGo = new GameObject(RootName);
@@ -991,6 +992,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Item(p, "Basketball", new Vector3(5.9f, G, 9.6f)); // by the beer pong table, no use yet
             foreach (float z in new[] { 5.2f, 5.75f, 6.3f, 6.85f }) // one per pledge (up to 4)
                 Item(p, "Fermented Donkey Juice", new Vector3(16.5f, G + 0.95f, z));
+            Item(p, PingPongBallSetupMenu.ItemName, new Vector3(16.95f, G + 0.95f, 6.55f)); // on the island, beside the cups
 
             // the frat brother waits in the hazing room and welcomes each pledge at the bottom of the stairs
             GameObject brotherPrefab = FratBrotherSetupMenu.CreatePrefab();
