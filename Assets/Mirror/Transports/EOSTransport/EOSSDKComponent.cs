@@ -474,7 +474,13 @@ namespace EpicTransport {
             if (EOS != null) {
                 EOS.Release();
                 EOS = null;
+#if UNITY_EDITOR_OSX
+                // Donka Phi Pisa: macOS can't unload this library (it links Cocoa), so it stays in the editor between
+                // Play sessions, and the SDK can't be initialized again after Shutdown ("Failed to create platform").
+                // Release the platform only; next Play reuses the SDK (Initialize says AlreadyConfigured, accepted above).
+#else
                 PlatformInterface.Shutdown();
+#endif
             }
 
             // Unhook the library in the editor, this makes it possible to load the library again after stopping to play
