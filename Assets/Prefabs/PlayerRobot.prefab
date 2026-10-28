@@ -317,6 +317,7 @@ GameObject:
   - component: {fileID: 838843973003642048}
   - component: {fileID: 2038134041561243002}
   - component: {fileID: 8899879264418067042}
+  - component: {fileID: 32416049392059413}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -1114,7 +1115,20 @@ MonoBehaviour:
   cameraDistance: 2.6
   cameraHeight: 1.3
   debugKey: 1
+  standWhereLanded: 1
   ragdolled: 0
+--- !u!114 &32416049392059413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfdb301b54dc24c7487cd235869afa13, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Characters.RagdollOnDeath
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
