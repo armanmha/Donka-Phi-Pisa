@@ -22,6 +22,26 @@ namespace DonkaPhiPisa.Characters.EditorTools
             ("Pledge_GymBro", "Assets/SourceFiles/Characters/Players/Player2/player2rigged.fbx"),
         };
 
+        [MenuItem("Tools/Donka Phi Pisa/Player/Add Ragdoll To PlayerRobot", priority = 20)]
+        public static void AddRagdoll()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            if (root == null) { Debug.LogError($"[Player] Couldn't open {PlayerPrefabPath}"); return; }
+            try
+            {
+                FirstPersonController fpc = root.GetComponentInChildren<FirstPersonController>(true);
+                if (fpc == null) { Debug.LogError("[Player] No FirstPersonController in PlayerRobot."); return; }
+                if (fpc.GetComponent<PlayerRagdoll>() != null) { Debug.Log("[Player] PlayerRobot already has PlayerRagdoll."); return; }
+                fpc.gameObject.AddComponent<PlayerRagdoll>();
+                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+                Debug.Log("[Player] Added PlayerRagdoll. In Play mode press J to flop for 3 seconds.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         [MenuItem("Tools/Donka Phi Pisa/Player/Use Fraternity Models On PlayerRobot", priority = 0)]
         public static void UseFraternityModels()
         {
