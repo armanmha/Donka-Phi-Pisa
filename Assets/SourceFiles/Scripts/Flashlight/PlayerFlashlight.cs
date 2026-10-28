@@ -163,6 +163,12 @@ namespace DonkaPhiPisa.Flashlight
         /// <summary>Does this player own a flashlight at all? (used by RechargeStation)</summary>
         public bool HasFlashlight => builtInTool || (_inventory != null && _inventory.Has(flashlightItemId));
 
+        /// <summary>The held flashlight (model + beam), or null before Start. Used by FlashlightHandIK.</summary>
+        public Transform HeldRig => _rig;
+
+        /// <summary>0 = lowered out of view, 1 = fully raised. Used by FlashlightHandIK.</summary>
+        public float RaiseAmount => _raise;
+
         public bool IsDead => _health != null && _health.isDead;
 
         /// <summary>Shows a short message on this player's screen (server only).</summary>
