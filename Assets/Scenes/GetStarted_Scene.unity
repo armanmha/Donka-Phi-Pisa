@@ -821,7 +821,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &764590694
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2584,6 +2584,8 @@ GameObject:
   - component: {fileID: 1939666236}
   - component: {fileID: 1939666235}
   - component: {fileID: 1939666237}
+  - component: {fileID: 1939666238}
+  - component: {fileID: 1939666239}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -2700,6 +2702,30 @@ MonoBehaviour:
   debugLog: 0
   statisticsGUI: 0
   statisticsLog: 0
+--- !u!114 &1939666238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1939666233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7093e693fb4b444b98365455e355c947, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.UI.LobbyNotificationHUD
+--- !u!114 &1939666239
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1939666233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53002d549cd2d4d30987b8bc018250cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Networking.LobbyNotificationNetwork
 --- !u!1 &1949215039
 GameObject:
   m_ObjectHideFlags: 0
