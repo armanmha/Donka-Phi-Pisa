@@ -5,9 +5,9 @@ using UnityEngine;
 namespace DonkaPhiPisa.Networking
 {
     /// <summary>
-    /// Mirror's NetworkManagerHUD (Host / Client / Server buttons), but scaled up and on a rugged wooden board (MenuTheme).
+    /// The start board: your name, Host Online Lobby (EOS, from anywhere), Host on Wi-Fi, and Open Lobbies (online lobbies,
+    /// Wi-Fi games and Join by IP), on a rugged wooden board (MenuTheme). Grew out of Mirror's NetworkManagerHUD.
     /// Shown only until you're in a game; after that, the pause menu (Esc) has Leave Game.
-    /// Same buttons and behaviour as Mirror's version; Mirror's own file is left untouched so updates don't wipe this.
     /// Temporary until the main menu (#8) replaces it.
     /// </summary>
     [DisallowMultipleComponent]
@@ -23,6 +23,8 @@ namespace DonkaPhiPisa.Networking
 
         private NetworkManager manager;
         private LanLobbyFinder _lan;
+        private OnlineLobbies _online;
+        private string _nameDraft; // what's in the Name box; saved to PlayerName when you host/join/leave the page
         // the Open Lobbies page; switched only on Layout events so the layout and the drawing never disagree
         private bool _lobbyPage, _wantLobbyPage;
         private GUIStyle _button, _field, _label;
@@ -32,6 +34,9 @@ namespace DonkaPhiPisa.Networking
             manager = GetComponent<NetworkManager>();
             _lan = GetComponent<LanLobbyFinder>();
             if (_lan == null) _lan = gameObject.AddComponent<LanLobbyFinder>();
+            _online = GetComponent<OnlineLobbies>();
+            if (_online == null) _online = gameObject.AddComponent<OnlineLobbies>();
+            _nameDraft = PlayerName.Value;
         }
 
         private void OnGUI()
@@ -40,7 +45,11 @@ namespace DonkaPhiPisa.Networking
             // A dedicated "Server Only" has no player and no pause menu, so it keeps the board and its Stop button.
             bool inGame = NetworkClient.isConnected && NetworkClient.ready;
             if (inGame || SettingsMenu.IsOpen) return;
-            if (Event.current.type == EventType.Layout) _lobbyPage = _wantLobbyPage;
+            if (Event.current.type == EventType.Layout)
+            {
+                _lobbyPage = _wantLobbyPage;
+                if (_online != null) _online.WantList = _lobbyPage; // keep the online list fresh while it's open
+            }
 
             // scale everything (buttons, text, spacing) together, relative to a 1080p screen
             float s = scale * MenuTheme.MenuScale;
@@ -54,7 +63,7 @@ namespace DonkaPhiPisa.Networking
 
             const float width = 340f;
             float x = (Screen.width / s - width) / 2f + offsetX;
-            float y = Screen.height / s * 0.28f + offsetY;
+            float y = Screen.height / s * 0.2f + offsetY;
             GUILayout.BeginArea(new Rect(x, y, width, 9999));
             GUILayout.BeginVertical(MenuTheme.Panel);
             GUILayout.Label("DONKA PHI PISA", MenuTheme.Title(34));
@@ -86,7 +95,8 @@ namespace DonkaPhiPisa.Networking
         {
             if (NetworkClient.active)
             {
-                GUILayout.Label($"Connecting to {manager.networkAddress}..", _label);
+                bool online = Transport.active is EpicTransport.EosTransport; // its address is a long EOS id, not worth showing
+                GUILayout.Label(online ? "Connecting to the host..." : $"Connecting to {manager.networkAddress}..", _label);
                 if (GUILayout.Button("Cancel Connection Attempt", _button))
                     manager.StopClient();
                 return;
@@ -94,16 +104,39 @@ namespace DonkaPhiPisa.Networking
 
             if (_lobbyPage) { LobbyPage(); return; }
 
-            // Server + Client
-            if (GUILayout.Button("Host (Server + Client)", _button))
+            // your name, shown to everyone online (your lobby is "<name>'s lobby")
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Name", _label, GUILayout.Width(60));
+            _nameDraft = GUILayout.TextField(_nameDraft, PlayerName.MaxLength, _field);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4);
+
+            // online (from anywhere, through Epic) or just on this Wi-Fi
+            bool canHostOnline = _online != null && _online.Available;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = canHostOnline;
+            if (GUILayout.Button(canHostOnline ? "Host Online Lobby" : $"Host Online Lobby ({OnlineStatus()})", _button))
+            {
+                SaveName();
+                _online.Host();
+            }
+            GUI.enabled = wasEnabled;
+
+            if (GUILayout.Button("Host on Wi-Fi", _button))
+            {
+                SaveName();
                 manager.StartHost();
+            }
 
-            int found = _lan != null ? _lan.Games.Count : 0;
+            int found = (_lan != null ? _lan.Games.Count : 0) + (_online != null ? _online.Lobbies.Count : 0);
             if (GUILayout.Button(found > 0 ? $"View Open Lobbies ({found})" : "View Open Lobbies", _button))
+            {
+                SaveName();
                 _wantLobbyPage = true;
+            }
 
-            if (GUILayout.Button("Server Only", _button))
-                manager.StartServer();
+            if (_online != null && !string.IsNullOrEmpty(_online.Message) && _online.Status != OnlineLobbies.State.SigningIn)
+                GUILayout.Label(_online.Message, _label);
 
             GUILayout.Space(8);
             if (GUILayout.Button("Settings", _button))
@@ -113,12 +146,39 @@ namespace DonkaPhiPisa.Networking
         }
 
         /// <summary>
-        /// Games hosted on the same Wi-Fi (found by LanLobbyFinder), one Join button each,
-        /// plus joining by IP for networks where LAN discovery is blocked.
+        /// Online lobbies from anywhere (OnlineLobbies, through Epic) and games hosted on the same Wi-Fi
+        /// (LanLobbyFinder), one Join button each, plus joining by IP for networks where LAN discovery is blocked.
         /// </summary>
         private void LobbyPage()
         {
-            GUILayout.Label("<b>OPEN LOBBIES</b>  (on your Wi-Fi)", _label);
+            GUILayout.Label("<b>ONLINE LOBBIES</b>", _label);
+            if (_online == null || _online.Lobbies.Count == 0)
+            {
+                string status = _online == null ? "Online play unavailable"
+                    : !string.IsNullOrEmpty(_online.Message) ? _online.Message
+                    : "Searching...";
+                GUILayout.Label(status, _label);
+            }
+            else
+            {
+                bool wasEnabled = GUI.enabled;
+                foreach (OnlineLobbies.OnlineLobby lobby in _online.Lobbies)
+                {
+                    GUI.enabled = wasEnabled && _online.Available && !lobby.Full;
+                    if (GUILayout.Button($"{lobby.name}  ({lobby.players}/{lobby.maxPlayers})", _button))
+                    {
+                        _online.Join(lobby);
+                        _wantLobbyPage = false;
+                        break; // joining changes the list
+                    }
+                }
+                GUI.enabled = wasEnabled;
+                if (_online.Status == OnlineLobbies.State.Busy && !string.IsNullOrEmpty(_online.Message))
+                    GUILayout.Label(_online.Message, _label);
+            }
+
+            GUILayout.Space(8);
+            GUILayout.Label("<b>ON YOUR WI-FI</b>", _label);
             if (_lan == null || _lan.Games.Count == 0)
             {
                 GUILayout.Label(_lan != null && _lan.Searching ? "Searching for games..." : "LAN search unavailable", _label);
@@ -153,8 +213,29 @@ namespace DonkaPhiPisa.Networking
             GUILayout.EndHorizontal();
 
             GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button("Back", _button))
                 _wantLobbyPage = false;
+            if (GUILayout.Button("Server Only", _button))
+                manager.StartServer();
+            GUILayout.EndHorizontal();
+        }
+
+        private string OnlineStatus()
+        {
+            if (_online == null) return "unavailable";
+            switch (_online.Status)
+            {
+                case OnlineLobbies.State.SigningIn: return "signing in...";
+                case OnlineLobbies.State.Busy: return "busy...";
+                default: return "unavailable";
+            }
+        }
+
+        private void SaveName()
+        {
+            PlayerName.Value = _nameDraft;
+            _nameDraft = PlayerName.Value; // cleaned up (or the old one, if the box was emptied)
         }
 
         private void StatusLabels()
