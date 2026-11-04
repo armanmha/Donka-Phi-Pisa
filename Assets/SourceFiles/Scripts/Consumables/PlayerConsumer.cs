@@ -160,6 +160,7 @@ namespace DonkaPhiPisa.Consumables
             TargetConsumed(item.itemId);
             if (!string.IsNullOrEmpty(item.consumeMessage)) _inventory.TargetShowMessage(item.consumeMessage);
             itemsConsumed++;
+            Objectives.ObjectiveTracker.ServerReport(Objectives.ObjectiveEvents.Consume(item.itemId)); // e.g. the tutorial's "drink it" order
             if (item.intoxication > 0f) ServerRegisterDrink();
         }
 

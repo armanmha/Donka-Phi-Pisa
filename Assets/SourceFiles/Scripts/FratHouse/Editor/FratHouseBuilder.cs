@@ -146,8 +146,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             MarkStatic(structure);
             MarkStatic(furniture);
 
-            // tonight's orders + their HUD: kept outside the house root, so a Rebuild keeps them (and their orders)
-            DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.EnsureTracker(scene);
+            // tonight's orders + their HUD (outside the house root): the tutorial always has the one order below
+            DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene); // drink the Fermented Donkey Juice
 
             Selection.activeGameObject = rootGo;
         }
