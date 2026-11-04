@@ -55,8 +55,8 @@ namespace DonkaPhiPisa.Flashlight
         [Range(0f, 1f)] public float flickerBelow = 0.12f;
 
         [Header("Beam")]
-        public float intensity = 14f;
-        public float range = 35f;
+        public float intensity = 24f;
+        public float range = 60f;
         [Range(10f, 120f)] public float spotAngle = 60f;
         public Color color = new Color(1f, 0.95f, 0.82f);
 

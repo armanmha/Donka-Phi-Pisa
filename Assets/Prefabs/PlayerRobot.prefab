@@ -682,7 +682,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   MoveSpeed: 2
-  SprintSpeed: 5.335
+  SprintSpeed: 6.5
   SpeedChangeRate: 10
   LandingAudioClip: {fileID: 8300000, guid: ff697d3070687ce4583faa0561a145a2, type: 3}
   FootstepAudioClips:
@@ -914,8 +914,8 @@ MonoBehaviour:
   batteryLife: 150
   dimBelow: 0.3
   flickerBelow: 0.12
-  intensity: 14
-  range: 35
+  intensity: 24
+  range: 60
   spotAngle: 60
   color: {r: 1, g: 0.95, b: 0.82, a: 1}
   followSpeed: 14
@@ -1046,7 +1046,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5b4c83b2d552403993224ab4bcb5b2b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  sprintSeconds: 5
+  sprintSeconds: 8
   refillSeconds: 7
   refillDelay: 0
   recoverAt: 0.35

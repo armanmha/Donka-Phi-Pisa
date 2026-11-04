@@ -19,7 +19,7 @@ namespace DonkaPhiPisa.Health
     public class PlayerStamina : MonoBehaviour
     {
         [Tooltip("Seconds of sprinting from full.")]
-        [Min(0.5f)] public float sprintSeconds = 5f;
+        [Min(0.5f)] public float sprintSeconds = 8f;
 
         [Tooltip("Seconds to refill from empty, once it starts refilling.")]
         [Min(0.5f)] public float refillSeconds = 7f;
