@@ -7,6 +7,8 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.mp3 filter=lfs diff=lfs merge=lfs -text
 *.exr filter=lfs diff=lfs merge=lfs -text
+Assets/ObjectiveEnvironment_Assets/Realistic[[:space:]]Terrain[[:space:]]Textures[[:space:]]Lite/Textures/Ground001.tif filter=lfs diff=lfs merge=lfs -text
+Assets/ObjectiveEnvironment_Assets/Realistic[[:space:]]Terrain[[:space:]]Textures[[:space:]]Lite/Scenes/TerrainDATA/Terrain.asset filter=lfs diff=lfs merge=lfs -text
 Assets/Mirror/Transports/EOSTransport/EOSSDK/*.dll filter=lfs diff=lfs merge=lfs -text
 Assets/Mirror/Transports/EOSTransport/EOSSDK/*.dylib filter=lfs diff=lfs merge=lfs -text
 Assets/Mirror/Transports/EOSTransport/EOSSDK/*.so filter=lfs diff=lfs merge=lfs -text
