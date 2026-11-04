@@ -45,8 +45,9 @@ namespace DonkaPhiPisa.UI
                 return;
             }
 
-            // Esc while Settings is up just closes Settings (back to this menu)
+            // Esc while Settings is up just closes Settings (back to this menu); Esc while typing in chat just closes the chat
             if (SettingsMenu.IsOpen || SettingsMenu.ClosedFrame == Time.frameCount) return;
+            if (Networking.TextChat.IsTyping || Networking.TextChat.ClosedFrame == Time.frameCount) return;
 
             if (EscPressed())
             {
@@ -197,28 +198,33 @@ namespace DonkaPhiPisa.UI
 
         private bool _showControls;
 
-        private static readonly string[][] ControlRows =
+        // the keys you've bound in Settings > Controls
+        private static string K(GameAction action) => Keybinds.KeyName(action);
+
+        private static string[][] ControlRows => new[]
         {
-            new[] { "WASD", "Move" },
-            new[] { "Shift", "Sprint  (uses stamina)" },
-            new[] { "C", "Crouch" },
-            new[] { "Space", "Jump" },
+            new[] { $"{K(GameAction.MoveForward)}{K(GameAction.MoveLeft)}{K(GameAction.MoveBack)}{K(GameAction.MoveRight)}", "Move" },
+            new[] { K(GameAction.Sprint), "Sprint  (uses stamina)" },
+            new[] { K(GameAction.Crouch), "Crouch" },
+            new[] { K(GameAction.Jump), "Jump" },
             new[] { "Mouse", "Look around" },
-            new[] { "E", "Interact / pick up / charge" },
-            new[] { "G", "Drop item / paddle" },
+            new[] { K(GameAction.Interact), "Interact / pick up / charge" },
+            new[] { K(GameAction.Drop), "Drop item / paddle" },
             new[] { "1 - 4", "Pick item  (or scroll)" },
-            new[] { "F", "Flashlight  /  hold to drink" },
-            new[] { "R", "Swap in a battery" },
-            new[] { "Tab", "Look at your pledge card (hold)" },
+            new[] { K(GameAction.Flashlight), "Flashlight  /  hold to drink" },
+            new[] { K(GameAction.Reload), "Swap in a battery" },
+            new[] { K(GameAction.PledgeCard), "Look at your pledge card (hold)" },
+            new[] { K(GameAction.Chat), "Text chat  (Enter sends)" },
+            new[] { K(GameAction.PushToTalk), "Push to talk  (if it's on in Settings)" },
             new[] { "Esc", "Pause menu" },
         };
 
-        private static readonly string[][] DonkeyRows =
+        private static string[][] DonkeyRows => new[]
         {
-            new[] { "E", "Get on / get off" },
-            new[] { "W", "Ride where you look" },
-            new[] { "A / D", "Turn" },
-            new[] { "Shift", "Gallop" },
+            new[] { K(GameAction.Interact), "Get on / get off" },
+            new[] { K(GameAction.MoveForward), "Ride where you look" },
+            new[] { $"{K(GameAction.MoveLeft)} / {K(GameAction.MoveRight)}", "Turn" },
+            new[] { K(GameAction.Sprint), "Gallop" },
         };
 
         private static readonly string[][] MinigameRows =

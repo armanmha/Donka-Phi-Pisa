@@ -137,7 +137,7 @@ namespace DonkaPhiPisa.Consumables
         private static bool ConsumeHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.fKey.isPressed;
+            return Keybinds.Held(GameAction.Flashlight);
 #else
             return Input.GetKey(KeyCode.F);
 #endif
@@ -243,7 +243,7 @@ namespace DonkaPhiPisa.Consumables
             else
             {
                 string verb = string.IsNullOrEmpty(item.consumeVerb) ? "Use" : item.consumeVerb;
-                HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold F", verb);
+                HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Flashlight), verb);
             }
         }
     }

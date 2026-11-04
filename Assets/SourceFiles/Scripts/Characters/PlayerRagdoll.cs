@@ -551,7 +551,7 @@ namespace DonkaPhiPisa.Characters
         private static bool DebugKeyPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.jKey.wasPressedThisFrame;
+            return !DonkaPhiPisa.UI.Keybinds.Blocked && Keyboard.current != null && Keyboard.current.jKey.wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.J);
 #endif

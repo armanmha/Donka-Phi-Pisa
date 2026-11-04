@@ -319,7 +319,7 @@ namespace DonkaPhiPisa.Health
 #if ENABLE_INPUT_SYSTEM
         private const Key KeyCodeHurt = Key.K;
         private const Key KeyCodeHeal = Key.H;
-        private static bool KeyPressed(Key key) => Keyboard.current != null && Keyboard.current[key].wasPressedThisFrame;
+        private static bool KeyPressed(Key key) => !DonkaPhiPisa.UI.Keybinds.Blocked && Keyboard.current != null && Keyboard.current[key].wasPressedThisFrame;
 #else
         private const KeyCode KeyCodeHurt = KeyCode.K;
         private const KeyCode KeyCodeHeal = KeyCode.H;

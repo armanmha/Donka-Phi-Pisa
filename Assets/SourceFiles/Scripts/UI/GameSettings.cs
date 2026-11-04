@@ -5,6 +5,9 @@ using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace DonkaPhiPisa.UI
 {
@@ -20,6 +23,8 @@ namespace DonkaPhiPisa.UI
         public const float DefaultMasterVolume = 1f;
         public const float DefaultAmbienceVolume = 1f;
         public const float DefaultVoiceVolume = 1f;
+        public const float DefaultMicVolume = 1f;
+        public const float DefaultMicSensitivity = 1f;
         public const float DefaultMouseSensitivity = 1f;
         public const bool DefaultInvertY = false;
         public const float DefaultFieldOfView = 60f;
@@ -36,6 +41,12 @@ namespace DonkaPhiPisa.UI
 
         /// <summary>0..3, how loud other players' voices are (1 = normal, above 1 = boosted).</summary>
         public static float VoiceVolume = DefaultVoiceVolume;
+
+        /// <summary>0..3, how loud your microphone is sent (1 = normal).</summary>
+        public static float MicVolume = DefaultMicVolume;
+
+        /// <summary>0.25..4, voice activation: higher picks up quieter talking (and more background noise).</summary>
+        public static float MicSensitivity = DefaultMicSensitivity;
 
         /// <summary>Multiplies the mouse look speed (1 = normal).</summary>
         public static float MouseSensitivity = DefaultMouseSensitivity;
@@ -70,6 +81,8 @@ namespace DonkaPhiPisa.UI
             MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", DefaultMasterVolume);
             AmbienceVolume = PlayerPrefs.GetFloat(Prefix + "ambienceVolume", DefaultAmbienceVolume);
             VoiceVolume = PlayerPrefs.GetFloat(Prefix + "voiceVolume", DefaultVoiceVolume);
+            MicVolume = PlayerPrefs.GetFloat(Prefix + "micVolume", DefaultMicVolume);
+            MicSensitivity = PlayerPrefs.GetFloat(Prefix + "micSensitivity", DefaultMicSensitivity);
             MouseSensitivity = PlayerPrefs.GetFloat(Prefix + "mouseSensitivity", DefaultMouseSensitivity);
             InvertY = PlayerPrefs.GetInt(Prefix + "invertY", DefaultInvertY ? 1 : 0) == 1;
             FieldOfView = PlayerPrefs.GetFloat(Prefix + "fieldOfView", DefaultFieldOfView);
@@ -83,6 +96,8 @@ namespace DonkaPhiPisa.UI
             PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
             PlayerPrefs.SetFloat(Prefix + "ambienceVolume", AmbienceVolume);
             PlayerPrefs.SetFloat(Prefix + "voiceVolume", VoiceVolume);
+            PlayerPrefs.SetFloat(Prefix + "micVolume", MicVolume);
+            PlayerPrefs.SetFloat(Prefix + "micSensitivity", MicSensitivity);
             PlayerPrefs.SetFloat(Prefix + "mouseSensitivity", MouseSensitivity);
             PlayerPrefs.SetInt(Prefix + "invertY", InvertY ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "fieldOfView", FieldOfView);
@@ -96,6 +111,8 @@ namespace DonkaPhiPisa.UI
             MasterVolume = DefaultMasterVolume;
             AmbienceVolume = DefaultAmbienceVolume;
             VoiceVolume = DefaultVoiceVolume;
+            MicVolume = DefaultMicVolume;
+            MicSensitivity = DefaultMicSensitivity;
             MouseSensitivity = DefaultMouseSensitivity;
             InvertY = DefaultInvertY;
             FieldOfView = DefaultFieldOfView;
@@ -113,6 +130,7 @@ namespace DonkaPhiPisa.UI
             HeadBob.GlobalScale = HeadBobStrength;
             ApplyFieldOfView();
             ApplyBrightness();
+            ApplyKeybinds();
 
             if (!Application.isEditor && (Screen.fullScreenMode != FullScreenMode.Windowed) != Fullscreen)
                 Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
@@ -128,6 +146,15 @@ namespace DonkaPhiPisa.UI
             LensSettings lens = cam.Lens;
             lens.FieldOfView = FieldOfView;
             cam.Lens = lens;
+        }
+
+        /// <summary>Points the local player's Move / Jump / Sprint at the keys chosen in Settings > Controls.</summary>
+        public static void ApplyKeybinds()
+        {
+#if ENABLE_INPUT_SYSTEM
+            NetworkIdentity player = NetworkClient.localPlayer;
+            if (player != null) Keybinds.ApplyTo(player.GetComponentInChildren<PlayerInput>(true));
+#endif
         }
 
         // brightness: a top-priority global Volume that only overrides exposure, on top of the scene's own look
