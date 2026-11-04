@@ -15,9 +15,9 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.2599235, g: 0.26971343, b: 0.31132078, a: 1}
-  m_FogMode: 2
-  m_FogDensity: 0.215
+  m_FogColor: {r: 0.17, g: 0.18, b: 0.21, a: 1}
+  m_FogMode: 3
+  m_FogDensity: 0.045
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.018472705, g: 0.01530794, b: 0.0754717, a: 1}
@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 3
   m_SubtractiveShadowColor: {r: 0.07600568, g: 0.1292543, b: 0.26415092, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 5cf20d459d92743e0a9565dcd94116b4, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 505c6d77d4cb49b8813b5b9dc2615d8b, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
