@@ -80,7 +80,7 @@ namespace DonkaPhiPisa.Objectives
         private static bool TabHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+            return Keybinds.Held(GameAction.PledgeCard);
 #else
             return Input.GetKey(KeyCode.Tab);
 #endif

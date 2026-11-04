@@ -322,7 +322,7 @@ namespace StarterAssets
         private void Crouch() {
             #if ENABLE_INPUT_SYSTEM
 
-            IsCrouching = !InputLocked && !DonkaPhiPisa.UI.PauseMenu.IsOpen && Keyboard.current != null && Keyboard.current.cKey.isPressed;
+            IsCrouching = !InputLocked && !DonkaPhiPisa.UI.PauseMenu.IsOpen && DonkaPhiPisa.UI.Keybinds.Held(DonkaPhiPisa.UI.GameAction.Crouch);
 
             #endif
 

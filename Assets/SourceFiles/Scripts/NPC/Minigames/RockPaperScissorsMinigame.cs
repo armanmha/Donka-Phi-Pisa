@@ -90,7 +90,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         {
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
-            if (k == null) return Hand.None;
+            if (k == null || Keybinds.Blocked) return Hand.None; // typing in the text chat
             if (k.digit1Key.wasPressedThisFrame || k.numpad1Key.wasPressedThisFrame) return Hand.Rock;
             if (k.digit2Key.wasPressedThisFrame || k.numpad2Key.wasPressedThisFrame) return Hand.Paper;
             if (k.digit3Key.wasPressedThisFrame || k.numpad3Key.wasPressedThisFrame) return Hand.Scissors;

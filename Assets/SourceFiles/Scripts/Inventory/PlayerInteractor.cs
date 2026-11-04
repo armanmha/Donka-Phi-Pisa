@@ -151,7 +151,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool DropReleased()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.gKey.wasReleasedThisFrame;
+            return Keybinds.Released(GameAction.Drop);
 #else
             return Input.GetKeyUp(KeyCode.G);
 #endif
@@ -174,7 +174,7 @@ namespace DonkaPhiPisa.Inventory
                 Color c = power >= 1f ? DonkaPhiPisa.UI.HudTheme.Red : DonkaPhiPisa.UI.HudTheme.Orange;
                 DonkaPhiPisa.UI.HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), power, c);
             }
-            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold G", "Shoot");
+            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Drop), "Shoot");
         }
 
         private void HandleHotbarKeys()
@@ -203,7 +203,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool InteractPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Interact);
 #else
             return Input.GetKeyDown(KeyCode.E);
 #endif
@@ -212,7 +212,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool DropPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Drop);
 #else
             return Input.GetKeyDown(KeyCode.G);
 #endif
@@ -221,7 +221,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool NumberKeyPressed(int index)
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current[Key.Digit1 + index].wasPressedThisFrame;
+            return !Keybinds.Blocked && Keyboard.current != null && Keyboard.current[Key.Digit1 + index].wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.Alpha1 + index);
 #endif

@@ -38,10 +38,8 @@ namespace DonkaPhiPisa.NPC
         [Header("Pulling them up")]
         [Tooltip("Seconds you have to hold the key.")]
         public float pullUpTime = 2.5f;
-#if ENABLE_INPUT_SYSTEM
-        public Key pullUpKey = Key.Space;
-#else
-        public KeyCode pullUpKey = KeyCode.Space;
+#if !ENABLE_INPUT_SYSTEM
+        public KeyCode pullUpKey = KeyCode.Space; // with the Input System it's the Jump key (Settings > Controls)
 #endif
         [Tooltip("Cloth rustle + belt buckle while you hold the key. Follows your progress, stops if you let go.")]
         public AudioClip pullUpSound;
@@ -158,10 +156,16 @@ namespace DonkaPhiPisa.NPC
             _audio.Play();
         }
 
+#if ENABLE_INPUT_SYSTEM
+        private static string PullUpKeyName => Keybinds.KeyName(GameAction.Jump);
+#else
+        private string PullUpKeyName => pullUpKey.ToString();
+#endif
+
         private bool KeyHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current[pullUpKey].isPressed;
+            return Keybinds.Held(GameAction.Jump);
 #else
             return Input.GetKey(pullUpKey);
 #endif
@@ -178,7 +182,7 @@ namespace DonkaPhiPisa.NPC
                 HudTheme.Text(new Rect(0, y - 34f * s, Screen.width, 30f * s), "Pulling your pants up...", HudTheme.Body(26f * s), HudTheme.White);
                 HudTheme.Bar(new Rect((Screen.width - w) / 2f, y, w, h), Mathf.Clamp01(_hold / pullUpTime), HudTheme.Green);
             }
-            else HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + pullUpKey, "Pull your pants up");
+            else HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + PullUpKeyName, "Pull your pants up");
         }
 
         private void OnDisable()

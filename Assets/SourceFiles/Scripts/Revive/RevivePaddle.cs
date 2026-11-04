@@ -261,13 +261,13 @@ namespace DonkaPhiPisa.Revive
             float rowWidth = hintWidth + 24f * s + 90f * s;
             float left = Screen.width / 2f - rowWidth / 2f;
             HudTheme.Text(new Rect(left, panel.y + 42f * s, hintWidth, 24f * s), hint, HudTheme.Body(17f, TextAnchor.MiddleLeft), HudTheme.White);
-            HudTheme.Prompts(left + hintWidth + 24f * s, panel.y + 42f * s, 24f, TextAnchor.MiddleLeft, "G", "Drop");
+            HudTheme.Prompts(left + hintWidth + 24f * s, panel.y + 42f * s, 24f, TextAnchor.MiddleLeft, Keybinds.KeyName(GameAction.Drop), "Drop");
         }
 
         private static bool DropPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Drop);
 #else
             return Input.GetKeyDown(KeyCode.G);
 #endif
