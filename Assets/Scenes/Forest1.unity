@@ -15,9 +15,9 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.2599235, g: 0.26971343, b: 0.31132078, a: 1}
-  m_FogMode: 2
-  m_FogDensity: 0.215
+  m_FogColor: {r: 0.17, g: 0.18, b: 0.21, a: 1}
+  m_FogMode: 3
+  m_FogDensity: 0.045
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.018472705, g: 0.01530794, b: 0.0754717, a: 1}
@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 3
   m_SubtractiveShadowColor: {r: 0.07600568, g: 0.1292543, b: 0.26415092, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 5cf20d459d92743e0a9565dcd94116b4, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 505c6d77d4cb49b8813b5b9dc2615d8b, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -1115,6 +1115,95 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.3922367, y: 0.27642572, z: 0.41715062}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1471153718
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1471153722}
+  - component: {fileID: 1471153721}
+  - component: {fileID: 1471153720}
+  - component: {fileID: 1471153719}
+  m_Layer: 0
+  m_Name: Objectives
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1471153719
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1471153718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 283183ce837224888a39fcb05882cb8f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Objectives.ObjectivesHUD
+  panelOpacity: 0.3
+  panelWidth: 440
+  tallyHeight: 46
+  newGlowTime: 6
+  slideTime: 0.22
+--- !u!114 &1471153720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1471153718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84a216b13ae5b43b8824ed8bc2e35b70, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Objectives.ObjectiveTracker
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  selection: 1
+  startingObjectives: []
+  pool: {fileID: 11400000, guid: 2973a26c1297f412fb5708c414ee01a3, type: 2}
+  randomCount: 3
+  optionalCount: 1
+  avoidLastPicks: 1
+--- !u!114 &1471153721
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1471153718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b91ecbcc199f4492b9a91e820070131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Mirror::Mirror.NetworkIdentity
+  sceneId: 243247538
+  _assetId: 0
+  serverOnly: 0
+  visibility: 0
+  hasSpawned: 0
+--- !u!4 &1471153722
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1471153718}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1731811433
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1540,3 +1629,4 @@ SceneRoots:
   - {fileID: 109439697}
   - {fileID: 646349565}
   - {fileID: 945436620}
+  - {fileID: 1471153722}

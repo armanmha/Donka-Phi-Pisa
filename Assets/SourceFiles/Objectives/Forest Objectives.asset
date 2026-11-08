@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe875cfe1e22e4128836f74795d79bad, type: 3}
+  m_Name: Forest Objectives
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Objectives.ObjectivePool
+  objectives:
+  - id: keg
+    title: Bring the keg to the party
+    goal: 1
+    optional: 0
+    completeOn: keg:delivered
+    target: {fileID: 0}
+  - id: scavenger
+    title: Find what's on the list
+    goal: 4
+    optional: 0
+    completeOn: scavenger:found
+    target: {fileID: 0}
+  - id: bonfire
+    title: Light the bonfire
+    goal: 1
+    optional: 0
+    completeOn: bonfire:lit
+    target: {fileID: 0}
+  - id: candles
+    title: Light the candle circle
+    goal: 5
+    optional: 0
+    completeOn: candle:lit
+    target: {fileID: 0}
+  - id: pins
+    title: Find the pledge pins
+    goal: 5
+    optional: 0
+    completeOn: pin:found
+    target: {fileID: 0}
+  - id: rock
+    title: Paint the letters on the rock
+    goal: 1
+    optional: 0
+    completeOn: rock:painted
+    target: {fileID: 0}
+  - id: paddle
+    title: Find the pieces of the old paddle
+    goal: 3
+    optional: 0
+    completeOn: paddle_piece:found
+    target: {fileID: 0}
+  - id: cups
+    title: Collect the red cups
+    goal: 12
+    optional: 1
+    completeOn: cup:collected
+    target: {fileID: 0}
+  - id: jacket
+    title: Find the lost frat jacket
+    goal: 1
+    optional: 1
+    completeOn: jacket:found
+    target: {fileID: 0}

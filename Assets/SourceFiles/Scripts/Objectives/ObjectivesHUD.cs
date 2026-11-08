@@ -22,8 +22,10 @@ namespace DonkaPhiPisa.Objectives
         [Header("Look")]
         [Tooltip("How dark the board behind the list is (0 = none).")]
         [Range(0f, 1f)] public float panelOpacity = 0.3f;
-        [Tooltip("Width of the list at 1080p.")]
+        [Tooltip("Narrowest the list gets at 1080p. It widens to fit long orders.")]
         public float panelWidth = 440f;
+        [Tooltip("Widest the list may get, as a fraction of the screen width.")]
+        [Range(0.2f, 0.8f)] public float maxWidthFraction = 0.45f;
         [Tooltip("Height of the tally marks at 1080p.")]
         public float tallyHeight = 46f;
         [Tooltip("Seconds a new order glows with its NEW tag.")]
@@ -80,7 +82,7 @@ namespace DonkaPhiPisa.Objectives
         private static bool TabHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+            return Keybinds.Held(GameAction.PledgeCard);
 #else
             return Input.GetKey(KeyCode.Tab);
 #endif
@@ -94,7 +96,7 @@ namespace DonkaPhiPisa.Objectives
         {
             if (_tracker == null || _visible <= 0.001f) { LocalPanelBottom = -1f; return; }
             float s = HudTheme.Scale;
-            LocalPanelWidth = panelWidth * s;
+            LocalPanelWidth = PanelWidth(s);
             LocalPanelRight = Screen.width - Margin * s;
             LocalPanelBottom = Margin * s + ListHeight(s);
             float open = Mathf.SmoothStep(0f, 1f, _open);
@@ -125,7 +127,7 @@ namespace DonkaPhiPisa.Objectives
             if (open > 0.001f)
             {
                 GUI.color = new Color(1f, 1f, 1f, _visible * Mathf.Clamp01(open * 1.5f));
-                float w = panelWidth * s;
+                float w = PanelWidth(s);
                 float x = Screen.width - Margin * s - w + (1f - open) * (w + Margin * s);
                 DrawList(new Rect(x, Margin * s, w, 0f), s);
             }
@@ -259,6 +261,21 @@ namespace DonkaPhiPisa.Objectives
         {
             float x = Mathf.Sin(n * 12.9898f) * 43758.5453f;
             return x - Mathf.Floor(x);
+        }
+
+        /// <summary>Wide enough for the longest order (title + its count/distance), never narrower than panelWidth.</summary>
+        private float PanelWidth(float s)
+        {
+            float pad = 18f * s, valueW = 74f * s, gap = 18f * s;
+            GUIStyle titleStyle = HudTheme.Body(22f, TextAnchor.MiddleRight);
+            float widest = 0f;
+            foreach (ObjectiveState o in _tracker.objectives)
+            {
+                string title = o.optional ? "Optional: " + o.title : o.title;
+                widest = Mathf.Max(widest, HudTheme.Width(title, titleStyle));
+            }
+            float needed = pad + widest + 6f * s + gap + valueW + pad;
+            return Mathf.Clamp(needed, panelWidth * s, Mathf.Max(panelWidth * s, Screen.width * maxWidthFraction));
         }
 
         private float ListHeight(float s) =>

@@ -18,7 +18,7 @@ namespace DonkaPhiPisa.Objectives.EditorTools
             Selection.activeObject = tracker.gameObject;
             Debug.Log(existed
                 ? "[Objectives] This scene already has an Objective Tracker; selected it."
-                : "[Objectives] Added an Objective Tracker with sample orders. Edit them under Starting Objectives, then save the scene.");
+                : "[Objectives] Added an Objective Tracker. Use 'Use Tutorial Objectives' or 'Use Forest Objectives', or set it up by hand, then save the scene.");
         }
 
         /// <summary>
@@ -40,15 +40,93 @@ namespace DonkaPhiPisa.Objectives.EditorTools
             go.AddComponent<NetworkIdentity>();
             tracker = go.AddComponent<ObjectiveTracker>();
             go.AddComponent<ObjectivesHUD>();
-            tracker.startingObjectives = new[]
-            {
-                new ObjectiveDefinition { id = "keg", title = "Bring the keg to the party", goal = 1 },
-                new ObjectiveDefinition { id = "list", title = "Find what's on the list", goal = 4 },
-                new ObjectiveDefinition { id = "cups", title = "Collect the red cups", goal = 12, optional = true },
-            };
+            tracker.selection = ObjectiveSelection.Fixed;
+            tracker.startingObjectives = new ObjectiveDefinition[0];
             Undo.RegisterCreatedObjectUndo(go, "Add Objective Tracker");
             EditorSceneManager.MarkSceneDirty(scene);
             return tracker;
+        }
+
+        // ---------------- per-level presets ----------------
+
+        public const string ForestPoolPath = "Assets/SourceFiles/Objectives/Forest Objectives.asset";
+
+        [MenuItem("Tools/Donka Phi Pisa/Objectives/Use Tutorial Objectives (open scene)", priority = 20)]
+        public static void UseTutorialObjectivesMenu()
+        {
+            UseTutorialObjectives(SceneManager.GetActiveScene());
+            Debug.Log("[Objectives] This scene's order is now: drink your Fermented Donkey Juice. Save the scene.");
+        }
+
+        /// <summary>The tutorial: one fixed order, done when anyone drinks a Fermented Donkey Juice.</summary>
+        public static ObjectiveTracker UseTutorialObjectives(Scene scene)
+        {
+            ObjectiveTracker tracker = EnsureTracker(scene);
+            Undo.RecordObject(tracker, "Tutorial Objectives");
+            tracker.selection = ObjectiveSelection.Fixed;
+            tracker.pool = null;
+            tracker.startingObjectives = new[]
+            {
+                new ObjectiveDefinition
+                {
+                    id = "drink_juice",
+                    title = "Drink the Fermented Donkey Juice",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.Consume("fermented_donkey_juice"),
+                },
+            };
+            EditorUtility.SetDirty(tracker);
+            EditorSceneManager.MarkSceneDirty(scene);
+            return tracker;
+        }
+
+        [MenuItem("Tools/Donka Phi Pisa/Objectives/Use Forest Objectives (open scene)", priority = 21)]
+        public static void UseForestObjectivesMenu()
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            ObjectiveTracker tracker = EnsureTracker(scene);
+            Undo.RecordObject(tracker, "Forest Objectives");
+            tracker.selection = ObjectiveSelection.RandomFromPool;
+            tracker.pool = GetOrCreateForestPool();
+            tracker.randomCount = 3;
+            tracker.optionalCount = 1;
+            tracker.startingObjectives = new ObjectiveDefinition[0];
+            EditorUtility.SetDirty(tracker);
+            EditorSceneManager.MarkSceneDirty(scene);
+            Selection.activeObject = tracker.gameObject;
+            Debug.Log($"[Objectives] This scene now picks 3 random orders + 1 optional from {ForestPoolPath}, never repeating. Save the scene.");
+        }
+
+        /// <summary>The forest's objective pool (created with the objectives from the Level Objectives doc if missing).</summary>
+        public static ObjectivePool GetOrCreateForestPool()
+        {
+            ObjectivePool pool = AssetDatabase.LoadAssetAtPath<ObjectivePool>(ForestPoolPath);
+            if (pool != null) return pool;
+            EnsureFolder("Assets/SourceFiles/Objectives");
+            pool = ScriptableObject.CreateInstance<ObjectivePool>();
+            pool.objectives = new[]
+            {
+                new ObjectiveDefinition { id = "keg", title = "Bring the keg to the party", goal = 1, completeOn = ObjectiveEvents.KegDelivered },
+                new ObjectiveDefinition { id = "scavenger", title = "Find what's on the list", goal = 4, completeOn = ObjectiveEvents.ScavengerItemFound },
+                new ObjectiveDefinition { id = "bonfire", title = "Light the bonfire", goal = 1, completeOn = ObjectiveEvents.BonfireLit },
+                new ObjectiveDefinition { id = "candles", title = "Light the candle circle", goal = 5, completeOn = ObjectiveEvents.CandleLit },
+                new ObjectiveDefinition { id = "pins", title = "Find the pledge pins", goal = 5, completeOn = ObjectiveEvents.PledgePinFound },
+                new ObjectiveDefinition { id = "rock", title = "Paint the letters on the rock", goal = 1, completeOn = ObjectiveEvents.RockPainted },
+                new ObjectiveDefinition { id = "paddle", title = "Find the pieces of the old paddle", goal = 3, completeOn = ObjectiveEvents.PaddlePieceFound },
+                new ObjectiveDefinition { id = "cups", title = "Collect the red cups", goal = 12, optional = true, completeOn = ObjectiveEvents.RedCupCollected },
+                new ObjectiveDefinition { id = "jacket", title = "Find the lost frat jacket", goal = 1, optional = true, completeOn = ObjectiveEvents.JacketFound },
+            };
+            AssetDatabase.CreateAsset(pool, ForestPoolPath);
+            AssetDatabase.SaveAssets();
+            return pool;
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
         }
 
         private static ObjectiveTracker FindTracker(Scene scene)

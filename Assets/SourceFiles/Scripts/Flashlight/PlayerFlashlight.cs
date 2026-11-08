@@ -55,8 +55,8 @@ namespace DonkaPhiPisa.Flashlight
         [Range(0f, 1f)] public float flickerBelow = 0.12f;
 
         [Header("Beam")]
-        public float intensity = 14f;
-        public float range = 35f;
+        public float intensity = 24f;
+        public float range = 60f;
         [Range(10f, 120f)] public float spotAngle = 60f;
         public Color color = new Color(1f, 0.95f, 0.82f);
 
@@ -309,12 +309,12 @@ namespace DonkaPhiPisa.Flashlight
             if (!CanUse || IsDead) return;
             if (chargingAt != null)
             {
-                _inventory.TargetShowMessage("Your flashlight is on the charger. [E] Take it back");
+                _inventory.TargetShowMessage($"Your flashlight is on the charger. [{Keybinds.KeyName(GameAction.Interact)}] Take it back");
                 return;
             }
             if (!isOn && charge <= 0f)
             {
-                _inventory.TargetShowMessage("Battery's dead. [R] Swap in a battery or find a charging station");
+                _inventory.TargetShowMessage($"Battery's dead. [{Keybinds.KeyName(GameAction.Reload)}] Swap in a battery or find a charging station");
                 return;
             }
             isOn = !isOn;
@@ -653,7 +653,7 @@ namespace DonkaPhiPisa.Flashlight
             if (held != null && held.consumable) return false;
 
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Flashlight);
 #else
             return Input.GetKeyDown(KeyCode.F);
 #endif
@@ -662,7 +662,7 @@ namespace DonkaPhiPisa.Flashlight
         private static bool BatteryPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Reload);
 #else
             return Input.GetKeyDown(KeyCode.R);
 #endif

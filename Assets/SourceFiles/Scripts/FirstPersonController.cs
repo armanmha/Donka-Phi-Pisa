@@ -29,7 +29,7 @@ namespace StarterAssets
         public float MoveSpeed = 2.0f;
 
         [Tooltip("Sprint speed of the character in m/s")]
-        public float SprintSpeed = 5.335f;
+        public float SprintSpeed = 6.5f;
 
         [Tooltip("Acceleration and deceleration")]
         public float SpeedChangeRate = 10.0f;
@@ -322,7 +322,7 @@ namespace StarterAssets
         private void Crouch() {
             #if ENABLE_INPUT_SYSTEM
 
-            IsCrouching = !InputLocked && !DonkaPhiPisa.UI.PauseMenu.IsOpen && Keyboard.current != null && Keyboard.current.cKey.isPressed;
+            IsCrouching = !InputLocked && !DonkaPhiPisa.UI.PauseMenu.IsOpen && DonkaPhiPisa.UI.Keybinds.Held(DonkaPhiPisa.UI.GameAction.Crouch);
 
             #endif
 
