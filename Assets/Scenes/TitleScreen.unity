@@ -225,7 +225,7 @@ Terrain:
   serializedVersion: 6
   m_TerrainData: {fileID: 15600000, guid: b42ab538bda03c642aa21de3a0adf2c7, type: 2}
   m_TreeDistance: 5000
-  m_TreeBillboardDistance: 2000
+  m_TreeBillboardDistance: 430
   m_TreeCrossFadeLength: 5
   m_TreeMaximumFullLODCount: 50
   m_DetailObjectDistance: 80
@@ -944,6 +944,7 @@ GameObject:
   - component: {fileID: 600028289}
   - component: {fileID: 600028288}
   - component: {fileID: 600028287}
+  - component: {fileID: 600028290}
   m_Layer: 0
   m_Name: PorchLight
   m_TagString: Untagged
@@ -1060,6 +1061,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &600028290
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 600028286}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9178c7d2a0e9279409502b99517557c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.TitleScreen.LightThrob
+  period: 2.5
+  depth: 0.3
+  buzz: 0.08
+  buzzSpeed: 12
 --- !u!1 &604712593
 GameObject:
   m_ObjectHideFlags: 0
