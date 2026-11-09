@@ -11,25 +11,67 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     /// Tools > Donka Phi Pisa > Frat House > Scripted Frat Brother (Open Scene).
     /// No frat brother roams the house. Instead:
     ///  - the basement one waits in the hazing room and welcomes each pledge at the bottom of the stairs (a chug);
-    ///  - a second one stands in the pantry, just outside the doorway to the laundry room. The first time each pledge walks in,
-    ///    he jump scares them and it's push-ups. Afterwards he walks to the corner and stays there.
+    ///  - room brothers stand in a room. The first time each pledge walks in, he jump scares them and hazes them with
+    ///    his one minigame, then walks to the room's corner and stays there:
+    ///      pantry (just outside the laundry doorway)       push-ups
+    ///      upstairs bedroom 1, bathroom, bedroom 2          rock paper scissors
     /// The frat house Rebuild does this too. Safe to run more than once.
     /// </summary>
     public static class FratBrotherScriptedMenu
     {
-        private const string PantryBrotherName = "Frat brother (pantry)";
-        private const string PantryCornerName = "Frat brother corner (pantry)";
-        private const string PantryTrigger = "Frat brother push-ups (pantry)";
-        private const string OldTrigger = "Frat brother push-ups (laundry + pantry)";
+        private const int PushUps = 0, RockPaperScissors = 2; // minigame numbers (FratBrotherIntroTrigger.outcome)
+        private const float U = 3.2f;                         // upstairs floor height (house-local)
 
-        // the pantry: x 13-20, z 12-18 (the laundry room is through the door in its left wall, the kitchen through the front)
-        // just outside the laundry room's doorway (pantry side; the doorway is in the pantry's left wall, x 13, z 14-15.2)...
-        private static readonly Vector3 PantryStand = new Vector3(13.85f, 0f, 14.6f);
-        private const float PantryStandYaw = 147f;                                     // ...looking at the door you come in by from the kitchen
-        private static readonly Vector3 PantryCorner = new Vector3(19.1f, 0f, 12.7f);  // front-right corner, by the shelves
-        private const float PantryCornerYaw = -135f;                                   // looking back into the room
-        private static readonly Vector3 PantryTriggerCenter = new Vector3(16.5f, 1.2f, 15f);
-        private static readonly Vector3 PantryTriggerSize = new Vector3(6.4f, 2.4f, 5.4f);
+        /// <summary>A brother who waits in a room (house-local coordinates).</summary>
+        private struct RoomBrother
+        {
+            public string room;
+            public Vector3 stand; public float standYaw;   // where he waits, facing the way pledges come in
+            public Vector3 corner; public float cornerYaw; // where he goes after the minigame
+            public Vector3 zoneCenter, zoneSize;           // walking in here sets him off
+            public int minigame;
+        }
+
+        private static readonly RoomBrother[] Rooms =
+        {
+            // pantry (x 13-20, z 12-18): just outside the laundry doorway (left wall, z 14-15.2), looking at the kitchen door
+            new RoomBrother
+            {
+                room = "pantry", minigame = PushUps,
+                stand = new Vector3(13.85f, 0f, 14.6f), standYaw = 147f,
+                corner = new Vector3(19.1f, 0f, 12.7f), cornerYaw = -135f,
+                zoneCenter = new Vector3(16.5f, 1.2f, 15f), zoneSize = new Vector3(6.4f, 2.4f, 5.4f),
+            },
+            // upstairs bedroom 1 (x 0-7, z 12-18, door at x 2.7-3.7): between the beds and the desk, facing the door
+            new RoomBrother
+            {
+                room = "bedroom 1", minigame = RockPaperScissors,
+                stand = new Vector3(3.8f, U, 15.2f), standYaw = 180f,
+                corner = new Vector3(5.2f, U, 17.4f), cornerYaw = -160f,
+                zoneCenter = new Vector3(3.5f, U + 1.2f, 15.05f), zoneSize = new Vector3(6.4f, 2.4f, 5.5f),
+            },
+            // upstairs bathroom (x 7-13, z 12-18, door at x 7.3-8.2): in the middle, facing the door
+            new RoomBrother
+            {
+                room = "upstairs bathroom", minigame = RockPaperScissors,
+                stand = new Vector3(10f, U, 14.8f), standYaw = -141f,
+                corner = new Vector3(12.3f, U, 15.6f), cornerYaw = -128f,
+                zoneCenter = new Vector3(10f, U + 1.2f, 15.05f), zoneSize = new Vector3(5.4f, 2.4f, 5.5f),
+            },
+            // upstairs bedroom 2 (x 13-20, z 12-18, door at x 16-17): in the middle, facing the door
+            new RoomBrother
+            {
+                room = "bedroom 2", minigame = RockPaperScissors,
+                stand = new Vector3(16.5f, U, 15.2f), standYaw = 180f,
+                corner = new Vector3(14.0f, U, 17.4f), cornerYaw = 155f,
+                zoneCenter = new Vector3(16.5f, U + 1.2f, 15.05f), zoneSize = new Vector3(6.4f, 2.4f, 5.5f),
+            },
+        };
+
+        private static string BrotherName(RoomBrother r) => $"Frat brother ({r.room})";
+        private static string CornerName(RoomBrother r) => $"Frat brother corner ({r.room})";
+        private static string ZoneName(RoomBrother r) => $"Frat brother {(r.minigame == PushUps ? "push-ups" : "rock paper scissors")} ({r.room})";
+        private const string OldTrigger = "Frat brother push-ups (laundry + pantry)"; // an earlier version
 
         [MenuItem("Tools/Donka Phi Pisa/Frat House/Scripted Frat Brother (Open Scene)", priority = 10)]
         public static void ApplyToOpenScene()
@@ -47,19 +89,21 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             if (tutorial == null) tutorial = house.transform;
             UseScriptedBrother(tutorial);
             EditorSceneManager.MarkSceneDirty(scene);
-            Debug.Log("[FratBrother] No one roams the house now: the basement brother welcomes you at the stairs (chug), and a " +
-                      "brother in the pantry makes you do push-ups, then goes to the corner. Save the scene (Ctrl+S).");
+            Debug.Log("[FratBrother] No one roams the house now: basement stairs (chug), pantry (push-ups), and the three " +
+                      "upstairs rooms (rock paper scissors). Each goes to his corner afterwards. Save the scene (Ctrl+S).");
         }
 
-        /// <summary>Makes the frat brothers scripted-only and sets up the pantry one (house-local coordinates under <paramref name="tutorial"/>).</summary>
+        /// <summary>Makes the frat brothers scripted-only and (re)creates the room brothers under <paramref name="tutorial"/>.</summary>
         public static void UseScriptedBrother(Transform tutorial)
         {
             Scene scene = tutorial.gameObject.scene;
-            foreach (string name in new[] { PantryBrotherName, PantryCornerName, PantryTrigger, OldTrigger })
-            {
-                Transform old = tutorial.Find(name);
-                if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
-            }
+
+            // clear out the room brothers from a previous run
+            foreach (RoomBrother r in Rooms)
+                foreach (string name in new[] { BrotherName(r), CornerName(r), ZoneName(r) })
+                    RemoveChild(tutorial, name);
+            RemoveChild(tutorial, OldTrigger);
+            RemoveChild(tutorial, "Frat brother push-ups (pantry)");
 
             // every other brother (the basement one): doesn't roam, pops up behind you when called, walks back after
             foreach (GameObject root in scene.GetRootGameObjects())
@@ -72,36 +116,52 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 EditorUtility.SetDirty(brother);
             }
 
-            // the pantry brother: already in the room, goes for you from there, then to the corner
-            var pantry = (GameObject)PrefabUtility.InstantiatePrefab(FratBrotherSetupMenu.CreatePrefab(), scene);
-            Undo.RegisterCreatedObjectUndo(pantry, "Pantry frat brother");
-            pantry.name = PantryBrotherName;
-            pantry.transform.SetParent(tutorial, false);
-            pantry.transform.localPosition = PantryStand;
-            pantry.transform.localRotation = Quaternion.Euler(0f, PantryStandYaw, 0f);
+            GameObject prefab = FratBrotherSetupMenu.CreatePrefab();
+            foreach (RoomBrother r in Rooms) AddRoomBrother(tutorial, prefab, r);
+        }
 
-            var corner = new GameObject(PantryCornerName).transform;
-            Undo.RegisterCreatedObjectUndo(corner.gameObject, "Pantry corner");
+        private static void AddRoomBrother(Transform tutorial, GameObject prefab, RoomBrother r)
+        {
+            // he's already in the room and goes for you from where he stands, then to the corner
+            var brother = (GameObject)PrefabUtility.InstantiatePrefab(prefab, tutorial.gameObject.scene);
+            Undo.RegisterCreatedObjectUndo(brother, "Room frat brother");
+            brother.name = BrotherName(r);
+            brother.transform.SetParent(tutorial, false);
+            brother.transform.localPosition = r.stand;
+            brother.transform.localRotation = Quaternion.Euler(0f, r.standYaw, 0f);
+
+            var corner = new GameObject(CornerName(r)).transform;
+            Undo.RegisterCreatedObjectUndo(corner.gameObject, "Room corner");
             corner.SetParent(tutorial, false);
-            corner.localPosition = PantryCorner;
-            corner.localRotation = Quaternion.Euler(0f, PantryCornerYaw, 0f);
+            corner.localPosition = r.corner;
+            corner.localRotation = Quaternion.Euler(0f, r.cornerYaw, 0f);
 
-            FratBrotherNPC npc = pantry.GetComponent<FratBrotherNPC>();
+            FratBrotherNPC npc = brother.GetComponent<FratBrotherNPC>();
             npc.scriptedOnly = true;
             npc.appearBehindPlayer = false;
             npc.restSpot = corner;
             EditorUtility.SetDirty(npc);
 
-            // the first time each pledge walks into the pantry: push-ups, always
-            var go = new GameObject(PantryTrigger);
-            Undo.RegisterCreatedObjectUndo(go, "Push-ups trigger");
-            go.transform.SetParent(tutorial, false);
-            go.transform.localPosition = PantryTriggerCenter;
-            FratBrotherIntroTrigger trigger = go.AddComponent<FratBrotherIntroTrigger>();
-            trigger.size = PantryTriggerSize;
-            trigger.outcome = 0;
+            // the first time each pledge walks into the room: his minigame, always
+            var zone = new GameObject(ZoneName(r));
+            Undo.RegisterCreatedObjectUndo(zone, "Room trigger");
+            zone.transform.SetParent(tutorial, false);
+            zone.transform.localPosition = r.zoneCenter;
+            FratBrotherIntroTrigger trigger = zone.AddComponent<FratBrotherIntroTrigger>();
+            trigger.size = r.zoneSize;
+            trigger.outcome = r.minigame;
             trigger.oncePerPlayer = true;
             trigger.brother = npc;
+        }
+
+        private static void RemoveChild(Transform parent, string name)
+        {
+            Transform old = parent.Find(name);
+            while (old != null)
+            {
+                Undo.DestroyObjectImmediate(old.gameObject);
+                old = parent.Find(name);
+            }
         }
     }
 }
