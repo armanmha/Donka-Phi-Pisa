@@ -1007,6 +1007,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             var trigger = intro.gameObject.AddComponent<FratBrotherIntroTrigger>();
             trigger.size = new Vector3(6f, 2.4f, 3.6f);
             trigger.outcome = 1; // a welcome chug
+            trigger.unlocksFlashlight = true; // pledges start without a flashlight and get it here
             trigger.brother = brother.GetComponent<FratBrotherNPC>();
             FratBrotherScriptedMenu.UseScriptedBrother(p);
 

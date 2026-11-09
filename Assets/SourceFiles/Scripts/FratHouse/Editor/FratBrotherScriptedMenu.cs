@@ -116,6 +116,16 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 EditorUtility.SetDirty(brother);
             }
 
+            // the basement welcome is where pledges get their flashlight (they start the level without one)
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (FratBrotherIntroTrigger intro in root.GetComponentsInChildren<FratBrotherIntroTrigger>(true))
+            {
+                if (!intro.name.Contains("basement")) continue;
+                Undo.RecordObject(intro, "Flashlight unlock");
+                intro.unlocksFlashlight = true;
+                EditorUtility.SetDirty(intro);
+            }
+
             GameObject prefab = FratBrotherSetupMenu.CreatePrefab();
             foreach (RoomBrother r in Rooms) AddRoomBrother(tutorial, prefab, r);
         }
