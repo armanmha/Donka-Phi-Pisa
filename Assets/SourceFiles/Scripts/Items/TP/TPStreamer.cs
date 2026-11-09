@@ -14,8 +14,8 @@ namespace DonkaPhiPisa.Items
 
     /// <summary>
     /// The paper trail a thrown TP roll leaves. Every few centimetres of travel the server adds a point: where the
-    /// roll is, and where that bit of paper will land (straight down onto the level; bits that touch a TP target stay
-    /// hanging on it). Every game then animates each bit falling from where it left the roll to where it rests, so
+    /// roll is, and where that bit of paper will land (straight down onto the level; where the roll hit a TP target,
+    /// over the top of the target, see ServerCatchOn). Every game then animates each bit falling from where it left the roll to where it rests, so
     /// the paper falls as it comes off the roll instead of hanging in the air. Same data for everyone, late joiners too.
     ///
     /// To keep the paper from cutting through things, the server adds extra points where the trail goes over an
@@ -78,18 +78,28 @@ namespace DonkaPhiPisa.Items
         [Server]
         public void ServerAddPoint(Vector3 p) => AddPoint(p);
 
-        private void AddPoint(Vector3 p)
+        /// <summary>
+        /// Server: the roll hit <paramref name="target"/> at <paramref name="contact"/>. The paper there gets caught
+        /// over the target's top (the donkey head, the fan blades) and hangs down from it, instead of falling to the floor.
+        /// </summary>
+        [Server]
+        public void ServerCatchOn(Vector3 contact, Collider target)
+        {
+            if (settled || target == null) return;
+            Bounds b = target.bounds;
+            // straight above where it hit, kept a bit inside the edges so the ray lands on the top, not past it
+            float x = Mathf.Clamp(contact.x, b.min.x + 0.05f, b.max.x - 0.05f);
+            float z = Mathf.Clamp(contact.z, b.min.z + 0.05f, b.max.z - 0.05f);
+            AddPoint(contact, new Vector3(x, b.max.y + 0.05f, z));
+        }
+
+        /// <summary>Adds a bit of paper that leaves the roll at <paramref name="p"/> and falls from <paramref name="dropFrom"/> (default: straight down from p).</summary>
+        private void AddPoint(Vector3 p, Vector3? dropFrom = null)
         {
             if (settled) return;
             if (_rng == null) _rng = new System.Random(seed);
-            bool pinned = TPTarget.IsOn(p, 0.3f);
-            var next = new TPTrailPoint { from = p, rest = pinned ? p : RestPoint(p), time = NetworkTime.time };
-
-            if (points.Count > 0 && !pinned)
-            {
-                TPTrailPoint prev = points[points.Count - 1];
-                if (!TPTarget.IsOn(prev.from, 0.3f)) AddDrapePoints(prev, next);
-            }
+            var next = new TPTrailPoint { from = p, rest = RestPoint(dropFrom ?? p), time = NetworkTime.time };
+            if (points.Count > 0) AddDrapePoints(points[points.Count - 1], next);
             points.Add(next);
         }
 
@@ -148,11 +158,10 @@ namespace DonkaPhiPisa.Items
                 Vector3 top = new Vector3(edge.x, high.y, edge.z);
                 Vector3 bend = top + outward * 0.02f;                                   // just past the edge, still at the top
                 Vector3 bottom = new Vector3(bend.x, low.y, bend.z) + outward * 0.02f;  // hangs straight down
-                if (!CastStatic(bend + Vector3.up * 0.02f, Vector3.down, bend.y - low.y - 0.01f, out _)) // the drop is clear
-                {
-                    Vector3[] drape = aHigh ? new[] { top, bend, bottom } : new[] { bottom, bend, top };
-                    foreach (Vector3 d in drape) points.Add(new TPTrailPoint { from = FallFrom(d, b), rest = d, time = b.time });
-                }
+                if (CastStatic(bend + Vector3.up * 0.02f, Vector3.down, bend.y - low.y - 0.01f, out _))
+                    bottom = RestPoint(bend + outward * 0.02f); // something under the edge (a stool, a box): land on that
+                Vector3[] drape = aHigh ? new[] { top, bend, bottom } : new[] { bottom, bend, top };
+                foreach (Vector3 d in drape) points.Add(new TPTrailPoint { from = FallFrom(d, b), rest = d, time = b.time });
                 return;
             }
 

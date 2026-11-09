@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Items
         private Rigidbody _body;
         private TPStreamer _streamer;
         private readonly HashSet<TPTarget> _hitTargets = new HashSet<TPTarget>();
+        private readonly HashSet<TPTarget> _caughtOn = new HashSet<TPTarget>();
 
         private void Awake() => _body = GetComponent<Rigidbody>();
 
@@ -101,6 +102,11 @@ namespace DonkaPhiPisa.Items
         {
             if (!isServer || !_armed || _done || IsThrower(collision)) return;
             _groundedUntil = Time.time + 0.15f;
+
+            // hit a TP target (the donkey head, the fan): paper gets caught over it and hangs down
+            TPTarget target = collision.collider.GetComponentInParent<TPTarget>();
+            if (target != null && _streamer != null && _paperUsed < paperLength && _caughtOn.Add(target))
+                _streamer.ServerCatchOn(collision.GetContact(0).point, collision.collider);
             if (_landed) return;
 
             _landed = true;
