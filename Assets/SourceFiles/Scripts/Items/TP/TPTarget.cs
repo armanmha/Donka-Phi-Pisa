@@ -61,6 +61,14 @@ namespace DonkaPhiPisa.Items
             return best;
         }
 
+        /// <summary>True if <paramref name="point"/> is within <paramref name="margin"/> of any target (paper there stays hanging on it).</summary>
+        public static bool IsOn(Vector3 point, float margin)
+        {
+            foreach (TPTarget t in All)
+                if (t != null && t.DistanceTo(point) <= margin) return true;
+            return false;
+        }
+
         /// <summary>Server: a roll landed on it. Returns the message for the thrower ("" if it was already hit).</summary>
         public string ServerOnHit()
         {

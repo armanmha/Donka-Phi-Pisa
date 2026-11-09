@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DonkaPhiPisa.Inventory;
 using DonkaPhiPisa.NPC;
 using DonkaPhiPisa.Objectives;
@@ -7,32 +8,49 @@ using UnityEngine;
 namespace DonkaPhiPisa.Items
 {
     /// <summary>
-    /// A thrown roll of toilet paper. On the server, the first thing it hits after being thrown is where it "lands":
-    /// it makes a noise NPCs can hear (NoiseEvents), counts as a hit if it's near a TPTarget, leaves a trail of
-    /// unrolled TP there (TPStreamer, stays for the rest of the game) and is used up.
-    /// A roll that's only dropped or sitting in the scene is a normal pickup.
+    /// A thrown roll of toilet paper that unspools as it goes. From the moment it leaves your hand it pays out a
+    /// paper trail (TPStreamer): a tail behind it in the air, then a strip along the floor as it lands and rolls.
+    /// When it stops (or runs out of paper) the whole strip drops and settles over whatever it flew across, and
+    /// hangs off any TP target it hit. The empty roll is used up.
+    ///
+    /// Server side: the first thing it hits makes a noise NPCs can hear (NoiseEvents); passing close to a TPTarget
+    /// counts as a hit. A roll that's only dropped or sitting in the scene is a normal pickup.
     /// Lives on the TP Roll's world prefab next to WorldItem (Tools > Donka Phi Pisa > Items > TP Roll).
     /// </summary>
     [RequireComponent(typeof(WorldItem))]
     public class TPRoll : NetworkBehaviour, IThrownItem
     {
-        [Tooltip("The unrolled TP left where it lands (needs TPStreamer + NetworkIdentity, registered with the NetworkManager).")]
+        [Tooltip("The paper trail it leaves (needs TPStreamer + NetworkIdentity, registered with the NetworkManager).")]
         public GameObject streamerPrefab;
+
+        [Tooltip("Metres of paper on a roll. Once it's all out the roll keeps going but leaves nothing.")]
+        public float paperLength = 9f;
+
+        [Tooltip("A trail point every this many metres. Smaller = smoother trail, more network traffic.")]
+        public float pointSpacing = 0.15f;
+
+        [Tooltip("How hard the unspooling paper slows the roll down while it's rolling on the ground (per second).")]
+        public float unspoolDrag = 0.9f;
 
         [Tooltip("How far away NPCs hear it land (m).")]
         public float noiseRange = 12f;
 
-        [Tooltip("If it somehow never hits anything (thrown off the map), it lands anyway after this many seconds.")]
-        public float maxFlightTime = 6f;
+        [Tooltip("It's done once it has been this slow (m/s) for a moment, or after Max Lifetime.")]
+        public float restSpeed = 0.25f;
+        public float maxLifetime = 10f;
 
-        private bool _armed, _landed;
+        private bool _armed, _landed, _done;
         private GameObject _thrower;
         private Transform _throwerRoot;
-        private float _thrownAt;
-        private Vector3 _lastVelocity;
+        private float _thrownAt, _stillFor, _groundedUntil, _paperUsed;
+        private Vector3 _lastPoint;
         private Rigidbody _body;
+        private TPStreamer _streamer;
+        private readonly HashSet<TPTarget> _hitTargets = new HashSet<TPTarget>();
 
         private void Awake() => _body = GetComponent<Rigidbody>();
+
+        private Vector3 Center => _body != null ? _body.worldCenterOfMass : transform.position;
 
         [Server]
         public void ServerOnThrown(GameObject thrower)
@@ -42,41 +60,90 @@ namespace DonkaPhiPisa.Items
             NetworkIdentity id = thrower != null ? thrower.GetComponentInParent<NetworkIdentity>() : null;
             _throwerRoot = id != null ? id.transform : thrower != null ? thrower.transform.root : null;
             _thrownAt = Time.time;
+
+            _lastPoint = Center;
+            if (streamerPrefab != null) _streamer = TPStreamer.ServerBegin(streamerPrefab, _lastPoint, gameObject);
         }
 
         private void FixedUpdate()
         {
-            if (!isServer || !_armed || _landed) return;
-            if (_body != null && _body.linearVelocity.sqrMagnitude > 0.01f) _lastVelocity = _body.linearVelocity;
-            if (Time.time - _thrownAt > maxFlightTime) Land(transform.position, Vector3.up);
+            if (!isServer || !_armed || _done) return;
+            Vector3 pos = Center;
+
+            // pay out paper as it travels
+            if (_paperUsed < paperLength)
+            {
+                float d = Vector3.Distance(pos, _lastPoint);
+                if (d >= pointSpacing)
+                {
+                    if (_streamer != null) _streamer.ServerAddPoint(pos);
+                    _paperUsed += d;
+                    _lastPoint = pos;
+                    CheckTargets(pos);
+                }
+            }
+
+            // rolling on the floor: the paper unspooling holds it back, so it rolls to a stop instead of forever
+            bool grounded = Time.time < _groundedUntil;
+            if (grounded && _body != null && !_body.isKinematic)
+            {
+                float keep = Mathf.Clamp01(1f - unspoolDrag * Time.fixedDeltaTime);
+                Vector3 v = _body.linearVelocity;
+                _body.linearVelocity = new Vector3(v.x * keep, v.y, v.z * keep);
+            }
+
+            float speed = _body != null ? _body.linearVelocity.magnitude : 0f;
+            _stillFor = _landed && speed < restSpeed ? _stillFor + Time.fixedDeltaTime : 0f;
+            if (_stillFor > 0.4f || Time.time - _thrownAt > maxLifetime) Finish();
         }
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (!isServer || !_armed || _landed) return;
-            if (_throwerRoot != null && collision.transform.IsChildOf(_throwerRoot)) return; // left the hand, brushed our own body
+            if (!isServer || !_armed || _done || IsThrower(collision)) return;
+            _groundedUntil = Time.time + 0.15f;
+            if (_landed) return;
+
+            _landed = true;
             ContactPoint contact = collision.GetContact(0);
-            Land(contact.point, contact.normal);
+            NoiseEvents.ServerMake(contact.point, noiseRange, _thrower);
+            CheckTargets(contact.point);
+        }
+
+        private void OnCollisionStay(Collision collision)
+        {
+            if (isServer && _armed && !IsThrower(collision)) _groundedUntil = Time.time + 0.15f;
+        }
+
+        private bool IsThrower(Collision c) => _throwerRoot != null && c.transform.IsChildOf(_throwerRoot);
+
+        [Server]
+        private void CheckTargets(Vector3 point)
+        {
+            TPTarget target = TPTarget.FindHit(point);
+            if (target == null || !_hitTargets.Add(target)) return;
+            string message = target.ServerOnHit();
+            if (!string.IsNullOrEmpty(message) && _thrower != null && _thrower.TryGetComponent(out PlayerInventory inventory))
+                inventory.TargetShowMessage(message);
         }
 
         [Server]
-        private void Land(Vector3 point, Vector3 normal)
+        private void Finish()
         {
-            _landed = true;
-
-            NoiseEvents.ServerMake(point, noiseRange, _thrower);
-            ObjectiveTracker.ServerReport(ObjectiveEvents.TPThrown);
-
-            TPTarget target = TPTarget.FindHit(point);
-            if (target != null)
+            if (_done) return;
+            _done = true;
+            if (_streamer != null)
             {
-                string message = target.ServerOnHit();
-                if (!string.IsNullOrEmpty(message) && _thrower != null && _thrower.TryGetComponent(out PlayerInventory inventory))
-                    inventory.TargetShowMessage(message);
+                if (_paperUsed < paperLength) _streamer.ServerAddPoint(Center);
+                _streamer.ServerSettle();
             }
+            ObjectiveTracker.ServerReport(ObjectiveEvents.TPThrown);
+            NetworkServer.Destroy(gameObject); // the empty roll is used up (grab another from the pack)
+        }
 
-            if (streamerPrefab != null) TPStreamer.ServerSpawn(streamerPrefab, point, normal, _lastVelocity, target != null);
-            NetworkServer.Destroy(gameObject); // the roll is used up (grab another from the pack)
+        private void OnDestroy()
+        {
+            // picked up mid-roll, or the game ended: let the trail it already left settle
+            if (_streamer != null && !_streamer.settled && NetworkServer.active) _streamer.ServerSettle();
         }
     }
 }

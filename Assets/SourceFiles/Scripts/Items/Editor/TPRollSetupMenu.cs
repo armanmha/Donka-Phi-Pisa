@@ -96,7 +96,7 @@ namespace DonkaPhiPisa.Items.EditorTools
                 item = ScriptableObject.CreateInstance<ItemData>();
                 item.itemId = ItemId;
                 item.displayName = ItemName;
-                item.description = "Toilet paper. Throw it at things. It unrolls where it lands and makes noise.";
+                item.description = "Toilet paper. Throw it at things. It unspools as it flies and rolls, and makes noise where it lands.";
                 AssetDatabase.CreateAsset(item, assetPath);
             }
             item.maxStack = 3;
@@ -106,7 +106,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             item.maxThrowSpeed = 12f;
             item.chargeTime = 0.8f;
             item.throwArc = 0.2f;
-            item.throwSpin = 4f;
+            item.throwSpin = -10f; // topspin: it lands and keeps rolling forward, unspooling
             item.throwVerb = "Throw";
             item.showLandingMarker = true;
             if (item.worldPrefab == null || AssetDatabase.LoadAssetAtPath<GameObject>(DroppedPath) == null)
@@ -114,7 +114,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             EditorUtility.SetDirty(item);
 
             DonkaPhiPisa.Inventory.EditorTools.ItemPhysicsSetupMenu.AddPhysics(DroppedPath, null);
-            SetRollStreamer(streamer);
+            UpdateRollPrefab(streamer);
 
             if (AssetDatabase.LoadAssetAtPath<GameObject>(PackPath) == null) BuildPack();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(DonkeyHeadPath) == null) BuildDonkeyHead();
@@ -156,20 +156,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             GameObject model = RollModel(root.transform, Vector3.zero);
             model.name = "Model";
 
-            // a box is enough: it doesn't need to roll, it unrolls where it lands
-            BoxCollider solid = root.AddComponent<BoxCollider>();
-            solid.center = new Vector3(0f, RollHeight * 0.5f, 0f);
-            solid.size = new Vector3(RollDiameter, RollHeight, RollDiameter);
-
-            // easier to aim at with E
-            SphereCollider grab = root.AddComponent<SphereCollider>();
-            grab.isTrigger = true;
-            grab.center = new Vector3(0f, RollHeight * 0.5f, 0f);
-            grab.radius = 0.13f;
-
-            Rigidbody body = root.AddComponent<Rigidbody>();
-            body.linearDamping = 0.25f; // paper: a bit of air drag
-            body.angularDamping = 0.5f;
+            root.AddComponent<Rigidbody>(); // colliders, damping and the lying-down pose: UpdateRollPrefab
 
             WorldItem worldItem = root.AddComponent<WorldItem>(); // also adds NetworkIdentity
             worldItem.item = item;
@@ -182,12 +169,45 @@ namespace DonkaPhiPisa.Items.EditorTools
             return prefab;
         }
 
-        private static void SetRollStreamer(GameObject streamer)
+        /// <summary>
+        /// Brings the roll's world prefab up to date (also fixes ones made by older versions of this menu):
+        /// lying on its side so it rolls forward, a round collider, and a little grip so it rolls instead of sliding.
+        /// </summary>
+        private static void UpdateRollPrefab(GameObject streamer)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(DroppedPath);
             if (root == null) return;
             try
             {
+                float r = RollDiameter * 0.5f;
+
+                // lying on its side, axis along X: the throw's spin (around the player's right) rolls it forward
+                Transform model = root.transform.Find("Model");
+                if (model != null)
+                {
+                    model.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    model.localPosition = new Vector3(RollHeight * 0.5f, r, 0f); // keeps its middle at (0, r, 0)
+                }
+
+                // old versions had a box: swap it for a ball-shaped collider so it rolls
+                foreach (BoxCollider box in root.GetComponents<BoxCollider>()) Object.DestroyImmediate(box, true);
+                SphereCollider solid = null, grab = null;
+                foreach (SphereCollider c in root.GetComponents<SphereCollider>())
+                    if (c.isTrigger) grab = c; else solid = c;
+                if (solid == null) solid = root.AddComponent<SphereCollider>();
+                solid.center = new Vector3(0f, r, 0f);
+                solid.radius = r;
+                solid.sharedMaterial = GetGrip();
+                if (grab == null) { grab = root.AddComponent<SphereCollider>(); grab.isTrigger = true; } // easier to aim at with E
+                grab.center = new Vector3(0f, r, 0f);
+                grab.radius = 0.13f;
+
+                Rigidbody body = root.GetComponent<Rigidbody>();
+                if (body == null) body = root.AddComponent<Rigidbody>();
+                body.linearDamping = 0.2f;   // paper: a bit of air drag
+                body.angularDamping = 0.3f;  // rolls freely; TPRoll's unspool drag is what stops it
+                body.maxAngularVelocity = 60f;
+
                 TPRoll roll = root.GetComponent<TPRoll>();
                 if (roll == null) roll = root.AddComponent<TPRoll>(); // (not ??: Unity's fake-null objects)
                 roll.streamerPrefab = streamer;
@@ -197,6 +217,25 @@ namespace DonkaPhiPisa.Items.EditorTools
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        private static PhysicsMaterial GetGrip()
+        {
+            EnsureFolder(MaterialsFolder);
+            string path = $"{MaterialsFolder}/TP_Roll_Grip.physicMaterial";
+            PhysicsMaterial m = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (m == null)
+            {
+                m = new PhysicsMaterial("TP roll grip");
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.bounciness = 0.15f;     // a soft thud, a small hop
+            m.dynamicFriction = 0.7f; // grips the floor, so the spin turns into rolling
+            m.staticFriction = 0.8f;
+            m.bounceCombine = PhysicsMaterialCombine.Average;
+            m.frictionCombine = PhysicsMaterialCombine.Maximum;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         private static GameObject BuildStreamer()

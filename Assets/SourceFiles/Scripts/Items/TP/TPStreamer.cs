@@ -5,9 +5,11 @@ using UnityEngine;
 namespace DonkaPhiPisa.Items
 {
     /// <summary>
-    /// The unrolled TP a thrown roll leaves behind: a paper ribbon that hangs from whatever it hit and trails along
-    /// the floor in the direction it was flying. The server spawns it; every game builds the same ribbon from the
-    /// synced numbers (same seed = same wiggles), so it matches for everyone, including late joiners.
+    /// The paper trail a thrown TP roll leaves. While the roll is moving, the server adds a point along its path
+    /// every few centimetres (synced to everyone), and each game draws a paper ribbon through them up to where the
+    /// roll is right now, so you see a tail streaming behind it. When the roll stops, the server works out where
+    /// each bit of paper comes to rest (straight down onto whatever is under it, except bits that touched a TP
+    /// target, which stay hanging on it) and everyone animates the strip falling into place.
     /// It stays for the rest of the game (later: trail markers in the forest). Only the newest
     /// <see cref="MaxInScene"/> are kept so a TP war can't tank the frame rate.
     /// </summary>
@@ -15,31 +17,32 @@ namespace DonkaPhiPisa.Items
     {
         public const int MaxInScene = 60;
 
-        [SyncVar] public Vector3 direction = Vector3.forward;
-        [SyncVar] public Vector3 surfaceNormal = Vector3.up;
-        [SyncVar] public float length = 2.5f;
+        /// <summary>World-space path: where the roll went while flying/rolling; after settling, where the paper rests.</summary>
+        public readonly SyncList<Vector3> points = new SyncList<Vector3>();
+        [SyncVar] public bool settled;
+        [SyncVar] public GameObject roll; // the roll still paying out paper (the ribbon reaches up to it)
         [SyncVar] public int seed = 1;
 
         [Tooltip("Paper material (two-sided). Set by the TP Roll setup menu.")]
         public Material paper;
         [Tooltip("Width of the paper ribbon (m). A real roll is ~0.1.")]
         public float width = 0.1f;
+        [Tooltip("Seconds the strip takes to fall into place once the roll stops.")]
+        public float settleTime = 0.6f;
 
-        private const float Step = 0.18f;
         private static readonly Queue<TPStreamer> ServerSpawned = new Queue<TPStreamer>();
         private readonly RaycastHit[] _hits = new RaycastHit[16];
 
-        /// <summary>Server: leave unrolled TP at <paramref name="point"/>.</summary>
-        [Server]
-        public static void ServerSpawn(GameObject prefab, Vector3 point, Vector3 normal, Vector3 velocity, bool onTarget)
+        // ---------------- server ----------------
+
+        /// <summary>Server: start a trail at <paramref name="start"/> that follows <paramref name="rollObject"/>.</summary>
+        public static TPStreamer ServerBegin(GameObject prefab, Vector3 start, GameObject rollObject)
         {
-            GameObject go = Instantiate(prefab, point + normal * 0.02f, Quaternion.identity);
-            if (!go.TryGetComponent(out TPStreamer s)) { Destroy(go); return; }
-            Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
-            s.direction = flat.sqrMagnitude > 0.0001f ? flat.normalized : Random.insideUnitCircle.normalized.ToXZ();
-            s.surfaceNormal = normal;
-            s.length = onTarget ? 3.4f : Random.Range(1.6f, 3f); // TPing the target leaves a good long drape
+            GameObject go = Instantiate(prefab, start, Quaternion.identity);
+            if (!go.TryGetComponent(out TPStreamer s)) { Destroy(go); return null; }
             s.seed = Random.Range(1, int.MaxValue);
+            s.roll = rollObject;
+            s.points.Add(start);
             NetworkServer.Spawn(go);
 
             ServerSpawned.Enqueue(s);
@@ -48,86 +51,121 @@ namespace DonkaPhiPisa.Items
                 TPStreamer old = ServerSpawned.Dequeue();
                 if (old != null) NetworkServer.Destroy(old.gameObject);
             }
+            return s;
         }
 
-        public override void OnStartClient() => Build();
-
-        private void Build()
+        [Server]
+        public void ServerAddPoint(Vector3 p)
         {
-            var rng = new System.Random(seed);
-            Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
-            var points = new List<Vector3>();
-            Vector3 p = transform.position;
-            float budget = length;
+            if (!settled) points.Add(p);
+        }
 
-            // hit a wall or something up high: hang down from it first (pushed off a wall so it doesn't clip in)
-            bool wall = Mathf.Abs(surfaceNormal.y) < 0.5f;
-            if (wall) p += surfaceNormal.normalized * 0.03f;
-            float ground = CastDown(p + Vector3.up * 0.05f, 8f, out float g) ? g : p.y;
-            points.Add(p);
-            if (p.y - ground > 0.2f)
+        /// <summary>Server: the roll stopped. Drop every point onto what's under it (or leave it on a TP target).</summary>
+        [Server]
+        public void ServerSettle()
+        {
+            if (settled) return;
+            var rng = new System.Random(seed);
+            for (int i = 0; i < points.Count; i++)
             {
-                float phase = (float)rng.NextDouble() * 6.28f;
-                Vector3 drift = wall ? surfaceNormal.normalized : dir; // swings out a little as it falls
-                while (p.y - ground > Step && budget > 0f)
-                {
-                    float sway = Mathf.Sin(phase + points.Count * 0.9f) * 0.03f;
-                    p += Vector3.down * Step + drift * 0.015f + Vector3.Cross(Vector3.up, dir) * sway * 0.3f;
-                    points.Add(p);
-                    budget -= Step;
-                }
-                p.y = ground + 0.004f;
-                points.Add(p);
-                if (wall) dir = Vector3.ProjectOnPlane(surfaceNormal, Vector3.up).sqrMagnitude > 0.01f
-                    ? Vector3.ProjectOnPlane(surfaceNormal, Vector3.up).normalized : dir; // spills away from the wall
+                Vector3 p = points[i];
+                if (TPTarget.IsOn(p, 0.3f)) continue; // caught on the donkey head / fan / photo: hangs there
+                if (CastStatic(p + Vector3.up * 0.05f, Vector3.down, 12f, out RaycastHit hit))
+                    points[i] = hit.point + Vector3.up * (0.004f + (float)rng.NextDouble() * 0.008f); // a little crumpled
+            }
+            roll = null;
+            settled = true;
+        }
+
+        private void Update()
+        {
+            // the roll vanished without finishing (someone picked it up): settle what's there
+            if (isServer && !settled && roll == null && points.Count > 0) ServerSettle();
+            if (isClient) UpdateRibbon();
+        }
+
+        // ---------------- client: drawing ----------------
+
+        private Mesh _mesh;
+        private readonly List<Vector3> _shown = new List<Vector3>();
+        private Vector3[] _fallFrom;
+        private float _settleStart = -1f;
+        private bool _drawnSettled, _done;
+
+        public override void OnStartClient()
+        {
+            _drawnSettled = settled; // joined late: already lying where it landed, no falling animation
+            _done = false;
+        }
+
+        private void UpdateRibbon()
+        {
+            if (_done) return;
+
+            if (settled && !_drawnSettled)
+            {
+                // just settled: animate from where it was drawn to where it rests
+                _drawnSettled = true;
+                _fallFrom = _shown.ToArray();
+                _settleStart = Time.time;
+            }
+
+            _shown.Clear();
+            if (settled && _settleStart >= 0f && _fallFrom != null && _fallFrom.Length >= points.Count)
+            {
+                float t = Mathf.Clamp01((Time.time - _settleStart) / Mathf.Max(0.01f, settleTime));
+                float fall = t * t; // speeds up like it's falling
+                for (int i = 0; i < points.Count; i++) _shown.Add(Vector3.Lerp(_fallFrom[i], points[i], fall));
+                if (t >= 1f) _settleStart = -1f;
             }
             else
             {
-                p.y = ground + 0.004f;
-                points[0] = p;
+                for (int i = 0; i < points.Count; i++) _shown.Add(points[i]);
+                if (!settled && roll != null) _shown.Add(roll.transform.position); // reaches the roll, live
             }
 
-            // then trail along the floor, following bumps, stopping at walls
-            budget = Mathf.Max(budget, 0.8f);
-            float wiggle = (float)rng.NextDouble() * 6.28f;
-            while (budget > 0f)
-            {
-                float turn = Mathf.Sin(wiggle + points.Count * 0.7f) * 0.25f;
-                Vector3 stepDir = Quaternion.Euler(0f, turn * Mathf.Rad2Deg * 0.5f, 0f) * dir;
-                if (CastStatic(p + Vector3.up * 0.05f, stepDir, Step, out _)) break; // wall
-                Vector3 next = p + stepDir * Step;
-                if (!CastDown(next + Vector3.up * 0.4f, 1.2f, out float y)) break; // edge of something: stop
-                next.y = y + 0.004f + (float)rng.NextDouble() * 0.006f; // a little crumpled
-                points.Add(next);
-                p = next;
-                budget -= Step;
-            }
-
-            if (points.Count >= 2) MakeRibbon(points, dir, rng);
+            BuildMesh(_shown);
+            if (settled && _settleStart < 0f) _done = true; // final shape: stop rebuilding
         }
 
-        private void MakeRibbon(List<Vector3> points, Vector3 dir, System.Random rng)
+        private void BuildMesh(List<Vector3> pts)
         {
-            var go = new GameObject("Paper");
-            go.transform.SetParent(transform, false); // local identity: vertices below are in this object's space
+            if (pts.Count < 2) return;
+            if (_mesh == null)
+            {
+                _mesh = new Mesh { name = "TP ribbon" };
+                _mesh.MarkDynamic();
+                var go = new GameObject("Paper");
+                go.transform.SetParent(transform, false); // vertices below are in this object's space
+                go.AddComponent<MeshFilter>().sharedMesh = _mesh;
+                MeshRenderer r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = paper;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
 
-            int n = points.Count;
+            int n = pts.Count;
             var verts = new Vector3[n * 2];
             var uvs = new Vector2[n * 2];
             var tris = new int[(n - 1) * 6];
+            var rng = new System.Random(seed); // same twist every rebuild, so it doesn't flicker
+            Vector3 lastSide = Vector3.right;
             float along = 0f;
             for (int i = 0; i < n; i++)
             {
-                Vector3 fwd = (i < n - 1 ? points[i + 1] - points[i] : points[i] - points[i - 1]);
-                if (fwd.sqrMagnitude < 1e-6f) fwd = dir;
+                Vector3 fwd = i < n - 1 ? pts[i + 1] - pts[i] : pts[i] - pts[i - 1];
                 Vector3 side = Vector3.Cross(Vector3.up, fwd);
-                if (side.sqrMagnitude < 1e-4f) side = Vector3.Cross(Vector3.up, dir); // hanging straight down
-                side = Quaternion.AngleAxis(((float)rng.NextDouble() - 0.5f) * 20f, fwd.normalized) * side.normalized;
-                Vector3 local = transform.InverseTransformPoint(points[i]);
+                // hanging straight down: keep the previous width direction so the ribbon doesn't flip
+                side = side.sqrMagnitude < 1e-5f ? lastSide : side.normalized;
+                if (Vector3.Dot(side, lastSide) < 0f && i > 0) side = -side;
+                lastSide = side;
+                float twist = ((float)rng.NextDouble() - 0.5f) * (settled ? 15f : 50f); // flutters more in the air
+                if (fwd.sqrMagnitude > 1e-6f) side = Quaternion.AngleAxis(twist, fwd.normalized) * side;
+
+                Vector3 local = transform.InverseTransformPoint(pts[i]);
                 Vector3 half = transform.InverseTransformVector(side * (width * 0.5f));
                 verts[i * 2] = local - half;
                 verts[i * 2 + 1] = local + half;
-                if (i > 0) along += Vector3.Distance(points[i], points[i - 1]);
+                if (i > 0) along += Vector3.Distance(pts[i], pts[i - 1]);
                 uvs[i * 2] = new Vector2(0f, along / width);
                 uvs[i * 2 + 1] = new Vector2(1f, along / width);
             }
@@ -138,28 +176,15 @@ namespace DonkaPhiPisa.Items
                 tris[t + 3] = v + 1; tris[t + 4] = v + 2; tris[t + 5] = v + 3;
             }
 
-            var mesh = new Mesh { name = "TP ribbon" };
-            mesh.vertices = verts;
-            mesh.uv = uvs;
-            mesh.triangles = tris;
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            MeshRenderer r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = paper;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _mesh.Clear();
+            _mesh.vertices = verts;
+            _mesh.uv = uvs;
+            _mesh.triangles = tris;
+            _mesh.RecalculateNormals();
+            _mesh.RecalculateBounds();
         }
 
-        // ---------------- raycasts against the level only (not players, items or other TP) ----------------
-
-        private bool CastDown(Vector3 from, float distance, out float y)
-        {
-            y = 0f;
-            if (!CastStatic(from, Vector3.down, distance, out RaycastHit hit)) return false;
-            y = hit.point.y;
-            return true;
-        }
+        // ---------------- raycasts against the level only (not players, items or rolls) ----------------
 
         private bool CastStatic(Vector3 from, Vector3 dir, float distance, out RaycastHit best)
         {
@@ -168,7 +193,7 @@ namespace DonkaPhiPisa.Items
             float bestDistance = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
-                if (_hits[i].collider.GetComponentInParent<NetworkIdentity>() != null) continue; // players, items, rolls
+                if (_hits[i].collider.GetComponentInParent<NetworkIdentity>() != null) continue;
                 if (_hits[i].distance < bestDistance) { bestDistance = _hits[i].distance; best = _hits[i]; }
             }
             return bestDistance < float.MaxValue;
@@ -176,13 +201,7 @@ namespace DonkaPhiPisa.Items
 
         private void OnDestroy()
         {
-            MeshFilter f = GetComponentInChildren<MeshFilter>();
-            if (f != null && f.sharedMesh != null) Destroy(f.sharedMesh);
+            if (_mesh != null) Destroy(_mesh);
         }
-    }
-
-    internal static class VectorExtensions
-    {
-        public static Vector3 ToXZ(this Vector2 v) => new Vector3(v.x, 0f, v.y);
     }
 }
