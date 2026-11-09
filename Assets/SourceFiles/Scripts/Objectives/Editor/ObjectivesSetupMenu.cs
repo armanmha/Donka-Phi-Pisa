@@ -93,6 +93,20 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                     optional = true,
                     completeOn = ObjectiveEvents.TPBonus,
                 },
+                new ObjectiveDefinition
+                {
+                    id = "find_key",
+                    title = "Find the hidden basement key on the second floor",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.PickUp("basement_key"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "unlock_basement",
+                    title = "Unlock the basement door",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.DoorUnlocked("basement"),
+                },
             };
             ObjectivesHUD hud = tracker.GetComponent<ObjectivesHUD>();
             if (hud != null)

@@ -545,7 +545,8 @@ namespace DonkaPhiPisa.Items.EditorTools
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             foreach (TutorialGate gate in root.GetComponentsInChildren<TutorialGate>(true))
-                SetUpGate(gate);
+                if (gate.GetComponent<KeyLock>() == null && !gate.name.StartsWith("Stairwell door")) // the basement door needs the key
+                    SetUpGate(gate);
         }
 
         public static void SetUpGate(TutorialGate gate)

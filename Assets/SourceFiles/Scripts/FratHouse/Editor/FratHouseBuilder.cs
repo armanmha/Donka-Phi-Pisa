@@ -118,6 +118,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             BasketballSetupMenu.CreateItemAndPrefab();
             PingPongBallSetupMenu.RegisterWithNetworkManager(); // creates it too
             TPRollSetupMenu.SetUp(); // TP roll, its pack and the kitchen TP targets
+            BasementKeySetupMenu.SetUp(); // the basement key (upstairs, behind the bar)
 
             // house-local (0,0,0) = front-left corner; centred on the world origin
             var rootGo = new GameObject(RootName);
@@ -246,7 +247,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(door, "Frame side", new Vector3(-0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
             Box(door, "Frame side", new Vector3(0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
 
-            // the stairwell door stays shut until the donkey head in the kitchen is TP'd (TutorialGate)
+            // the stairwell (basement) door stays locked until someone brings the key from behind the upstairs bar
             Transform gate = Group(g, "Stairwell door (tutorial gate)", new Vector3(3f, G, 12f));
             Transform hinge = Group(gate, "Hinge", Vector3.zero);
             Box(hinge, "Door", new Vector3(0.6f, DoorHeight * 0.5f, 0f), new Vector3(1.18f, DoorHeight, 0.05f), "DarkWood");
@@ -255,7 +256,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(hinge, "Padlock", new Vector3(1.0f, 1.25f, -0.06f), new Vector3(0.08f, 0.1f, 0.04f), "Metal", false);
             TutorialGate tutorialGate = gate.gameObject.AddComponent<TutorialGate>();
             tutorialGate.hinge = hinge;
-            TPRollSetupMenu.SetUpGate(tutorialGate);
+            BasementKeySetupMenu.SetUpBasementDoor(tutorialGate);
 
             // interior
             WallZ(g, "Living | foyer", 7f, 0f, 12f, G, Ceil, IntT, "WallPaint", null, 0, Arch(3f, 7f));
@@ -989,6 +990,9 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
             // the TP pack, the mounted donkey head and the bonus targets (ceiling fan, composite) in the kitchen
             TPRollSetupMenu.PlaceInFratHouse(p);
+
+            // the basement key, hidden on the floor behind the upstairs bar
+            BasementKeySetupMenu.PlaceInFratHouse(p);
 
             // the frat brother waits in the hazing room and welcomes each pledge at the bottom of the stairs
             GameObject brotherPrefab = FratBrotherSetupMenu.CreatePrefab();
