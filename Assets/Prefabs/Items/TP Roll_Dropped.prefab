@@ -189,7 +189,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5309919257376734834}
-  - component: {fileID: 5315915323766380995}
   - component: {fileID: 4332519358413773630}
   - component: {fileID: 4180570846360314122}
   - component: {fileID: 4769178526708919690}
@@ -197,6 +196,7 @@ GameObject:
   - component: {fileID: 158056672044491205}
   - component: {fileID: 2140918486939250687}
   - component: {fileID: 8605887344686586618}
+  - component: {fileID: 545375944021146220}
   m_Layer: 0
   m_Name: TP Roll_Dropped
   m_TagString: Untagged
@@ -220,27 +220,6 @@ Transform:
   - {fileID: 2991247061816970790}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &5315915323766380995
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1573369584330200974}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.11, y: 0.1, z: 0.11}
-  m_Center: {x: 0, y: 0.05, z: 0}
 --- !u!135 &4332519358413773630
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -261,7 +240,7 @@ SphereCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Radius: 0.13
-  m_Center: {x: 0, y: 0.05, z: 0}
+  m_Center: {x: 0, y: 0.055, z: 0}
 --- !u!54 &4180570846360314122
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -271,8 +250,8 @@ Rigidbody:
   m_GameObject: {fileID: 1573369584330200974}
   serializedVersion: 5
   m_Mass: 1
-  m_LinearDamping: 0.25
-  m_AngularDamping: 0.5
+  m_LinearDamping: 0.2
+  m_AngularDamping: 0.3
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
@@ -339,8 +318,12 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   streamerPrefab: {fileID: 359368981020952091, guid: d5255916454979a4896b0331f6c49bf6, type: 3}
+  paperLength: 9
+  pointSpacing: 0.15
+  unspoolDrag: 0.9
   noiseRange: 12
-  maxFlightTime: 6
+  restSpeed: 0.25
+  maxLifetime: 10
 --- !u!114 &2140918486939250687
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -388,6 +371,27 @@ MonoBehaviour:
   rotationSensitivity: 0.01
   positionPrecision: 0.01
   scalePrecision: 0.01
+--- !u!135 &545375944021146220
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1573369584330200974}
+  m_Material: {fileID: 13400000, guid: 2f35b5031ce589f4f9d17a27abfcaa34, type: 2}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.055
+  m_Center: {x: 0, y: 0.055, z: 0}
 --- !u!1 &4458658131777500217
 GameObject:
   m_ObjectHideFlags: 0
@@ -412,8 +416,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4458658131777500217}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
+  m_LocalPosition: {x: 0.05, y: 0.055, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

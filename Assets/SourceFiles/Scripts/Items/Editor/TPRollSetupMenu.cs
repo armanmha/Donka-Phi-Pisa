@@ -72,8 +72,8 @@ namespace DonkaPhiPisa.Items.EditorTools
             DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             Selection.activeGameObject = group.gameObject;
-            Debug.Log("[TP] Added the TP pack, donkey head, ceiling fan and composite to the kitchen, and switched the tutorial " +
-                      "orders to TP. The stairwell door now opens once the donkey head is TP'd. Save the scene (Ctrl+S).");
+            Debug.Log("[TP] Added the TP pack, donkey head, ceiling fan and composite to the kitchen and switched the tutorial " +
+                      "orders to TP. Save the scene (Ctrl+S).");
         }
 
         // =====================================================================
@@ -118,6 +118,7 @@ namespace DonkaPhiPisa.Items.EditorTools
 
             if (AssetDatabase.LoadAssetAtPath<GameObject>(PackPath) == null) BuildPack();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(DonkeyHeadPath) == null) BuildDonkeyHead();
+            FitDonkeyHeadColliders();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(FanPath) == null) BuildCeilingFan();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(CompositePath) == null) BuildComposite();
 
@@ -306,10 +307,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             Prim(t, PrimitiveType.Cube, "Mane", new Vector3(0f, 0.17f, 0.17f), new Vector3(0.05f, 0.08f, 0.22f), dark, false)
                 .transform.localRotation = Quaternion.Euler(-25f, 0f, 0f);
 
-            // one solid box so thrown rolls hit it
-            BoxCollider c = root.AddComponent<BoxCollider>();
-            c.center = new Vector3(0f, 0.02f, 0.3f);
-            c.size = new Vector3(0.55f, 0.75f, 0.6f);
+            // colliders: FitDonkeyHeadColliders (shaped like the head, so TP drapes on it, not on an invisible box)
 
             TPTarget target = root.AddComponent<TPTarget>();
             target.targetId = "donkey_head";
@@ -319,6 +317,51 @@ namespace DonkaPhiPisa.Items.EditorTools
 
             PrefabUtility.SaveAsPrefabAsset(root, DonkeyHeadPath);
             Object.DestroyImmediate(root);
+        }
+
+        /// <summary>
+        /// Gives the donkey head colliders that follow its shape (plaque, neck, head, muzzle) instead of one big box,
+        /// so paper caught on it lies on the head itself. Also fixes heads made by older versions of this menu.
+        /// The hit area for the objective is separate (TPTarget.hitRadius), so it's still easy to hit.
+        /// </summary>
+        private static void FitDonkeyHeadColliders()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(DonkeyHeadPath);
+            if (root == null) return;
+            try
+            {
+                foreach (Collider old in root.GetComponents<Collider>()) Object.DestroyImmediate(old, true);
+                Transform oldHead = root.transform.Find("Head collider");
+                if (oldHead != null) Object.DestroyImmediate(oldHead.gameObject, true);
+
+                BoxCollider plaque = root.AddComponent<BoxCollider>();
+                plaque.center = new Vector3(0f, 0f, 0.025f);
+                plaque.size = new Vector3(0.55f, 0.7f, 0.05f);
+
+                SphereCollider neck = root.AddComponent<SphereCollider>();
+                neck.center = new Vector3(0f, -0.06f, 0.14f);
+                neck.radius = 0.14f;
+
+                SphereCollider muzzle = root.AddComponent<SphereCollider>();
+                muzzle.center = new Vector3(0f, -0.08f, 0.48f);
+                muzzle.radius = 0.1f;
+
+                // the head is a long egg tipped nose-down: a capsule turned the same way
+                var headGo = new GameObject("Head collider");
+                headGo.transform.SetParent(root.transform, false);
+                headGo.transform.localPosition = new Vector3(0f, 0.02f, 0.3f);
+                headGo.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
+                CapsuleCollider head = headGo.AddComponent<CapsuleCollider>();
+                head.direction = 2; // along Z
+                head.radius = 0.135f;
+                head.height = 0.42f;
+
+                PrefabUtility.SaveAsPrefabAsset(root, DonkeyHeadPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
         }
 
         /// <summary>A cheap ceiling fan; pivot at the ceiling mount (hangs down). Bonus target.</summary>

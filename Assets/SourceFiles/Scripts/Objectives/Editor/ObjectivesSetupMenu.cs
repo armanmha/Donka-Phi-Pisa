@@ -88,12 +88,19 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                 new ObjectiveDefinition
                 {
                     id = "tp_bonus",
-                    title = "Bonus: TP the ceiling fan and the composite",
+                    title = "TP the ceiling fan and the composite", // the HUD adds "Optional: "
                     goal = 2,
                     optional = true,
                     completeOn = ObjectiveEvents.TPBonus,
                 },
             };
+            ObjectivesHUD hud = tracker.GetComponent<ObjectivesHUD>();
+            if (hud != null)
+            {
+                Undo.RecordObject(hud, "Tutorial Objectives");
+                hud.showLeaveLine = false; // the tutorial isn't about leaving yet
+                EditorUtility.SetDirty(hud);
+            }
             EditorUtility.SetDirty(tracker);
             EditorSceneManager.MarkSceneDirty(scene);
             return tracker;

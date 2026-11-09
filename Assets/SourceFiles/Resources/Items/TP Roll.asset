@@ -24,7 +24,7 @@ MonoBehaviour:
   maxThrowSpeed: 12
   chargeTime: 0.8
   throwArc: 0.2
-  throwSpin: 4
+  throwSpin: -10
   throwVerb: Throw
   showLandingMarker: 1
   consumable: 0
