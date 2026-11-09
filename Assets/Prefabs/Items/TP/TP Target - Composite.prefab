@@ -1257,7 +1257,7 @@ MonoBehaviour:
   targetId: composite
   hitRadius: 0.4
   bonus: 1
-  hitMessage: TPing the composite. Bold.
+  hitMessage: 
 --- !u!1 &7248097237739556460
 GameObject:
   m_ObjectHideFlags: 0
