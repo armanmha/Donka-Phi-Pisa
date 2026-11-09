@@ -91295,42 +91295,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Sound.AmbientSoundscape
   loops:
-  - name: Forest night
-    clip: {fileID: 8300000, guid: d0cf47f23fb81487c8f08f43ca90e4bc, type: 3}
-    volume: 0.5
-  - name: Night insects
-    clip: {fileID: 8300000, guid: 262a66cbdb59f49c7898daa5e3b3c67d, type: 3}
-    volume: 0.3
-  - name: Wind in the grass
-    clip: {fileID: 8300000, guid: 8ef488e54e5984293adcc581e5625075, type: 3}
-    volume: 0.3
   - name: Low drone
     clip: {fileID: 8300000, guid: b5c4b4f7a6ce7469199a61b6267dccdb, type: 3}
-    volume: 0.2
+    volume: 0.15
   fadeInTime: 4
   randomSounds:
-  - name: Owl
-    clip: {fileID: 8300000, guid: 43ac3470d2d7e45c1b65361c69952a5f, type: 3}
-    volume: 0.6
-    weight: 1
-  - name: Owl call
-    clip: {fileID: 8300000, guid: 79117ff1fb9ba455893d7251cc271119, type: 3}
-    volume: 0.5
-    weight: 0.6
-  - name: Twig snap
-    clip: {fileID: 8300000, guid: 44c4e2c6213184679ad875b7e7374f42, type: 3}
-    volume: 0.8
-    weight: 1.5
   - name: Distant knocking
     clip: {fileID: 8300000, guid: 416d8af99fe354b45989c6b39d90804d, type: 3}
-    volume: 0.6
-    weight: 0.4
+    volume: 0.5
+    weight: 1
   - name: Dread swell
     clip: {fileID: 8300000, guid: b87265822c77c4e5e98ef609b4c94cd4, type: 3}
-    volume: 0.4
-    weight: 0.2
-  interval: {x: 8, y: 25}
-  distance: {x: 12, y: 35}
+    volume: 0.35
+    weight: 0.5
+  interval: {x: 20, y: 45}
+  distance: {x: 6, y: 18}
   pitchVariation: 0.08
   masterVolume: 1
 --- !u!4 &764590695
