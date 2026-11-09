@@ -86,12 +86,20 @@ namespace DonkaPhiPisa.Items
         public void ServerCatchOn(Vector3 contact, Collider target)
         {
             if (settled || target == null) return;
+            // the whole target (all its colliders: plaque, head, muzzle...), not just the piece it touched
             Bounds b = target.bounds;
+            TPTarget owner = target.GetComponentInParent<TPTarget>();
+            if (owner != null)
+                foreach (Collider c in owner.GetComponentsInChildren<Collider>())
+                    if (!c.isTrigger) b.Encapsulate(c.bounds);
             // straight above where it hit, kept a bit inside the edges so the ray lands on the top, not past it
-            float x = Mathf.Clamp(contact.x, b.min.x + 0.05f, b.max.x - 0.05f);
-            float z = Mathf.Clamp(contact.z, b.min.z + 0.05f, b.max.z - 0.05f);
+            float x = ClampInside(contact.x, b.min.x, b.max.x, 0.05f);
+            float z = ClampInside(contact.z, b.min.z, b.max.z, 0.05f);
             AddPoint(contact, new Vector3(x, b.max.y + 0.05f, z));
         }
+
+        private static float ClampInside(float v, float min, float max, float margin) =>
+            max - min > margin * 2f ? Mathf.Clamp(v, min + margin, max - margin) : (min + max) * 0.5f;
 
         /// <summary>Adds a bit of paper that leaves the roll at <paramref name="p"/> and falls from <paramref name="dropFrom"/> (default: straight down from p).</summary>
         private void AddPoint(Vector3 p, Vector3? dropFrom = null)
@@ -140,28 +148,7 @@ namespace DonkaPhiPisa.Items
             float dy = b.rest.y - a.rest.y;
             if (Mathf.Abs(dy) >= 0.05f)
             {
-                // a step: find the edge between the high surface and the low one
-                bool aHigh = dy < 0f;
-                Vector3 high = aHigh ? a.rest : b.rest, low = aHigh ? b.rest : a.rest;
-                float onHigh = 0f, offHigh = 1f; // fraction of the way from high to low
-                for (int i = 0; i < 7; i++)
-                {
-                    float t = (onHigh + offHigh) * 0.5f;
-                    Vector3 s = Vector3.Lerp(high, low, t);
-                    s.y = high.y + 0.03f;
-                    if (CastStatic(s, Vector3.down, 0.1f, out _)) onHigh = t; else offHigh = t;
-                }
-                Vector3 flat = low - high;
-                flat.y = 0f;
-                Vector3 outward = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.zero;
-                Vector3 edge = Vector3.Lerp(high, low, onHigh);
-                Vector3 top = new Vector3(edge.x, high.y, edge.z);
-                Vector3 bend = top + outward * 0.02f;                                   // just past the edge, still at the top
-                Vector3 bottom = new Vector3(bend.x, low.y, bend.z) + outward * 0.02f;  // hangs straight down
-                if (CastStatic(bend + Vector3.up * 0.02f, Vector3.down, bend.y - low.y - 0.01f, out _))
-                    bottom = RestPoint(bend + outward * 0.02f); // something under the edge (a stool, a box): land on that
-                Vector3[] drape = aHigh ? new[] { top, bend, bottom } : new[] { bottom, bend, top };
-                foreach (Vector3 d in drape) points.Add(new TPTrailPoint { from = FallFrom(d, b), rest = d, time = b.time });
+                AddFoldOver(a, b, dy < 0f);
                 return;
             }
 
@@ -174,6 +161,67 @@ namespace DonkaPhiPisa.Items
                 Vector3 over = RestPoint(new Vector3(mid.x, Mathf.Max(a.from.y, b.from.y, mid.y + 0.5f), mid.z));
                 points.Add(new TPTrailPoint { from = FallFrom(over, b), rest = over, time = b.time });
             }
+        }
+
+        private const float ProfileStep = 0.025f;
+        private readonly List<Vector3> _drape = new List<Vector3>();
+
+        /// <summary>
+        /// Paper going from a higher surface (the counter, the top of the donkey head) down to a lower one (the floor).
+        /// Walks outward from the high point in small steps, looking straight down each time: while there's still
+        /// something up there, the paper lies on it (following curves like the head, not cutting through them); at the
+        /// first spot where nothing is in the way all the way down, it folds over and hangs straight down from there.
+        /// That spot is the object's outline seen from above, so the hanging part never goes through the object.
+        /// </summary>
+        private void AddFoldOver(TPTrailPoint a, TPTrailPoint b, bool aHigh)
+        {
+            Vector3 high = aHigh ? a.rest : b.rest, low = aHigh ? b.rest : a.rest;
+            Vector3 flat = low - high;
+            flat.y = 0f;
+            float distance = flat.magnitude;
+            // the low point is right under the high one: pick the way it was travelling
+            Vector3 dir = distance > 0.01f ? flat / distance : Flat(b.from - a.from);
+            float castFrom = high.y + 0.45f; // above, to see surfaces that rise (the head curves up, the ears stick up)
+
+            _drape.Clear();
+            Vector3 lastOn = high;
+            bool hangs = false;
+            Vector3 dropAt = default, floor = default;
+            // keep walking past the low point if needed (low point tucked under the object): up to 0.8 m further
+            for (float d = ProfileStep; d <= distance + 0.8f; d += ProfileStep)
+            {
+                Vector3 s = high + dir * d;
+                if (!CastStatic(new Vector3(s.x, castFrom, s.z), Vector3.down, 12f, out RaycastHit hit)) return; // a hole: leave it
+                if (hit.point.y > low.y + 0.04f)
+                {
+                    // still on the object: the paper lies on its surface
+                    Vector3 on = hit.point + Vector3.up * Lift;
+                    if (_drape.Count == 0 || Vector3.Distance(on, _drape[_drape.Count - 1]) > 0.05f) _drape.Add(on);
+                    lastOn = on;
+                    continue;
+                }
+                hangs = true;
+                dropAt = s;
+                floor = hit.point + Vector3.up * Lift;
+                break;
+            }
+            if (!hangs) return;
+            // the drop spot must be out in the open, not inside a wall the walk went into
+            Vector3 edgeAir = lastOn + Vector3.up * 0.02f;
+            Vector3 toDrop = new Vector3(dropAt.x, edgeAir.y, dropAt.z) - edgeAir;
+            if (toDrop.sqrMagnitude > 1e-6f && CastStatic(edgeAir, toDrop.normalized, toDrop.magnitude + 0.02f, out _)) return;
+
+            if (_drape.Count == 0 || _drape[_drape.Count - 1] != lastOn) _drape.Add(lastOn);
+            _drape.Add(new Vector3(dropAt.x, lastOn.y, dropAt.z)); // folds over the outline...
+            _drape.Add(floor);                                       // ...and hangs straight down
+            if (!aHigh) _drape.Reverse();
+            foreach (Vector3 d in _drape) points.Add(new TPTrailPoint { from = FallFrom(d, b), rest = d, time = b.time });
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward;
         }
 
         /// <summary>Extra points start falling from the height the roll was at, like the rest of the paper.</summary>

@@ -338,9 +338,11 @@ namespace DonkaPhiPisa.Items.EditorTools
                 plaque.center = new Vector3(0f, 0f, 0.025f);
                 plaque.size = new Vector3(0.55f, 0.7f, 0.05f);
 
-                SphereCollider neck = root.AddComponent<SphereCollider>();
+                CapsuleCollider neck = root.AddComponent<CapsuleCollider>(); // a tall egg, like the neck model
+                neck.direction = 1; // along Y
                 neck.center = new Vector3(0f, -0.06f, 0.14f);
-                neck.radius = 0.14f;
+                neck.radius = 0.13f;
+                neck.height = 0.38f;
 
                 SphereCollider muzzle = root.AddComponent<SphereCollider>();
                 muzzle.center = new Vector3(0f, -0.08f, 0.48f);
@@ -355,6 +357,15 @@ namespace DonkaPhiPisa.Items.EditorTools
                 head.direction = 2; // along Z
                 head.radius = 0.135f;
                 head.height = 0.42f;
+
+                // the ears and mane stick up off the head: paper should catch on them, not pass through
+                foreach (Transform child in root.transform)
+                {
+                    if (child.name != "Ear" && child.name != "Mane") continue;
+                    foreach (Collider old in child.GetComponents<Collider>()) Object.DestroyImmediate(old, true);
+                    if (child.name == "Ear") child.gameObject.AddComponent<CapsuleCollider>(); // fits the capsule model
+                    else child.gameObject.AddComponent<BoxCollider>();
+                }
 
                 PrefabUtility.SaveAsPrefabAsset(root, DonkeyHeadPath);
             }
