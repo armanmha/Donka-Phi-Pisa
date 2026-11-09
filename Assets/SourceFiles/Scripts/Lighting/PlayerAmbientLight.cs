@@ -20,7 +20,7 @@ namespace DonkaPhiPisa.Lighting
     public class PlayerAmbientLight : MonoBehaviour
     {
         // defaults, used when the scene has no AmbientLightSettings
-        public const float DefaultIntensity = 1.1f;
+        public const float DefaultIntensity = 0.8f;
         public const float DefaultRange = 6f;
         public static readonly Color DefaultColor = new Color(0.72f, 0.78f, 0.9f); // faint, cold moonlight
         public static readonly Vector3 DefaultOffset = new Vector3(0f, 0.35f, -0.15f); // a little above and behind the eyes
