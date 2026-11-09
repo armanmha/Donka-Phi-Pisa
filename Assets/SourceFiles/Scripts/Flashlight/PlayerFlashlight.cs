@@ -16,7 +16,10 @@ namespace DonkaPhiPisa.Flashlight
     /// The player's flashlight (issue #33). By default it's a built-in tool every player always has
     /// (no hotbar slot, can't be dropped):
     ///   F = turn it on / off,  R = swap in a Battery from your inventory (full charge).
-    /// F still drinks/eats when a consumable is selected in the hotbar (PlayerConsumer), so it doesn't toggle then.
+    /// F also drinks: while you're holding a drink (or being made to chug one), a quick TAP of F is the flashlight
+    /// and HOLDING F is the drink, so both always work.
+    /// In the frat house tutorial the flashlight is locked until the frat brother's basement welcome
+    /// (FratBrotherIntroTrigger with Unlocks Flashlight); everywhere else it's yours from the start.
     /// Untick "builtInTool" to require holding the Flashlight item instead.
     ///
     /// Switching on raises the flashlight into view and the beam clicks on once it's up;
@@ -125,6 +128,9 @@ namespace DonkaPhiPisa.Flashlight
         /// <summary>The RechargeStation this player's flashlight is plugged into, or null (synced).</summary>
         [SyncVar] public NetworkIdentity chargingAt;
 
+        /// <summary>False until this player is allowed a flashlight (tutorial: after the basement welcome). Synced.</summary>
+        [SyncVar] public bool unlocked = true;
+
         // owner's look pitch, so other players see the beam aimed up/down too (the camera tilt itself isn't synced)
         [SyncVar] private float _pitch;
 
@@ -154,6 +160,7 @@ namespace DonkaPhiPisa.Flashlight
         {
             get
             {
+                if (!unlocked) return false;
                 if (builtInTool) return true;
                 ItemData held = _inventory != null ? _inventory.SelectedItem : null;
                 return held != null && held.itemId == flashlightItemId;
@@ -161,7 +168,7 @@ namespace DonkaPhiPisa.Flashlight
         }
 
         /// <summary>Does this player own a flashlight at all? (used by RechargeStation)</summary>
-        public bool HasFlashlight => builtInTool || (_inventory != null && _inventory.Has(flashlightItemId));
+        public bool HasFlashlight => unlocked && (builtInTool || (_inventory != null && _inventory.Has(flashlightItemId)));
 
         public bool IsDead => _health != null && _health.isDead;
 
@@ -184,7 +191,21 @@ namespace DonkaPhiPisa.Flashlight
             CreateRig();
         }
 
-        public override void OnStartServer() => ServerFlashlights.Add(this);
+        public override void OnStartServer()
+        {
+            ServerFlashlights.Add(this);
+            // a level that hands out the flashlight later (the frat house tutorial) starts you without one
+            if (DonkaPhiPisa.FratHouse.FratBrotherIntroTrigger.AnyUnlocksFlashlight) unlocked = false;
+        }
+
+        /// <summary>Server: this player gets their flashlight (e.g. after the frat brother's basement welcome).</summary>
+        [Server]
+        public void ServerUnlock()
+        {
+            if (unlocked) return;
+            unlocked = true;
+            _inventory.TargetShowMessage("You've got a flashlight now");
+        }
 
         public override void OnStopServer() => ServerFlashlights.Remove(this);
 
@@ -303,10 +324,21 @@ namespace DonkaPhiPisa.Flashlight
 
         // ---------------- client -> server ----------------
 
+        /// <summary>In a frat brother's jump scare or minigame (F and R are minigame keys then, not the flashlight).</summary>
+        private bool BeingHazed
+        {
+            get
+            {
+                if (_hazing == null) _hazing = GetComponent<DonkaPhiPisa.NPC.PlayerHazing>();
+                return _hazing != null && _hazing.state != DonkaPhiPisa.NPC.HazeState.None;
+            }
+        }
+        private DonkaPhiPisa.NPC.PlayerHazing _hazing;
+
         [Command]
         private void CmdToggle()
         {
-            if (!CanUse || IsDead) return;
+            if (!CanUse || IsDead || BeingHazed) return;
             if (chargingAt != null)
             {
                 _inventory.TargetShowMessage($"Your flashlight is on the charger. [{Keybinds.KeyName(GameAction.Interact)}] Take it back");
@@ -323,7 +355,7 @@ namespace DonkaPhiPisa.Flashlight
         [Command]
         private void CmdSwapBattery()
         {
-            if (!HasFlashlight || IsDead) return;
+            if (!HasFlashlight || IsDead || BeingHazed) return;
             if (charge >= 0.99f)
             {
                 _inventory.TargetShowMessage("Battery is already full");
@@ -355,9 +387,9 @@ namespace DonkaPhiPisa.Flashlight
             if (isServer) ServerUpdate();
             if (!isLocalPlayer) return;
 
-            if (PauseMenu.IsOpen) { SendPitch(); return; }
+            if (PauseMenu.IsOpen || BeingHazed) { _fDownAt = -1f; SendPitch(); return; } // no flashlight during a scare or minigame
 
-            if (CanUse && TogglePressed())
+            if (CanUse && ToggleTriggered())
             {
                 // a dead battery just clicks (the server will refuse to turn it on)
                 if (!isOn && charge <= 0f) Play(deadClickSound != null ? deadClickSound : clickOffSound != null ? clickOffSound : clickSound);
@@ -469,6 +501,7 @@ namespace DonkaPhiPisa.Flashlight
         private void OnGUI()
         {
             if (!isLocalPlayer || !CanUse || IsDead) return;
+            if (!BeingHazed) DrawHint();
 
             // full size while the light is on or charging; a little smaller and fainter while it's off
             if (Event.current.type == EventType.Repaint)
@@ -646,17 +679,70 @@ namespace DonkaPhiPisa.Flashlight
 
         // ---------------- input ----------------
 
-        private bool TogglePressed()
-        {
-            // F belongs to PlayerConsumer while a consumable is selected (hold F to drink)
-            ItemData held = _inventory.SelectedItem;
-            if (held != null && held.consumable) return false;
+        [Tooltip("While F also drinks: a press shorter than this (seconds) is the flashlight, longer is the drink.")]
+        public float tapTime = 0.25f;
+        private float _fDownAt = -1f;
 
+        /// <summary>
+        /// Should the flashlight toggle this frame? Normally on pressing F. While F is also the drink key (holding a
+        /// drink, or a frat brother making you chug one), only a quick tap toggles it, so holding F to drink doesn't.
+        /// </summary>
+        private bool ToggleTriggered()
+        {
+            if (!FSharedWithDrink) { _fDownAt = -1f; return FPressed(); }
+            if (FPressed()) _fDownAt = Time.time;
+            if (_fDownAt >= 0f && FReleased())
+            {
+                bool tap = Time.time - _fDownAt < tapTime;
+                _fDownAt = -1f;
+                return tap;
+            }
+            return false;
+        }
+
+        /// <summary>Is F also drinking right now? (a drink selected in the hotbar, or being made to chug one)</summary>
+        private bool FSharedWithDrink
+        {
+            get
+            {
+                ItemData held = _inventory.SelectedItem;
+                if (held != null && held.consumable) return true;
+                if (_forcedDrink == null) _forcedDrink = GetComponent<DonkaPhiPisa.NPC.PlayerForcedDrink>();
+                return _forcedDrink != null && _forcedDrink.mustDrink;
+            }
+        }
+        private DonkaPhiPisa.NPC.PlayerForcedDrink _forcedDrink;
+
+        private static bool FPressed()
+        {
 #if ENABLE_INPUT_SYSTEM
             return Keybinds.Pressed(GameAction.Flashlight);
 #else
             return Input.GetKeyDown(KeyCode.F);
 #endif
+        }
+
+        private static bool FReleased()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keybinds.Released(GameAction.Flashlight);
+#else
+            return Input.GetKeyUp(KeyCode.F);
+#endif
+        }
+
+        /// <summary>HUD hint above the gauge: how to turn it on, or to swap the battery when it's running low.</summary>
+        private void DrawHint()
+        {
+            if (Event.current.type != EventType.Repaint || chargingAt != null) return;
+            float s = HudTheme.Scale;
+            float x = Screen.width - (gaugeSize * 0.5f + 24f) * s;   // centred over the gauge
+            float y = Screen.height - (gaugeSize + 24f + 26f) * s;   // just above it
+            string key = Keybinds.KeyName(GameAction.Flashlight);
+            if (FSharedWithDrink) key = "Tap " + key;
+            if (!isOn) HudTheme.Prompts(x, y, 26f, TextAnchor.MiddleCenter, key, "Flashlight");
+            else if (charge < dimBelow && _inventory.Has(batteryItemId))
+                HudTheme.Prompts(x, y, 26f, TextAnchor.MiddleCenter, Keybinds.KeyName(GameAction.Reload), "New battery");
         }
 
         private static bool BatteryPressed()
