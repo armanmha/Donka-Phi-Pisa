@@ -68,6 +68,9 @@ namespace DonkaPhiPisa.Items.EditorTools
             Transform tutorial = house.transform.Find("Tutorial");
             if (tutorial == null) tutorial = house.transform;
             Transform group = PlaceInFratHouse(tutorial);
+            // the old "drink the Fermented Donkey Juice" sign in the kitchen: the TP replaced that step
+            foreach (Transform t in house.GetComponentsInChildren<Transform>(true))
+                if (t != null && t.name == "Sign: fermented donkey juice") { Undo.DestroyObjectImmediate(t.gameObject); break; }
             UseTPGate(scene);
             DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene);
             EditorSceneManager.MarkSceneDirty(scene);

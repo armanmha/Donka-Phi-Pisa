@@ -983,8 +983,6 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Sign(p, "Sign: items", new Vector3(7.1f, G + 1.65f, 9.5f), Vector3.right, 1.3f, 0.9f,
                 "E  pick up\nG  drop\n1-4 / scroll  switch item");
             Sign(p, "Sign: crouch", new Vector3(12.84f, G + 2.05f, 2f), Vector3.left, 1.2f, 0.45f, "Hold C to crouch");
-            Sign(p, "Sign: fermented donkey juice", new Vector3(17.6f, G + 1.7f, 11.9f), Vector3.back, 1.5f, 0.9f,
-                "FERMENTED DONKEY JUICE\n\nHold F to chug");
             Sign(p, "Sign: flashlight", new Vector3(4.9f, G + 1.6f, 15.8f), Vector3.left, 1.3f, 1.0f,
                 "TOO DARK?\n\nF  flashlight\nR  new battery\n\nBASEMENT: down the stairs");
             Sign(p, "Sign: basement", new Vector3(3.6f, G + 2.55f, 11.92f), Vector3.back, 1.5f, 0.55f, "PLEDGES ONLY\nTP the donkey head first");

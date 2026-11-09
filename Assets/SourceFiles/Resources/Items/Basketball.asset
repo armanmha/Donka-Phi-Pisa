@@ -25,6 +25,8 @@ MonoBehaviour:
   chargeTime: 0.9
   throwArc: 0.15
   throwSpin: 8
+  throwVerb: Shoot
+  showLandingMarker: 0
   consumable: 0
   consumeVerb: Drink
   consumeTime: 1.2
