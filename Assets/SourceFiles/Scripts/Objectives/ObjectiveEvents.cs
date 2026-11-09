@@ -10,6 +10,18 @@ namespace DonkaPhiPisa.Objectives
         /// <summary>A player finished drinking/eating an item (reported by PlayerConsumer).</summary>
         public static string Consume(string itemId) => "consume:" + itemId;
 
+        /// <summary>A player picked up this item from the world (reported by WorldItem), e.g. PickUp("basement_key").</summary>
+        public static string PickUp(string itemId) => "pickup:" + itemId;
+
+        /// <summary>A player walked into an AreaObjectiveTrigger for the first time, e.g. Reached("laundry").</summary>
+        public static string Reached(string areaId) => "area:" + areaId;
+
+        /// <summary>A pledge sat down in an InitiationChair (the basement hazing room).</summary>
+        public const string SeatTaken = "seat:taken";
+
+        /// <summary>A KeyLock door was unlocked, e.g. DoorUnlocked("basement").</summary>
+        public static string DoorUnlocked(string doorId) => "door:unlocked:" + doorId;
+
         // TP roll (frat house tutorial)
         /// <summary>A player grabbed rolls from a TP pack (reported by TPPack).</summary>
         public const string TPGrabbed = "tp:grabbed";

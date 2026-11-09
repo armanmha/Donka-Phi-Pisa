@@ -134,6 +134,16 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("Some consequences (e.g. being handed a drink) make him stand there watching you until you're done. He gives up after this many seconds.")]
         public float watchTimeout = 120f;
 
+        [Header("Scripted (tutorial)")]
+        [Tooltip("Doesn't roam, stalk or ambush on his own. He stands where he starts and only acts when a " +
+                 "FratBrotherIntroTrigger calls him; afterwards he walks to Rest Spot (or back to where he started).")]
+        public bool scriptedOnly;
+        [Tooltip("Scripted: when called, pop up right behind the player first (for a brother waiting far away, e.g. the " +
+                 "basement). Off = he's already in the room and goes for them from where he stands.")]
+        public bool appearBehindPlayer = true;
+        [Tooltip("Scripted: where he walks to and stays after a minigame (e.g. a corner of the room). Empty = where he started.")]
+        public Transform restSpot;
+
         [Header("Debug")]
         [Tooltip("TESTING: he always knows where everyone is, starts right away, and scares again after ~6 s. Turn off for real play.")]
         public bool testMode;
@@ -201,7 +211,9 @@ namespace DonkaPhiPisa.NPC
             _cooldownUntil = Time.time + (testMode ? 2f : startDelay);
             _lastSensed = Time.time - trackingHintAfter + 3f; // first hint a few seconds in
             _ready = true;
-            GoHide();
+            _home = hit.position;
+            _homeRotation = transform.rotation;
+            if (scriptedOnly) GoHome(); else GoHide();
         }
 
         // =====================================================================
@@ -233,6 +245,16 @@ namespace DonkaPhiPisa.NPC
         private void Think()
         {
             UpdateSenses();
+            if (scriptedOnly && !IsBusy)
+            {
+                // standing around until a trigger calls him; once he reaches his spot, turn to face the room
+                if (state == State.Fleeing && Arrived())
+                {
+                    SetState(State.Lurking);
+                    transform.rotation = restSpot != null ? Flat(restSpot.rotation) : _homeRotation;
+                }
+                return;
+            }
             if (CheckBumped()) return;
             RefreshTarget();
 
@@ -453,8 +475,51 @@ namespace DonkaPhiPisa.NPC
             return true;
         }
 
+        private Vector3 _home;
+        private Quaternion _homeRotation;
+
+        /// <summary>Scripted mode, at the start: stand where he was placed until a trigger calls him.</summary>
+        private void GoHome()
+        {
+            SetState(State.Lurking);
+            _target = null;
+            if (_agent.isOnNavMesh) _agent.ResetPath();
+            _agent.Warp(_home);
+            transform.rotation = _homeRotation;
+        }
+
+        /// <summary>Scripted mode, after a minigame: walk (no vanishing) to his rest spot, or back where he started.</summary>
+        private void WalkToRest()
+        {
+            _target = null;
+            _bumpAllowedAt = Time.time + bumpGrace;
+            SetState(State.Fleeing); // walking; Think turns him to face the room when he gets there
+            _agent.speed = sneakSpeed;
+            Vector3 to = restSpot != null ? restSpot.position : _home;
+            if (NavMesh.SamplePosition(to, out NavMeshHit hit, 2f, NavMesh.AllAreas)) _agent.SetDestination(hit.position);
+            else SetState(State.Lurking);
+        }
+
+        /// <summary>Server, scripted mode: walk (no scare, no minigame) to <paramref name="spot"/> and stay there.
+        /// Used by the stair bouncer stepping aside.</summary>
+        [Server]
+        public void ServerWalkTo(Transform spot)
+        {
+            if (!_ready || IsBusy) return;
+            if (spot != null) restSpot = spot;
+            WalkToRest();
+        }
+
+        private static Quaternion Flat(Quaternion q)
+        {
+            Vector3 f = q * Vector3.forward;
+            f.y = 0f;
+            return f.sqrMagnitude > 0.001f ? Quaternion.LookRotation(f) : Quaternion.identity;
+        }
+
         private void Flee(Vector3 threat)
         {
+            if (scriptedOnly) { WalkToRest(); return; } // done with this pledge: off to his corner
             _bumpAllowedAt = Time.time + bumpGrace;
             SetState(State.Fleeing);
             _spottedFor = 0f;
@@ -669,6 +734,16 @@ namespace DonkaPhiPisa.NPC
         {
             if (!_ready || player == null || !player.ServerCanBeHazed) return false;
             if (IsBusy) return false;
+            if (scriptedOnly && appearBehindPlayer)
+            {
+                // he's waiting somewhere else: appear right behind the player (StartJumpScare then puts him in their face)
+                Vector3 back = -player.transform.forward;
+                back.y = 0f;
+                Vector3 behind = player.transform.position + (back.sqrMagnitude > 0.01f ? back.normalized : Vector3.back) * 1.5f;
+                if (NavMesh.SamplePosition(behind, out NavMeshHit near, 2f, NavMesh.AllAreas) ||
+                    NavMesh.SamplePosition(player.transform.position, out near, 3f, NavMesh.AllAreas))
+                    _agent.Warp(near.position);
+            }
             _target = player;
             _forcedOutcome = outcome;
             StartJumpScare();

@@ -51,7 +51,6 @@ namespace DonkaPhiPisa.Items
             }
 
             ObjectiveTracker.ServerReport(ObjectiveEvents.TPGrabbed);
-            inventory.TargetShowMessage("Got TP. Hold to aim, let go to throw"); // the key itself is shown by the throw prompt
         }
     }
 }

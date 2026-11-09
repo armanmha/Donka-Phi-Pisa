@@ -42,6 +42,8 @@ namespace DonkaPhiPisa.Objectives
         public static float LocalPanelWidth { get; private set; }
 
         private static readonly Color Rust = new Color(0.79f, 0.38f, 0.31f);
+        /// <summary>The line through a finished order.</summary>
+        private static readonly Color DoneLine = new Color(0.2f, 0.5f, 0.16f);
         private const float Margin = 34f;
 
         private ObjectiveTracker _tracker;
@@ -168,7 +170,8 @@ namespace DonkaPhiPisa.Objectives
                     HudTheme.Text(titleRect, title, titleStyle, faded);
                     HudTheme.Text(valueRect, "done", valueStyle, faded);
                     float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
-                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f, tw, Mathf.Max(1f, 1.5f * s)), faded);
+                    // the line through it is dark green (a bit thicker so the colour reads)
+                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f - s, tw, Mathf.Max(2f, 2.5f * s)), DoneLine);
                 }
                 else
                 {
@@ -288,11 +291,7 @@ namespace DonkaPhiPisa.Objectives
 
         private string ValueText(ObjectiveState o, Vector3 me)
         {
-            if (o.hasTarget && _localFpc != null)
-            {
-                float d = Vector3.Distance(me, o.target);
-                return d < 3f ? "here" : $"{Mathf.RoundToInt(d / 5f) * 5} m";
-            }
+            // no distance to the objective: players find things themselves
             if (o.goal > 1) return $"{o.progress}/{o.goal}";
             return "";
         }

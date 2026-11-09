@@ -23,8 +23,8 @@ namespace DonkaPhiPisa.Items
         [Tooltip("Bonus targets also count toward the optional \"TP the kitchen\" order.")]
         public bool bonus;
 
-        [Tooltip("Shown to whoever hits it (the first time). Empty = nothing.")]
-        public string hitMessage = "Nice shot, pledge. Now get lost.";
+        [Tooltip("Shown to whoever hits it (the first time). Empty = nothing (the default: the objective list shows it).")]
+        public string hitMessage = "";
 
         private static readonly List<TPTarget> All = new List<TPTarget>();
         private bool _hit; // server: already counted

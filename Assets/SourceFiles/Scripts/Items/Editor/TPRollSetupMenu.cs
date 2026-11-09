@@ -68,6 +68,12 @@ namespace DonkaPhiPisa.Items.EditorTools
             Transform tutorial = house.transform.Find("Tutorial");
             if (tutorial == null) tutorial = house.transform;
             Transform group = PlaceInFratHouse(tutorial);
+            // no instruction signs anywhere in the house (players learn from their objectives, Tab)
+            var signs = new System.Collections.Generic.List<GameObject>();
+            foreach (Transform t in house.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Sign: ")) signs.Add(t.gameObject);
+            foreach (GameObject sign in signs)
+                if (sign != null) Undo.DestroyObjectImmediate(sign);
             UseTPGate(scene);
             DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -121,6 +127,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             FitDonkeyHeadColliders();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(FanPath) == null) BuildCeilingFan();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(CompositePath) == null) BuildComposite();
+            foreach (string path in new[] { DonkeyHeadPath, FanPath, CompositePath }) ClearHitMessage(path);
 
             AssetDatabase.SaveAssets();
             return item;
@@ -312,7 +319,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             TPTarget target = root.AddComponent<TPTarget>();
             target.targetId = "donkey_head";
             target.hitRadius = 0.9f; // generous: anywhere near it counts
-            target.hitMessage = "Nice shot, pledge. Now get lost.";
+            target.hitMessage = ""; // no pop-up: the objective ticks off on the list
             root.AddComponent<ObjectiveTarget>().objectiveId = DonkeyHeadObjective;
 
             PrefabUtility.SaveAsPrefabAsset(root, DonkeyHeadPath);
@@ -375,6 +382,24 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
         }
 
+        /// <summary>No pop-up text when a target is hit (also fixes targets made by older versions of this menu).</summary>
+        private static void ClearHitMessage(string prefabPath)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (root == null) return;
+            try
+            {
+                TPTarget target = root.GetComponent<TPTarget>();
+                if (target == null || string.IsNullOrEmpty(target.hitMessage)) return;
+                target.hitMessage = "";
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>A cheap ceiling fan; pivot at the ceiling mount (hangs down). Bonus target.</summary>
         private static void BuildCeilingFan()
         {
@@ -398,7 +423,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             target.targetId = "ceiling_fan";
             target.bonus = true;
             target.hitRadius = 0.45f;
-            target.hitMessage = "You TP'd the fan. Respect.";
+            target.hitMessage = ""; // no pop-up: the objective ticks off on the list
 
             PrefabUtility.SaveAsPrefabAsset(root, FanPath);
             Object.DestroyImmediate(root);
@@ -425,7 +450,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             target.targetId = "composite";
             target.bonus = true;
             target.hitRadius = 0.4f;
-            target.hitMessage = "TPing the composite. Bold.";
+            target.hitMessage = ""; // no pop-up: the objective ticks off on the list
 
             PrefabUtility.SaveAsPrefabAsset(root, CompositePath);
             Object.DestroyImmediate(root);
@@ -467,7 +492,107 @@ namespace DonkaPhiPisa.Items.EditorTools
             Place(group, DonkeyHeadPath, new Vector3(13.08f, 1.85f, 7.6f), 90f);
             Place(group, FanPath, new Vector3(15.4f, 3.0f, 9.2f), 0f);
             Place(group, CompositePath, new Vector3(14.4f, 1.75f, 0.13f), 0f);
+
+            // the back rooms stay locked until the donkey head is TP'd: the laundry room next to the bathroom
+            // (its door off the foyer hallway) and the pantry behind the kitchen (connects to the laundry)
+            LockedDoor(group, "Laundry door (opens after TP)", new Vector3(10f, 0f, 12f), 1.0f);
+            LockedDoor(group, "Pantry door from kitchen (opens after TP)", new Vector3(15f, 0f, 12f), 1.2f);
+
+            // walking into the laundry room completes "Sneak through the laundry room" (x 9-13, z 12-18)...
+            var laundry = new GameObject("Laundry room reached").transform;
+            laundry.SetParent(group, false);
+            laundry.localPosition = new Vector3(11f, 1.2f, 15.05f);
+            var area = laundry.gameObject.AddComponent<DonkaPhiPisa.Objectives.AreaObjectiveTrigger>();
+            area.areaId = "laundry";
+            area.size = new Vector3(3.6f, 2.4f, 5.5f);
+
+            // ...which makes the frat brother blocking the main stairs step aside: upstairs is off limits until then
+            StairGate(group);
             return group;
+        }
+
+        public const string LaundryObjective = "through_laundry";
+        private static readonly Rect MainStairs = Rect.MinMaxRect(11.2f, 3.5f, 12.8f, 7.98f); // FratHouseBuilder.MainStairHole
+
+        /// <summary>
+        /// A frat brother standing at the foot of the main stairs (foyer), blocking the way up, with an invisible wall
+        /// across the stairs. Once someone has been through the laundry room, the wall goes and he walks off to the
+        /// foyer's corner: you can go up. He never scares or hazes anyone. Also an invisible wall along the stairs' open
+        /// side, so nobody hops on halfway up.
+        /// </summary>
+        private static void StairGate(Transform parent)
+        {
+            var root = new GameObject("Stair bouncer (moves after the laundry room)").transform;
+            root.SetParent(parent, false);
+
+            // the invisible wall across the bottom of the stairs (turned off when he steps aside)
+            var front = new GameObject("Stair blocker (invisible)");
+            front.transform.SetParent(root, false);
+            front.transform.localPosition = new Vector3(MainStairs.center.x, 1.6f, MainStairs.yMin - 0.15f);
+            BoxCollider wall = front.AddComponent<BoxCollider>();
+            wall.size = new Vector3(MainStairs.width + 0.2f, 3.2f, 0.1f);
+            front.AddComponent<DonkaPhiPisa.NPC.NavMeshIgnore>();
+
+            // the stairs' left side is open to the foyer: an invisible wall there (stays; the way up is the front)
+            var side = new GameObject("Stair side blocker (invisible)");
+            side.transform.SetParent(root, false);
+            side.transform.localPosition = new Vector3(MainStairs.xMin - 0.05f, 1.6f, MainStairs.center.y);
+            side.AddComponent<BoxCollider>().size = new Vector3(0.1f, 3.2f, MainStairs.height + 0.2f);
+            side.AddComponent<DonkaPhiPisa.NPC.NavMeshIgnore>();
+
+            // him: right in front of the stairs, facing the foyer
+            var brother = (GameObject)PrefabUtility.InstantiatePrefab(DonkaPhiPisa.NPC.EditorTools.FratBrotherSetupMenu.CreatePrefab(), parent.gameObject.scene);
+            brother.name = "Frat brother (stairs bouncer)";
+            brother.transform.SetParent(root, false);
+            brother.transform.localPosition = new Vector3(MainStairs.center.x, 0f, MainStairs.yMin - 0.6f);
+            brother.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            DonkaPhiPisa.NPC.FratBrotherNPC npc = brother.GetComponent<DonkaPhiPisa.NPC.FratBrotherNPC>();
+            npc.scriptedOnly = true;
+            npc.appearBehindPlayer = false;
+
+            // where he goes: the foyer's front-left corner, looking back into the room
+            var corner = new GameObject("Stairs bouncer corner (foyer)").transform;
+            corner.SetParent(root, false);
+            corner.localPosition = new Vector3(7.6f, 0f, 0.7f);
+            corner.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            npc.restSpot = corner;
+            EditorUtility.SetDirty(npc);
+
+            StairBouncer bouncer = root.gameObject.AddComponent<StairBouncer>();
+            bouncer.brother = npc;
+            bouncer.restSpot = corner;
+            bouncer.requiredObjective = LaundryObjective;
+            bouncer.blocker = wall;
+        }
+
+        private const float DoorHeight = 2.2f; // same as the frat house doorways
+
+        /// <summary>
+        /// A shut door filling a doorway in the wall between the front rooms and the back rooms (z = 12), hinged at
+        /// <paramref name="hingeSide"/> (house-local, the doorway's left edge). It swings open into the back room
+        /// once the donkey head objective is done (TutorialGate).
+        /// </summary>
+        private static void LockedDoor(Transform parent, string name, Vector3 hingeSide, float width)
+        {
+            Material wood = AssetDatabase.LoadAssetAtPath<Material>("Assets/SourceFiles/Materials/FratHouse/DarkWood.mat")
+                            ?? GetMaterial("TP_Plaque", new Color(0.28f, 0.17f, 0.09f), 0.45f);
+            Material metal = AssetDatabase.LoadAssetAtPath<Material>("Assets/SourceFiles/Materials/FratHouse/Metal.mat")
+                             ?? GetMaterial("TP_FanMetal", new Color(0.55f, 0.5f, 0.42f), 0.6f, metallic: 0.6f);
+
+            var gate = new GameObject(name).transform;
+            gate.SetParent(parent, false);
+            gate.localPosition = hingeSide;
+            var hinge = new GameObject("Hinge").transform;
+            hinge.SetParent(gate, false);
+
+            Prim(hinge, PrimitiveType.Cube, "Door", new Vector3(width * 0.5f, DoorHeight * 0.5f, 0f),
+                new Vector3(width - 0.02f, DoorHeight, 0.05f), wood, true);
+            foreach (float z in new[] { -0.05f, 0.05f })
+                Prim(hinge, PrimitiveType.Sphere, "Knob", new Vector3(width - 0.15f, 1.0f, z), Vector3.one * 0.07f, metal, false);
+
+            TutorialGate door = gate.gameObject.AddComponent<TutorialGate>(); // also adds NavMeshIgnore
+            door.hinge = hinge;
+            SetUpGate(door);
         }
 
         private static void Place(Transform parent, string prefabPath, Vector3 localPos, float yaw)
@@ -485,7 +610,8 @@ namespace DonkaPhiPisa.Items.EditorTools
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             foreach (TutorialGate gate in root.GetComponentsInChildren<TutorialGate>(true))
-                SetUpGate(gate);
+                if (gate.name.EndsWith("(opens after TP)")) // only the laundry + pantry doors (basement: key, stairs: laundry)
+                    SetUpGate(gate);
         }
 
         public static void SetUpGate(TutorialGate gate)

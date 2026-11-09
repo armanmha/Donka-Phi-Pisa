@@ -24,7 +24,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     ///
     /// Tutorial route: spawn in the living room (move/look/sprint) -> foyer table (pick up/drop) ->
     /// crouch under the beam into the kitchen (grab TP, TP the donkey head) -> stairwell (flashlight) -> basement,
-    /// where the frat brother welcomes each pledge with a jump scare and a chug.
+    /// where the frat brother welcomes each pledge with a jump scare and a chug. He also catches you in the
+    /// laundry room / pantry for push-ups. He never roams the house on his own (scriptedOnly).
     ///
     /// Everything is generated from simple shapes; change the numbers here and run "Rebuild" to iterate.
     /// Real models can replace the pieces later.
@@ -118,6 +119,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             BasketballSetupMenu.CreateItemAndPrefab();
             PingPongBallSetupMenu.RegisterWithNetworkManager(); // creates it too
             TPRollSetupMenu.SetUp(); // TP roll, its pack and the kitchen TP targets
+            BasementKeySetupMenu.SetUp(); // the basement key (upstairs, behind the bar)
 
             // house-local (0,0,0) = front-left corner; centred on the world origin
             var rootGo = new GameObject(RootName);
@@ -246,7 +248,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(door, "Frame side", new Vector3(-0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
             Box(door, "Frame side", new Vector3(0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
 
-            // the stairwell door stays shut until the donkey head in the kitchen is TP'd (TutorialGate)
+            // the stairwell (basement) door stays locked until someone brings the key from behind the upstairs bar
             Transform gate = Group(g, "Stairwell door (tutorial gate)", new Vector3(3f, G, 12f));
             Transform hinge = Group(gate, "Hinge", Vector3.zero);
             Box(hinge, "Door", new Vector3(0.6f, DoorHeight * 0.5f, 0f), new Vector3(1.18f, DoorHeight, 0.05f), "DarkWood");
@@ -255,7 +257,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(hinge, "Padlock", new Vector3(1.0f, 1.25f, -0.06f), new Vector3(0.08f, 0.1f, 0.04f), "Metal", false);
             TutorialGate tutorialGate = gate.gameObject.AddComponent<TutorialGate>();
             tutorialGate.hinge = hinge;
-            TPRollSetupMenu.SetUpGate(tutorialGate);
+            BasementKeySetupMenu.SetUpBasementDoor(tutorialGate);
 
             // interior
             WallZ(g, "Living | foyer", 7f, 0f, 12f, G, Ceil, IntT, "WallPaint", null, 0, Arch(3f, 7f));
@@ -492,11 +494,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
             // the hazing room (x 10-20, z 0-12)
             Transform hz = Group(g, "Hazing room", Vector3.zero);
-            Box(hz, "Chair seat", new Vector3(16f, B + 0.45f, 6f), new Vector3(0.5f, 0.06f, 0.5f), "Wood");
-            Box(hz, "Chair back", new Vector3(16.23f, B + 0.8f, 6f), new Vector3(0.05f, 0.7f, 0.5f), "Wood");
-            foreach (Vector2 o in new[] { new Vector2(-0.2f, -0.2f), new Vector2(0.2f, -0.2f), new Vector2(-0.2f, 0.2f), new Vector2(0.2f, 0.2f) })
-                Box(hz, "Chair leg", new Vector3(16f + o.x, B + 0.21f, 6f + o.y), new Vector3(0.04f, 0.42f, 0.04f), "Wood", false);
-            Box(hz, "Rope", new Vector3(16f, B + 0.48f, 6f), new Vector3(0.52f, 0.05f, 0.05f), "Cardboard", false);
+            // the chairs: InitiationChairsMenu (one per pledge, sit to end the tutorial)
             // paddles on the wall
             for (int i = 0; i < 3; i++)
             {
@@ -977,22 +975,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 s.gameObject.AddComponent<NetworkStartPosition>();
             }
 
-            // signs along the route
-            Sign(p, "Sign: movement", new Vector3(6.9f, G + 1.6f, 9.6f), Vector3.left, 1.5f, 1.0f,
-                "WELCOME, PLEDGES\n\nWASD  move\nMouse  look\nShift  sprint\nSpace  jump");
-            Sign(p, "Sign: items", new Vector3(7.1f, G + 1.65f, 9.5f), Vector3.right, 1.3f, 0.9f,
-                "E  pick up\nG  drop\n1-4 / scroll  switch item");
-            Sign(p, "Sign: crouch", new Vector3(12.84f, G + 2.05f, 2f), Vector3.left, 1.2f, 0.45f, "Hold C to crouch");
-            Sign(p, "Sign: fermented donkey juice", new Vector3(17.6f, G + 1.7f, 11.9f), Vector3.back, 1.5f, 0.9f,
-                "FERMENTED DONKEY JUICE\n\nHold F to chug");
-            Sign(p, "Sign: flashlight", new Vector3(4.9f, G + 1.6f, 15.8f), Vector3.left, 1.3f, 1.0f,
-                "TOO DARK?\n\nF  flashlight\nR  new battery\n\nBASEMENT: down the stairs");
-            Sign(p, "Sign: basement", new Vector3(3.6f, G + 2.55f, 11.92f), Vector3.back, 1.5f, 0.55f, "PLEDGES ONLY\nTP the donkey head first");
-            Sign(p, "Sign: TP", new Vector3(19.86f, G + 1.75f, 8.4f), Vector3.left, 1.2f, 0.75f,
-                "TP ROLLS\n\nE  grab\nHold G  aim\nLet go  throw");
+            // no instruction signs: players learn from their objectives (Tab)
 
             // items: batteries + a flare on the foyer table, Fermented Donkey Juice on the kitchen island
-            Item(p, "Battery", new Vector3(7.45f, G + 0.8f, 9.1f), 2);
+            // (batteries are in the basement storage now: BasementKeySetupMenu.PlaceStorageBatteries)
             Item(p, "Flare", new Vector3(7.45f, G + 0.8f, 9.8f));
             Item(p, "Basketball", new Vector3(5.9f, G, 9.6f)); // by the beer pong table, no use yet
             foreach (float z in new[] { 5.2f, 5.75f, 6.3f, 6.85f }) // one per pledge (up to 4)
@@ -1002,7 +988,13 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // the TP pack, the mounted donkey head and the bonus targets (ceiling fan, composite) in the kitchen
             TPRollSetupMenu.PlaceInFratHouse(p);
 
-            // the frat brother waits in the hazing room and welcomes each pledge at the bottom of the stairs
+            // the basement key, hidden on the floor behind the upstairs bar
+            BasementKeySetupMenu.PlaceInFratHouse(p);
+            BasementKeySetupMenu.PlaceStorageBatteries(p); // the only batteries in the house: dark basement storage
+            InitiationChairsMenu.PlaceChairs(p);           // sit in one (after new batteries) -> the forest
+
+            // the frat brother doesn't roam the house: he waits in the hazing room and only shows up at set moments
+            // (bottom of the basement stairs: a welcome chug; the laundry room / pantry: push-ups, see below)
             GameObject brotherPrefab = FratBrotherSetupMenu.CreatePrefab();
             var brother = (GameObject)PrefabUtility.InstantiatePrefab(brotherPrefab, scene);
             brother.transform.SetParent(p, false);
@@ -1013,7 +1005,9 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             var trigger = intro.gameObject.AddComponent<FratBrotherIntroTrigger>();
             trigger.size = new Vector3(6f, 2.4f, 3.6f);
             trigger.outcome = 1; // a welcome chug
+            trigger.unlocksFlashlight = true; // pledges start without a flashlight and get it here
             trigger.brother = brother.GetComponent<FratBrotherNPC>();
+            FratBrotherScriptedMenu.UseScriptedBrother(p);
 
             // preferred hiding spots for him
             Transform spots = Group(p, "Hiding spots", Vector3.zero);

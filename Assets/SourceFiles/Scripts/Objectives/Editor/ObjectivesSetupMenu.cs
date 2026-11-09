@@ -93,6 +93,41 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                     optional = true,
                     completeOn = ObjectiveEvents.TPBonus,
                 },
+                new ObjectiveDefinition
+                {
+                    id = "through_laundry",
+                    title = "Sneak through the laundry room",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.Reached("laundry"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "find_key",
+                    title = "Find the hidden basement key on the second floor",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.PickUp("basement_key"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "unlock_basement",
+                    title = "Unlock the basement door",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.DoorUnlocked("basement"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "find_batteries",
+                    title = "Find the batteries in storage",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.PickUp("battery"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "take_seat",
+                    title = "Take a seat in the hazing room",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.SeatTaken,
+                },
             };
             ObjectivesHUD hud = tracker.GetComponent<ObjectivesHUD>();
             if (hud != null)
