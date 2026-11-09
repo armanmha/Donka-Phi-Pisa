@@ -64,6 +64,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             Transform tutorial = house.transform.Find("Tutorial");
             if (tutorial == null) tutorial = house.transform;
             PlaceInFratHouse(tutorial);
+            PlaceStorageBatteries(tutorial);
 
             int doors = 0;
             foreach (TutorialGate gate in house.GetComponentsInChildren<TutorialGate>(true))
@@ -72,7 +73,8 @@ namespace DonkaPhiPisa.Items.EditorTools
 
             DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene);
             EditorSceneManager.MarkSceneDirty(scene);
-            Debug.Log("[Key] The basement key is hidden behind the upstairs bar, and the basement door now needs it. Save the scene (Ctrl+S).");
+            Debug.Log("[Key] The basement key is hidden behind the upstairs bar, the basement door now needs it, and the batteries " +
+                      "are in the basement storage. Save the scene (Ctrl+S).");
         }
 
         /// <summary>Puts the key in its hiding spot under <paramref name="tutorial"/> (house-local coordinates). Replaces an older copy.</summary>
@@ -88,6 +90,38 @@ namespace DonkaPhiPisa.Items.EditorTools
             key.transform.SetParent(tutorial, false);
             key.transform.localPosition = HidingSpot + Vector3.up * 0.005f;
             key.transform.localRotation = Quaternion.Euler(0f, 35f, 0f); // dropped, not neatly placed
+        }
+
+        private const string StorageBatteriesName = "Batteries (basement storage)";
+        /// <summary>On top of a stack of boxes in the back corner of the basement storage room (house-local).</summary>
+        private static readonly Vector3 StorageBatteriesSpot = new Vector3(5.1f, -3.2f + 1.2f, 16.6f);
+
+        /// <summary>
+        /// Puts a pack of 2 batteries in the dark basement storage room, and removes any other batteries lying around
+        /// the house (the old foyer table ones), so "Find the batteries in storage" is the way to get them.
+        /// </summary>
+        public static void PlaceStorageBatteries(Transform tutorial)
+        {
+            Transform house = tutorial.root;
+            foreach (WorldItem w in house.GetComponentsInChildren<WorldItem>(true))
+                if (w != null && w.item != null && w.item.itemId == "battery") Undo.DestroyObjectImmediate(w.gameObject);
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabFolder}/Battery_Dropped.prefab");
+            if (prefab == null) { Debug.LogWarning("[Key] No Battery_Dropped prefab (run the Inventory setup), so no batteries in storage."); return; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, tutorial.gameObject.scene);
+            Undo.RegisterCreatedObjectUndo(go, "Storage batteries");
+            go.name = StorageBatteriesName;
+            go.transform.SetParent(tutorial, false);
+            go.transform.localPosition = StorageBatteriesSpot;
+            go.transform.localRotation = Quaternion.Euler(0f, 20f, 0f);
+            if (go.TryGetComponent(out WorldItem worldItem)) worldItem.amount = 2;
+
+            // sit it on the box whatever its pivot is
+            Renderer[] renderers = go.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            Bounds b = renderers[0].bounds;
+            foreach (Renderer r in renderers) b.Encapsulate(r.bounds);
+            go.transform.position += Vector3.up * (tutorial.TransformPoint(StorageBatteriesSpot).y - b.min.y + 0.005f);
         }
 
         /// <summary>The stairwell door: locked until someone carrying the key uses it (KeyLock), then open for everyone.</summary>

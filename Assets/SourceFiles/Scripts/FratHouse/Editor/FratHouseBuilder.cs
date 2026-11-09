@@ -982,7 +982,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // no instruction signs: players learn from their objectives (Tab)
 
             // items: batteries + a flare on the foyer table, Fermented Donkey Juice on the kitchen island
-            Item(p, "Battery", new Vector3(7.45f, G + 0.8f, 9.1f), 2);
+            // (batteries are in the basement storage now: BasementKeySetupMenu.PlaceStorageBatteries)
             Item(p, "Flare", new Vector3(7.45f, G + 0.8f, 9.8f));
             Item(p, "Basketball", new Vector3(5.9f, G, 9.6f)); // by the beer pong table, no use yet
             foreach (float z in new[] { 5.2f, 5.75f, 6.3f, 6.85f }) // one per pledge (up to 4)
@@ -994,6 +994,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
             // the basement key, hidden on the floor behind the upstairs bar
             BasementKeySetupMenu.PlaceInFratHouse(p);
+            BasementKeySetupMenu.PlaceStorageBatteries(p); // the only batteries in the house: dark basement storage
 
             // the frat brother doesn't roam the house: he waits in the hazing room and only shows up at set moments
             // (bottom of the basement stairs: a welcome chug; the laundry room / pantry: push-ups, see below)

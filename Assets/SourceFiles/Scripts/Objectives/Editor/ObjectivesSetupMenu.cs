@@ -114,6 +114,13 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                     goal = 1,
                     completeOn = ObjectiveEvents.DoorUnlocked("basement"),
                 },
+                new ObjectiveDefinition
+                {
+                    id = "find_batteries",
+                    title = "Find the batteries in storage",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.PickUp("battery"),
+                },
             };
             ObjectivesHUD hud = tracker.GetComponent<ObjectivesHUD>();
             if (hud != null)

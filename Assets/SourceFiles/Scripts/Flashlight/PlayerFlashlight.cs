@@ -198,12 +198,16 @@ namespace DonkaPhiPisa.Flashlight
             if (DonkaPhiPisa.FratHouse.FratBrotherIntroTrigger.AnyUnlocksFlashlight) unlocked = false;
         }
 
+        [Tooltip("Battery level a flashlight handed out mid-level starts at (the tutorial: half, so you go find batteries).")]
+        [Range(0f, 1f)] public float chargeWhenUnlocked = 0.5f;
+
         /// <summary>Server: this player gets their flashlight (e.g. after the frat brother's basement welcome).</summary>
         [Server]
         public void ServerUnlock()
         {
             if (unlocked) return;
             unlocked = true;
+            charge = chargeWhenUnlocked;
             _inventory.TargetShowMessage("You've got a flashlight now");
         }
 
@@ -741,7 +745,7 @@ namespace DonkaPhiPisa.Flashlight
             string key = Keybinds.KeyName(GameAction.Flashlight);
             if (FSharedWithDrink) key = "Tap " + key;
             if (!isOn) HudTheme.Prompts(x, y, 26f, TextAnchor.MiddleCenter, key, "Flashlight");
-            else if (charge < dimBelow && _inventory.Has(batteryItemId))
+            else if (charge < 0.6f && _inventory.Has(batteryItemId)) // you've got a spare and it's not full: show R
                 HudTheme.Prompts(x, y, 26f, TextAnchor.MiddleCenter, Keybinds.KeyName(GameAction.Reload), "New battery");
         }
 
