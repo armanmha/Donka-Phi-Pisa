@@ -95,6 +95,13 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                 },
                 new ObjectiveDefinition
                 {
+                    id = "through_laundry",
+                    title = "Sneak through the laundry room",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.Reached("laundry"),
+                },
+                new ObjectiveDefinition
+                {
                     id = "find_key",
                     title = "Find the hidden basement key on the second floor",
                     goal = 1,

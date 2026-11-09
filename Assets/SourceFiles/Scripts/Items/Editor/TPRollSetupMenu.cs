@@ -497,7 +497,72 @@ namespace DonkaPhiPisa.Items.EditorTools
             // (its door off the foyer hallway) and the pantry behind the kitchen (connects to the laundry)
             LockedDoor(group, "Laundry door (opens after TP)", new Vector3(10f, 0f, 12f), 1.0f);
             LockedDoor(group, "Pantry door from kitchen (opens after TP)", new Vector3(15f, 0f, 12f), 1.2f);
+
+            // walking into the laundry room completes "Sneak through the laundry room" (x 9-13, z 12-18)...
+            var laundry = new GameObject("Laundry room reached").transform;
+            laundry.SetParent(group, false);
+            laundry.localPosition = new Vector3(11f, 1.2f, 15.05f);
+            var area = laundry.gameObject.AddComponent<DonkaPhiPisa.Objectives.AreaObjectiveTrigger>();
+            area.areaId = "laundry";
+            area.size = new Vector3(3.6f, 2.4f, 5.5f);
+
+            // ...which makes the frat brother blocking the main stairs step aside: upstairs is off limits until then
+            StairGate(group);
             return group;
+        }
+
+        public const string LaundryObjective = "through_laundry";
+        private static readonly Rect MainStairs = Rect.MinMaxRect(11.2f, 3.5f, 12.8f, 7.98f); // FratHouseBuilder.MainStairHole
+
+        /// <summary>
+        /// A frat brother standing at the foot of the main stairs (foyer), blocking the way up, with an invisible wall
+        /// across the stairs. Once someone has been through the laundry room, the wall goes and he walks off to the
+        /// foyer's corner: you can go up. He never scares or hazes anyone. Also an invisible wall along the stairs' open
+        /// side, so nobody hops on halfway up.
+        /// </summary>
+        private static void StairGate(Transform parent)
+        {
+            var root = new GameObject("Stair bouncer (moves after the laundry room)").transform;
+            root.SetParent(parent, false);
+
+            // the invisible wall across the bottom of the stairs (turned off when he steps aside)
+            var front = new GameObject("Stair blocker (invisible)");
+            front.transform.SetParent(root, false);
+            front.transform.localPosition = new Vector3(MainStairs.center.x, 1.6f, MainStairs.yMin - 0.15f);
+            BoxCollider wall = front.AddComponent<BoxCollider>();
+            wall.size = new Vector3(MainStairs.width + 0.2f, 3.2f, 0.1f);
+            front.AddComponent<DonkaPhiPisa.NPC.NavMeshIgnore>();
+
+            // the stairs' left side is open to the foyer: an invisible wall there (stays; the way up is the front)
+            var side = new GameObject("Stair side blocker (invisible)");
+            side.transform.SetParent(root, false);
+            side.transform.localPosition = new Vector3(MainStairs.xMin - 0.05f, 1.6f, MainStairs.center.y);
+            side.AddComponent<BoxCollider>().size = new Vector3(0.1f, 3.2f, MainStairs.height + 0.2f);
+            side.AddComponent<DonkaPhiPisa.NPC.NavMeshIgnore>();
+
+            // him: right in front of the stairs, facing the foyer
+            var brother = (GameObject)PrefabUtility.InstantiatePrefab(DonkaPhiPisa.NPC.EditorTools.FratBrotherSetupMenu.CreatePrefab(), parent.gameObject.scene);
+            brother.name = "Frat brother (stairs bouncer)";
+            brother.transform.SetParent(root, false);
+            brother.transform.localPosition = new Vector3(MainStairs.center.x, 0f, MainStairs.yMin - 0.6f);
+            brother.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            DonkaPhiPisa.NPC.FratBrotherNPC npc = brother.GetComponent<DonkaPhiPisa.NPC.FratBrotherNPC>();
+            npc.scriptedOnly = true;
+            npc.appearBehindPlayer = false;
+
+            // where he goes: the foyer's front-left corner, looking back into the room
+            var corner = new GameObject("Stairs bouncer corner (foyer)").transform;
+            corner.SetParent(root, false);
+            corner.localPosition = new Vector3(7.6f, 0f, 0.7f);
+            corner.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            npc.restSpot = corner;
+            EditorUtility.SetDirty(npc);
+
+            StairBouncer bouncer = root.gameObject.AddComponent<StairBouncer>();
+            bouncer.brother = npc;
+            bouncer.restSpot = corner;
+            bouncer.requiredObjective = LaundryObjective;
+            bouncer.blocker = wall;
         }
 
         private const float DoorHeight = 2.2f; // same as the frat house doorways
@@ -545,7 +610,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             foreach (TutorialGate gate in root.GetComponentsInChildren<TutorialGate>(true))
-                if (gate.GetComponent<KeyLock>() == null && !gate.name.StartsWith("Stairwell door")) // the basement door needs the key
+                if (gate.name.EndsWith("(opens after TP)")) // only the laundry + pantry doors (basement: key, stairs: laundry)
                     SetUpGate(gate);
         }
 

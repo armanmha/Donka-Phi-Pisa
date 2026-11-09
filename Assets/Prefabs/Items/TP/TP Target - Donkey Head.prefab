@@ -191,9 +191,9 @@ GameObject:
   - component: {fileID: 7085705848865890947}
   - component: {fileID: 7318420034156166452}
   - component: {fileID: 1256994745397447038}
-  - component: {fileID: 3272023914187830306}
-  - component: {fileID: 909108860299270727}
-  - component: {fileID: 8164580821967097424}
+  - component: {fileID: 5729368459879232118}
+  - component: {fileID: 5008551677064838678}
+  - component: {fileID: 7461276415085131739}
   m_Layer: 0
   m_Name: TP Target - Donkey Head
   m_TagString: Untagged
@@ -226,7 +226,7 @@ Transform:
   - {fileID: 252353470907205856}
   - {fileID: 4310005717395140831}
   - {fileID: 8111330714526564301}
-  - {fileID: 3579241792902534454}
+  - {fileID: 6234493062860757602}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7318420034156166452
@@ -258,7 +258,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Objectives.ObjectiveTarget
   objectiveId: tp_donkey_head
---- !u!65 &3272023914187830306
+--- !u!65 &5729368459879232118
 BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -279,7 +279,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.55, y: 0.7, z: 0.05}
   m_Center: {x: 0, y: 0, z: 0.025}
---- !u!136 &909108860299270727
+--- !u!136 &5008551677064838678
 CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -302,7 +302,7 @@ CapsuleCollider:
   m_Height: 0.38
   m_Direction: 1
   m_Center: {x: 0, y: -0.06, z: 0.14}
---- !u!135 &8164580821967097424
+--- !u!135 &7461276415085131739
 SphereCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -334,7 +334,7 @@ GameObject:
   - component: {fileID: 4310005717395140831}
   - component: {fileID: 3169680893141778502}
   - component: {fileID: 4422434937489752537}
-  - component: {fileID: 7727365085523897571}
+  - component: {fileID: 7928557615743406032}
   m_Layer: 0
   m_Name: Ear
   m_TagString: Untagged
@@ -414,7 +414,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!136 &7727365085523897571
+--- !u!136 &7928557615743406032
 CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -808,7 +808,7 @@ GameObject:
   - component: {fileID: 4323650208305147513}
   - component: {fileID: 5912477255000977978}
   - component: {fileID: 7446277587859121462}
-  - component: {fileID: 1387783297515822019}
+  - component: {fileID: 9112024678315030972}
   m_Layer: 0
   m_Name: Ear
   m_TagString: Untagged
@@ -888,7 +888,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!136 &1387783297515822019
+--- !u!136 &9112024678315030972
 CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -911,61 +911,6 @@ CapsuleCollider:
   m_Height: 1.9999999
   m_Direction: 1
   m_Center: {x: -0.000000059604645, y: 0, z: 0}
---- !u!1 &4823892063724604303
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 3579241792902534454}
-  - component: {fileID: 2508068822202906987}
-  m_Layer: 0
-  m_Name: Head collider
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &3579241792902534454
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4823892063724604303}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.15643448, y: 0, z: 0, w: 0.98768836}
-  m_LocalPosition: {x: 0, y: 0.02, z: 0.3}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7085705848865890947}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!136 &2508068822202906987
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4823892063724604303}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.135
-  m_Height: 0.42
-  m_Direction: 2
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &4901240786530919022
 GameObject:
   m_ObjectHideFlags: 0
@@ -1056,6 +1001,61 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &5436874900099320411
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6234493062860757602}
+  - component: {fileID: 8687729272067810405}
+  m_Layer: 0
+  m_Name: Head collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6234493062860757602
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436874900099320411}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.15643448, y: 0, z: 0, w: 0.98768836}
+  m_LocalPosition: {x: 0, y: 0.02, z: 0.3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7085705848865890947}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &8687729272067810405
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436874900099320411}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.135
+  m_Height: 0.42
+  m_Direction: 2
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5716727569884631539
 GameObject:
   m_ObjectHideFlags: 0
@@ -1067,7 +1067,7 @@ GameObject:
   - component: {fileID: 8111330714526564301}
   - component: {fileID: 5155734118359277974}
   - component: {fileID: 3467947327954231846}
-  - component: {fileID: 2019306936476101685}
+  - component: {fileID: 3918850428297302106}
   m_Layer: 0
   m_Name: Mane
   m_TagString: Untagged
@@ -1147,7 +1147,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &2019306936476101685
+--- !u!65 &3918850428297302106
 BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

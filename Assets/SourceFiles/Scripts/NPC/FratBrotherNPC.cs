@@ -500,6 +500,16 @@ namespace DonkaPhiPisa.NPC
             else SetState(State.Lurking);
         }
 
+        /// <summary>Server, scripted mode: walk (no scare, no minigame) to <paramref name="spot"/> and stay there.
+        /// Used by the stair bouncer stepping aside.</summary>
+        [Server]
+        public void ServerWalkTo(Transform spot)
+        {
+            if (!_ready || IsBusy) return;
+            if (spot != null) restSpot = spot;
+            WalkToRest();
+        }
+
         private static Quaternion Flat(Quaternion q)
         {
             Vector3 f = q * Vector3.forward;

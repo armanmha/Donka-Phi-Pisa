@@ -13,6 +13,9 @@ namespace DonkaPhiPisa.Objectives
         /// <summary>A player picked up this item from the world (reported by WorldItem), e.g. PickUp("basement_key").</summary>
         public static string PickUp(string itemId) => "pickup:" + itemId;
 
+        /// <summary>A player walked into an AreaObjectiveTrigger for the first time, e.g. Reached("laundry").</summary>
+        public static string Reached(string areaId) => "area:" + areaId;
+
         /// <summary>A KeyLock door was unlocked, e.g. DoorUnlocked("basement").</summary>
         public static string DoorUnlocked(string doorId) => "door:unlocked:" + doorId;
 
