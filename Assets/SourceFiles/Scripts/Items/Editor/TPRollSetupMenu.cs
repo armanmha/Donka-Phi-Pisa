@@ -492,7 +492,42 @@ namespace DonkaPhiPisa.Items.EditorTools
             Place(group, DonkeyHeadPath, new Vector3(13.08f, 1.85f, 7.6f), 90f);
             Place(group, FanPath, new Vector3(15.4f, 3.0f, 9.2f), 0f);
             Place(group, CompositePath, new Vector3(14.4f, 1.75f, 0.13f), 0f);
+
+            // the back rooms stay locked until the donkey head is TP'd: the laundry room next to the bathroom
+            // (its door off the foyer hallway) and the pantry behind the kitchen (connects to the laundry)
+            LockedDoor(group, "Laundry door (opens after TP)", new Vector3(10f, 0f, 12f), 1.0f);
+            LockedDoor(group, "Pantry door from kitchen (opens after TP)", new Vector3(15f, 0f, 12f), 1.2f);
             return group;
+        }
+
+        private const float DoorHeight = 2.2f; // same as the frat house doorways
+
+        /// <summary>
+        /// A shut door filling a doorway in the wall between the front rooms and the back rooms (z = 12), hinged at
+        /// <paramref name="hingeSide"/> (house-local, the doorway's left edge). It swings open into the back room
+        /// once the donkey head objective is done (TutorialGate).
+        /// </summary>
+        private static void LockedDoor(Transform parent, string name, Vector3 hingeSide, float width)
+        {
+            Material wood = AssetDatabase.LoadAssetAtPath<Material>("Assets/SourceFiles/Materials/FratHouse/DarkWood.mat")
+                            ?? GetMaterial("TP_Plaque", new Color(0.28f, 0.17f, 0.09f), 0.45f);
+            Material metal = AssetDatabase.LoadAssetAtPath<Material>("Assets/SourceFiles/Materials/FratHouse/Metal.mat")
+                             ?? GetMaterial("TP_FanMetal", new Color(0.55f, 0.5f, 0.42f), 0.6f, metallic: 0.6f);
+
+            var gate = new GameObject(name).transform;
+            gate.SetParent(parent, false);
+            gate.localPosition = hingeSide;
+            var hinge = new GameObject("Hinge").transform;
+            hinge.SetParent(gate, false);
+
+            Prim(hinge, PrimitiveType.Cube, "Door", new Vector3(width * 0.5f, DoorHeight * 0.5f, 0f),
+                new Vector3(width - 0.02f, DoorHeight, 0.05f), wood, true);
+            foreach (float z in new[] { -0.05f, 0.05f })
+                Prim(hinge, PrimitiveType.Sphere, "Knob", new Vector3(width - 0.15f, 1.0f, z), Vector3.one * 0.07f, metal, false);
+
+            TutorialGate door = gate.gameObject.AddComponent<TutorialGate>(); // also adds NavMeshIgnore
+            door.hinge = hinge;
+            SetUpGate(door);
         }
 
         private static void Place(Transform parent, string prefabPath, Vector3 localPos, float yaw)
@@ -517,7 +552,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         {
             Undo.RecordObject(gate, "TP gate");
             gate.requiredObjective = DonkeyHeadObjective;
-            gate.lockedMessage = ""; // no on-screen text: the objective list says what to do
+            gate.lockedMessage = "Locked. TP the donkey head in the kitchen first.";
             EditorUtility.SetDirty(gate);
         }
 
