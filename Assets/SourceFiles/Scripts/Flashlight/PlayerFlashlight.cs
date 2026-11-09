@@ -128,6 +128,9 @@ namespace DonkaPhiPisa.Flashlight
         /// <summary>The RechargeStation this player's flashlight is plugged into, or null (synced).</summary>
         [SyncVar] public NetworkIdentity chargingAt;
 
+        /// <summary>Has this player put fresh batteries in (R) at least once? (the basement chairs wait for it). Synced.</summary>
+        [SyncVar] public bool swappedBattery;
+
         /// <summary>False until this player is allowed a flashlight (tutorial: after the basement welcome). Synced.</summary>
         [SyncVar] public bool unlocked = true;
 
@@ -371,6 +374,7 @@ namespace DonkaPhiPisa.Flashlight
                 return;
             }
             charge = 1f;
+            swappedBattery = true;
             _inventory.TargetShowMessage("New battery in");
             RpcBatterySwapped();
         }

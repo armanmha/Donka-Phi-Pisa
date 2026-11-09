@@ -16,6 +16,9 @@ namespace DonkaPhiPisa.Objectives
         /// <summary>A player walked into an AreaObjectiveTrigger for the first time, e.g. Reached("laundry").</summary>
         public static string Reached(string areaId) => "area:" + areaId;
 
+        /// <summary>A pledge sat down in an InitiationChair (the basement hazing room).</summary>
+        public const string SeatTaken = "seat:taken";
+
         /// <summary>A KeyLock door was unlocked, e.g. DoorUnlocked("basement").</summary>
         public static string DoorUnlocked(string doorId) => "door:unlocked:" + doorId;
 

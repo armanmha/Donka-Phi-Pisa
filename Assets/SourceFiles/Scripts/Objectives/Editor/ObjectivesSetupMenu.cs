@@ -121,6 +121,13 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                     goal = 1,
                     completeOn = ObjectiveEvents.PickUp("battery"),
                 },
+                new ObjectiveDefinition
+                {
+                    id = "take_seat",
+                    title = "Take a seat in the hazing room",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.SeatTaken,
+                },
             };
             ObjectivesHUD hud = tracker.GetComponent<ObjectivesHUD>();
             if (hud != null)

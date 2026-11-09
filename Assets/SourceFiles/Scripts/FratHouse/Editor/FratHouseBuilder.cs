@@ -494,11 +494,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
             // the hazing room (x 10-20, z 0-12)
             Transform hz = Group(g, "Hazing room", Vector3.zero);
-            Box(hz, "Chair seat", new Vector3(16f, B + 0.45f, 6f), new Vector3(0.5f, 0.06f, 0.5f), "Wood");
-            Box(hz, "Chair back", new Vector3(16.23f, B + 0.8f, 6f), new Vector3(0.05f, 0.7f, 0.5f), "Wood");
-            foreach (Vector2 o in new[] { new Vector2(-0.2f, -0.2f), new Vector2(0.2f, -0.2f), new Vector2(-0.2f, 0.2f), new Vector2(0.2f, 0.2f) })
-                Box(hz, "Chair leg", new Vector3(16f + o.x, B + 0.21f, 6f + o.y), new Vector3(0.04f, 0.42f, 0.04f), "Wood", false);
-            Box(hz, "Rope", new Vector3(16f, B + 0.48f, 6f), new Vector3(0.52f, 0.05f, 0.05f), "Cardboard", false);
+            // the chairs: InitiationChairsMenu (one per pledge, sit to end the tutorial)
             // paddles on the wall
             for (int i = 0; i < 3; i++)
             {
@@ -995,6 +991,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // the basement key, hidden on the floor behind the upstairs bar
             BasementKeySetupMenu.PlaceInFratHouse(p);
             BasementKeySetupMenu.PlaceStorageBatteries(p); // the only batteries in the house: dark basement storage
+            InitiationChairsMenu.PlaceChairs(p);           // sit in one (after new batteries) -> the forest
 
             // the frat brother doesn't roam the house: he waits in the hazing room and only shows up at set moments
             // (bottom of the basement stairs: a welcome chug; the laundry room / pantry: push-ups, see below)
