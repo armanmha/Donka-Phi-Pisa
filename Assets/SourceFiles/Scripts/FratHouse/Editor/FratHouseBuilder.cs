@@ -24,7 +24,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     ///
     /// Tutorial route: spawn in the living room (move/look/sprint) -> foyer table (pick up/drop) ->
     /// crouch under the beam into the kitchen (grab TP, TP the donkey head) -> stairwell (flashlight) -> basement,
-    /// where the frat brother welcomes each pledge with a jump scare and a chug.
+    /// where the frat brother welcomes each pledge with a jump scare and a chug. He also catches you in the
+    /// laundry room / pantry for push-ups. He never roams the house on his own (scriptedOnly).
     ///
     /// Everything is generated from simple shapes; change the numbers here and run "Rebuild" to iterate.
     /// Real models can replace the pieces later.
@@ -994,7 +995,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             // the basement key, hidden on the floor behind the upstairs bar
             BasementKeySetupMenu.PlaceInFratHouse(p);
 
-            // the frat brother waits in the hazing room and welcomes each pledge at the bottom of the stairs
+            // the frat brother doesn't roam the house: he waits in the hazing room and only shows up at set moments
+            // (bottom of the basement stairs: a welcome chug; the laundry room / pantry: push-ups, see below)
             GameObject brotherPrefab = FratBrotherSetupMenu.CreatePrefab();
             var brother = (GameObject)PrefabUtility.InstantiatePrefab(brotherPrefab, scene);
             brother.transform.SetParent(p, false);
@@ -1006,6 +1008,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             trigger.size = new Vector3(6f, 2.4f, 3.6f);
             trigger.outcome = 1; // a welcome chug
             trigger.brother = brother.GetComponent<FratBrotherNPC>();
+            FratBrotherScriptedMenu.UseScriptedBrother(p);
 
             // preferred hiding spots for him
             Transform spots = Group(p, "Hiding spots", Vector3.zero);
