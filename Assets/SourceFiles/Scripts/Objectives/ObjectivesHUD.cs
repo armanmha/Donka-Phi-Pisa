@@ -32,6 +32,8 @@ namespace DonkaPhiPisa.Objectives
         public float newGlowTime = 6f;
         [Tooltip("Seconds to slide in / out.")]
         public float slideTime = 0.22f;
+        [Tooltip("Show \"You can leave.\" / \"You can't leave yet.\" under the list. Off in the frat house tutorial.")]
+        public bool showLeaveLine = true;
 
         /// <summary>Where the full list sits when it's out (screen pixels), so other HUD pieces can line up under it
         /// (the strike card does). Bottom is -1 when there's no list on screen.</summary>
@@ -194,6 +196,7 @@ namespace DonkaPhiPisa.Objectives
             y += 6f * s;
             HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
             y += 10f * s;
+            if (!showLeaveLine) return;
             bool canLeave = _tracker.AllMainDone;
             HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
                 HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);

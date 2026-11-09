@@ -43,6 +43,18 @@ namespace DonkaPhiPisa.Inventory
             _playerRoot = rootIdentity != null ? rootIdentity.transform : transform.root;
         }
 
+        public override void OnStartLocalPlayer()
+        {
+            // the arc + landing ring while aiming throwables that ask for it (TP roll)
+            if (GetComponent<DonkaPhiPisa.Items.ThrowAimPreview>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.ThrowAimPreview>();
+        }
+
+        /// <summary>True while the local player is holding the throw key (charging a throw).</summary>
+        public bool IsCharging => _chargeStart >= 0f;
+
+        /// <summary>The camera throws are aimed with (local player).</summary>
+        public Camera AimCamera => GetCamera();
+
         private void Update()
         {
             if (!isLocalPlayer) return;
@@ -174,7 +186,7 @@ namespace DonkaPhiPisa.Inventory
                 Color c = power >= 1f ? DonkaPhiPisa.UI.HudTheme.Red : DonkaPhiPisa.UI.HudTheme.Orange;
                 DonkaPhiPisa.UI.HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), power, c);
             }
-            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Drop), "Shoot");
+            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Drop), string.IsNullOrEmpty(item.throwVerb) ? "Shoot" : item.throwVerb);
         }
 
         private void HandleHotbarKeys()
