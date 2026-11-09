@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0eaccdc78a7cbe4992d1e23c73a8e91, type: 3}
+  m_Name: TP Roll
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemData
+  itemId: tp_roll
+  displayName: TP Roll
+  icon: {fileID: 0}
+  maxStack: 3
+  description: Toilet paper. Throw it at things. It unrolls where it lands and makes noise.
+  worldPrefab: {fileID: 1573369584330200974, guid: 6fdc1b3b9f171a94ab5a6551f307091d, type: 3}
+  weight: 0.15
+  throwable: 1
+  minThrowSpeed: 5
+  maxThrowSpeed: 12
+  chargeTime: 0.8
+  throwArc: 0.2
+  throwSpin: 4
+  throwVerb: Throw
+  showLandingMarker: 1
+  consumable: 0
+  consumeVerb: Drink
+  consumeTime: 1.2
+  intoxication: 0.4
+  effectDuration: 40
+  consumeMessage: 

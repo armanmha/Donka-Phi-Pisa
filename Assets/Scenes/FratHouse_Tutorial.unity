@@ -227912,6 +227912,8 @@ MonoBehaviour:
   - {fileID: 4514554347195802600, guid: e881f83ec0ce0453f8f4d86f922a9bcb, type: 3}
   - {fileID: 4404790500811186033, guid: 0f5c53567ddc741e090339e95945e71a, type: 3}
   - {fileID: 2082205339602646398, guid: 6a137f32a297242a5a1a6078084d5560, type: 3}
+  - {fileID: 1573369584330200974, guid: 6fdc1b3b9f171a94ab5a6551f307091d, type: 3}
+  - {fileID: 359368981020952091, guid: d5255916454979a4896b0331f6c49bf6, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
@@ -246764,6 +246766,7 @@ MonoBehaviour:
   openAngle: -95
   openTime: 0.8
   itemsRequired: 1
+  requiredObjective: 
   lockedMessage: Locked. Chug your Fermented Donkey Juice first (kitchen).
   messageRange: 2.5
 --- !u!114 &2078456028

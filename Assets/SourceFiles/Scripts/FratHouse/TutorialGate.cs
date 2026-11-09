@@ -24,6 +24,10 @@ namespace DonkaPhiPisa.FratHouse
         [Tooltip("Consumed items you need before it opens.")]
         [Min(1)] public int itemsRequired = 1;
 
+        [Tooltip("If set, the door opens when this objective is done (for the whole team) instead of when you've " +
+                 "consumed items, e.g. \"tp_donkey_head\".")]
+        public string requiredObjective = "";
+
         [Tooltip("Shown when you walk up to it while it's locked.")]
         public string lockedMessage = "Locked. Chug your Fermented Donkey Juice first (kitchen).";
         public float messageRange = 2.5f;
@@ -38,10 +42,17 @@ namespace DonkaPhiPisa.FratHouse
             if (_local == null && NetworkClient.localPlayer != null)
                 _local = NetworkClient.localPlayer.GetComponentInChildren<PlayerConsumer>();
 
-            if (!_open && _local != null && _local.itemsConsumed >= itemsRequired) _open = true;
+            if (!_open && _local != null && Unlocked()) _open = true;
 
             _t = Mathf.MoveTowards(_t, _open ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, openTime));
             if (hinge != null) hinge.localRotation = Quaternion.Euler(0f, openAngle * Mathf.SmoothStep(0f, 1f, _t), 0f);
+        }
+
+        private bool Unlocked()
+        {
+            if (string.IsNullOrEmpty(requiredObjective)) return _local.itemsConsumed >= itemsRequired;
+            DonkaPhiPisa.Objectives.ObjectiveTracker tracker = DonkaPhiPisa.Objectives.ObjectiveTracker.Instance;
+            return tracker != null && tracker.TryGet(requiredObjective, out DonkaPhiPisa.Objectives.ObjectiveState o) && o.done;
         }
 
         private void OnGUI()

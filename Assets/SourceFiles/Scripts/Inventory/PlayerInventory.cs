@@ -238,6 +238,9 @@ namespace DonkaPhiPisa.Inventory
                 body.linearVelocity = dir * Mathf.Lerp(item.minThrowSpeed, item.maxThrowSpeed, power);
                 body.angularVelocity = -Vector3.Cross(Vector3.up, Flat(dir)) * item.throwSpin; // backspin
             }
+
+            // items that react to being thrown (the TP roll unrolls where it lands)
+            foreach (IThrownItem reacts in thrown.GetComponents<IThrownItem>()) reacts.ServerOnThrown(gameObject);
         }
 
         [Header("Physics drop")]
