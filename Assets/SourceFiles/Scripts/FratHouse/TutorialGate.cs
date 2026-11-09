@@ -28,7 +28,7 @@ namespace DonkaPhiPisa.FratHouse
                  "consumed items, e.g. \"tp_donkey_head\".")]
         public string requiredObjective = "";
 
-        [Tooltip("Shown when you walk up to it while it's locked.")]
+        [Tooltip("Shown when you walk up to it while it's locked. Empty = nothing.")]
         public string lockedMessage = "Locked. Chug your Fermented Donkey Juice first (kitchen).";
         public float messageRange = 2.5f;
 
@@ -57,7 +57,7 @@ namespace DonkaPhiPisa.FratHouse
 
         private void OnGUI()
         {
-            if (_open || _local == null) return;
+            if (_open || _local == null || string.IsNullOrEmpty(lockedMessage)) return; // empty = no message
             Vector3 door = hinge != null ? hinge.position : transform.position;
             if (Vector3.Distance(_local.transform.position, door) > messageRange) return;
 

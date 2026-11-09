@@ -180,13 +180,13 @@ namespace DonkaPhiPisa.Inventory
             float s = DonkaPhiPisa.UI.HudTheme.Scale;
             float y = _hud != null ? _hud.AboveHeldName - 30f * s : Screen.height - 160f * s;
 
+            // only the power bar while charging; no "Hold G  Throw" hint
             if (_chargeStart >= 0f)
             {
                 float w = 220f * s, h = 12f * s, power = ThrowPower(item);
                 Color c = power >= 1f ? DonkaPhiPisa.UI.HudTheme.Red : DonkaPhiPisa.UI.HudTheme.Orange;
                 DonkaPhiPisa.UI.HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), power, c);
             }
-            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Drop), string.IsNullOrEmpty(item.throwVerb) ? "Shoot" : item.throwVerb);
         }
 
         private void HandleHotbarKeys()

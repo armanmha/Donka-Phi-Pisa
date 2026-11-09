@@ -68,9 +68,12 @@ namespace DonkaPhiPisa.Items.EditorTools
             Transform tutorial = house.transform.Find("Tutorial");
             if (tutorial == null) tutorial = house.transform;
             Transform group = PlaceInFratHouse(tutorial);
-            // the old "drink the Fermented Donkey Juice" sign in the kitchen: the TP replaced that step
+            // no instruction signs anywhere in the house (players learn from their objectives, Tab)
+            var signs = new System.Collections.Generic.List<GameObject>();
             foreach (Transform t in house.GetComponentsInChildren<Transform>(true))
-                if (t != null && t.name == "Sign: fermented donkey juice") { Undo.DestroyObjectImmediate(t.gameObject); break; }
+                if (t.name.StartsWith("Sign: ")) signs.Add(t.gameObject);
+            foreach (GameObject sign in signs)
+                if (sign != null) Undo.DestroyObjectImmediate(sign);
             UseTPGate(scene);
             DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -124,6 +127,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             FitDonkeyHeadColliders();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(FanPath) == null) BuildCeilingFan();
             if (AssetDatabase.LoadAssetAtPath<GameObject>(CompositePath) == null) BuildComposite();
+            foreach (string path in new[] { DonkeyHeadPath, FanPath, CompositePath }) ClearHitMessage(path);
 
             AssetDatabase.SaveAssets();
             return item;
@@ -315,7 +319,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             TPTarget target = root.AddComponent<TPTarget>();
             target.targetId = "donkey_head";
             target.hitRadius = 0.9f; // generous: anywhere near it counts
-            target.hitMessage = "Nice shot, pledge. Now get lost.";
+            target.hitMessage = ""; // no pop-up: the objective ticks off on the list
             root.AddComponent<ObjectiveTarget>().objectiveId = DonkeyHeadObjective;
 
             PrefabUtility.SaveAsPrefabAsset(root, DonkeyHeadPath);
@@ -378,6 +382,24 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
         }
 
+        /// <summary>No pop-up text when a target is hit (also fixes targets made by older versions of this menu).</summary>
+        private static void ClearHitMessage(string prefabPath)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (root == null) return;
+            try
+            {
+                TPTarget target = root.GetComponent<TPTarget>();
+                if (target == null || string.IsNullOrEmpty(target.hitMessage)) return;
+                target.hitMessage = "";
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         /// <summary>A cheap ceiling fan; pivot at the ceiling mount (hangs down). Bonus target.</summary>
         private static void BuildCeilingFan()
         {
@@ -401,7 +423,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             target.targetId = "ceiling_fan";
             target.bonus = true;
             target.hitRadius = 0.45f;
-            target.hitMessage = "You TP'd the fan. Respect.";
+            target.hitMessage = ""; // no pop-up: the objective ticks off on the list
 
             PrefabUtility.SaveAsPrefabAsset(root, FanPath);
             Object.DestroyImmediate(root);
@@ -428,7 +450,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             target.targetId = "composite";
             target.bonus = true;
             target.hitRadius = 0.4f;
-            target.hitMessage = "TPing the composite. Bold.";
+            target.hitMessage = ""; // no pop-up: the objective ticks off on the list
 
             PrefabUtility.SaveAsPrefabAsset(root, CompositePath);
             Object.DestroyImmediate(root);
@@ -495,7 +517,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         {
             Undo.RecordObject(gate, "TP gate");
             gate.requiredObjective = DonkeyHeadObjective;
-            gate.lockedMessage = "Locked. TP the donkey head in the kitchen first.";
+            gate.lockedMessage = ""; // no on-screen text: the objective list says what to do
             EditorUtility.SetDirty(gate);
         }
 

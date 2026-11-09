@@ -50,7 +50,7 @@ namespace DonkaPhiPisa.Inventory
             if (_interactor == null || !_interactor.isLocalPlayer) return;
 
             DrawCrosshair();
-            DrawPrompt();
+            // no "[E] Pick up ..." text: the crosshair dot grows when you're looking at something you can use
             DrawHotbar();
             DrawMessage();
         }
@@ -63,13 +63,6 @@ namespace DonkaPhiPisa.Inventory
             Rect dot = new Rect(Screen.width / 2f - size / 2f, Screen.height / 2f - size / 2f, size, size);
             HudTheme.Fill(new Rect(dot.x + s, dot.y + s, dot.width, dot.height), HudTheme.Outline);
             HudTheme.Fill(dot, target ? HudTheme.White : HudTheme.WhiteDim);
-        }
-
-        private void DrawPrompt()
-        {
-            if (string.IsNullOrEmpty(_interactor.CurrentPrompt)) return;
-            HudTheme.Prompts(Screen.width / 2f, Screen.height / 2f + 26f * HudTheme.Scale, 30f, TextAnchor.MiddleCenter,
-                Keybinds.KeyName(GameAction.Interact), _interactor.CurrentPrompt);
         }
 
         private void DrawHotbar()

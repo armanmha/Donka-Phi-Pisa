@@ -236,15 +236,11 @@ namespace DonkaPhiPisa.Consumables
             float s = HudTheme.Scale;
             float y = _inventoryHud != null ? _inventoryHud.AboveHeldName - 30f * s : Screen.height - 160f * s;
 
+            // only the progress bar while drinking; no "Hold F  Drink" hint (players figure it out / objectives)
             if (IsConsuming)
             {
                 float w = 200f * s, h = 12f * s;
                 HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), Progress01, HudTheme.Green);
-            }
-            else
-            {
-                string verb = string.IsNullOrEmpty(item.consumeVerb) ? "Use" : item.consumeVerb;
-                HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Flashlight), verb);
             }
         }
     }

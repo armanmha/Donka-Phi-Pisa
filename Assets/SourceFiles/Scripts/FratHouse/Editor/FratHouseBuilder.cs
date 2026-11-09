@@ -977,17 +977,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 s.gameObject.AddComponent<NetworkStartPosition>();
             }
 
-            // signs along the route
-            Sign(p, "Sign: movement", new Vector3(6.9f, G + 1.6f, 9.6f), Vector3.left, 1.5f, 1.0f,
-                "WELCOME, PLEDGES\n\nWASD  move\nMouse  look\nShift  sprint\nSpace  jump");
-            Sign(p, "Sign: items", new Vector3(7.1f, G + 1.65f, 9.5f), Vector3.right, 1.3f, 0.9f,
-                "E  pick up\nG  drop\n1-4 / scroll  switch item");
-            Sign(p, "Sign: crouch", new Vector3(12.84f, G + 2.05f, 2f), Vector3.left, 1.2f, 0.45f, "Hold C to crouch");
-            Sign(p, "Sign: flashlight", new Vector3(4.9f, G + 1.6f, 15.8f), Vector3.left, 1.3f, 1.0f,
-                "TOO DARK?\n\nF  flashlight\nR  new battery\n\nBASEMENT: down the stairs");
-            Sign(p, "Sign: basement", new Vector3(3.6f, G + 2.55f, 11.92f), Vector3.back, 1.5f, 0.55f, "PLEDGES ONLY\nTP the donkey head first");
-            Sign(p, "Sign: TP", new Vector3(19.86f, G + 1.75f, 8.4f), Vector3.left, 1.2f, 0.75f,
-                "TP ROLLS\n\nE  grab\nHold G  aim\nLet go  throw");
+            // no instruction signs: players learn from their objectives (Tab)
 
             // items: batteries + a flare on the foyer table, Fermented Donkey Juice on the kitchen island
             Item(p, "Battery", new Vector3(7.45f, G + 0.8f, 9.1f), 2);
