@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DonkaPhiPisa.Health;
 using DonkaPhiPisa.UI;
 using Mirror;
 using StarterAssets;
@@ -24,8 +25,10 @@ namespace DonkaPhiPisa.Networking
     }
 
     /// <summary>
-    /// Text chat, like Roblox: press the chat key (T by default, Settings > Controls) to type, Enter to send, Esc to cancel.
-    /// Messages show bottom-left for everyone in the game, with your name (PlayerName), and fade after a while.
+    /// Dead players' chat: once you die (spectating or on the death screen), press the chat key (T by default,
+    /// Settings > Controls) to type, Enter to send, Esc to cancel. Only other dead players see it, so the living
+    /// can't get tips from the dead. Messages show bottom-left with your name (PlayerName) and fade after a while.
+    /// The chat box disappears again if you're revived.
     ///
     /// While you type, your player stops moving and the gameplay keys don't respond (Keybinds.Blocked), so typing
     /// "e" doesn't pick anything up. The server cleans each message up, limits how fast you can send, and forwards it
@@ -69,6 +72,16 @@ namespace DonkaPhiPisa.Networking
 
         private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
 
+        /// <summary>Chat is only for players who have died.</summary>
+        private static bool CanChat => InGame && IsDead(NetworkClient.localPlayer);
+
+        private static bool IsDead(NetworkIdentity player)
+        {
+            if (player == null) return false;
+            PlayerHealth health = player.GetComponentInChildren<PlayerHealth>();
+            return health != null && health.isDead;
+        }
+
         private void Update()
         {
             // message handlers are cleared whenever the server / client shuts down, so hook them up each time one starts
@@ -77,8 +90,8 @@ namespace DonkaPhiPisa.Networking
             if (NetworkClient.active && !_clientHooked) { NetworkClient.ReplaceHandler<ChatBroadcast>(OnClientChat); _clientHooked = true; }
             else if (!NetworkClient.active) { _clientHooked = false; _lines.Clear(); }
 
-            if (IsTyping && (!InGame || PauseMenu.IsOpen || SettingsMenu.IsOpen)) Close();
-            else if (!IsTyping && InGame && !PauseMenu.IsOpen && !SettingsMenu.IsOpen && Keybinds.Pressed(GameAction.Chat)) Open();
+            if (IsTyping && (!CanChat || PauseMenu.IsOpen || SettingsMenu.IsOpen)) Close();
+            else if (!IsTyping && CanChat && !PauseMenu.IsOpen && !SettingsMenu.IsOpen && Keybinds.Pressed(GameAction.Chat)) Open();
         }
 
         private void OnDisable()
@@ -144,6 +157,7 @@ namespace DonkaPhiPisa.Networking
 
         private void OnServerChat(NetworkConnectionToClient conn, ChatRequest message)
         {
+            if (!IsDead(conn.identity)) return; // the living can't use it
             if (_lastSent.TryGetValue(conn.connectionId, out float last) && Time.unscaledTime - last < MinSendInterval) return;
             string text = Clean(message.text);
             if (text.Length == 0) return;
@@ -151,7 +165,10 @@ namespace DonkaPhiPisa.Networking
 
             string name = PlayerName.Clean(message.name);
             if (name.Length == 0) name = "Pledge";
-            NetworkServer.SendToAll(new ChatBroadcast { name = name, text = text });
+            // only to the dead
+            var broadcast = new ChatBroadcast { name = name, text = text };
+            foreach (NetworkConnectionToClient c in NetworkServer.connections.Values)
+                if (c != null && c.isReady && IsDead(c.identity)) c.Send(broadcast);
         }
 
         private void OnClientChat(ChatBroadcast message)
@@ -180,7 +197,7 @@ namespace DonkaPhiPisa.Networking
 
         private void OnGUI()
         {
-            if (!InGame) return;
+            if (!CanChat) return; // hidden while you're alive
             GUI.depth = -50; // over the HUD, under the pause and settings menus
 
             float s = HudTheme.Scale;

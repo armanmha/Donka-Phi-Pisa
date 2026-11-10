@@ -240,7 +240,8 @@ namespace DonkaPhiPisa.Health
                 HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, paddle.carrier != null ? HudTheme.Yellow : HudTheme.White);
                 y += 36f * s;
             }
-            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around");
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around",
+                Keybinds.KeyName(GameAction.Chat), "Dead chat");
         }
 
         private RevivePaddle MyPaddle()
