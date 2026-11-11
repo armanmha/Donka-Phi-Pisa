@@ -144,11 +144,8 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             var creditsText = Text(credits, "Credits Text", ListX, Row(0) - 20f, 1000f, 330f, _vcr, 28f, Bone, TextAlignmentOptions.TopLeft);
             creditsText.rectTransform.pivot = new Vector2(0f, 1f);
             creditsText.text =
-                "DONKA PHI PISA  -  CS 180\n\n" +
-                "[team names here]\n\n" +
-                "House: American House (low poly)\n" +
-                "Couch: Dirty Couch scan\n" +
-                "Fonts: Bloodseeker (demo), VT323";
+                "Team: Friendslop  -  CS 180\n\n" +
+                "[team names here, contributions, props used, etc]";
             LinkVertically(new List<Selectable> { BackButton(credits, menu) });
 
             // camcorder corners
