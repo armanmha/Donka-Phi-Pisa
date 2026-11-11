@@ -33,6 +33,8 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const string FontsFolder = UiFolder + "/Fonts";
         private const string GeneratedFolder = UiFolder + "/Generated";
         private const string LogoPath = UiFolder + "/LOGO_DPP.png";
+        private const string MoveSoundPath = "Assets/SourceFiles/TitleScreen/Audio/CUT menu move sound.mp3";
+        private const string SelectSoundPath = "Assets/SourceFiles/TitleScreen/Audio/CUT menu select sound.mp3";
         private const string CanvasName = "Title Menu Canvas";
 
         // ---------------- the mockup's numbers (pixels on the 1920x1080 canvas, from the top-left) ----------------
@@ -92,6 +94,14 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             canvasGo.AddComponent<CanvasGroup>();
             var menu = canvasGo.AddComponent<TitleMenu>();
             var actions = canvasGo.AddComponent<TitleMenuActions>();
+            var source = canvasGo.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f; // 2D: same volume wherever the camera is
+            menu.sounds = source;
+            menu.moveSound = AssetDatabase.LoadAssetAtPath<AudioClip>(MoveSoundPath);
+            menu.selectSound = AssetDatabase.LoadAssetAtPath<AudioClip>(SelectSoundPath);
+            if (menu.moveSound == null) Debug.LogWarning($"[Title Menu] No move sound at {MoveSoundPath}.");
+            if (menu.selectSound == null) Debug.LogWarning($"[Title Menu] No select sound at {SelectSoundPath}.");
             Transform root = canvasGo.transform;
 
             // logo: exported at full canvas size, so it simply covers the canvas and lands where it was designed
@@ -201,8 +211,12 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return button;
         }
 
-        private static Button BackButton(Transform screen, TitleMenu menu) =>
-            Button(screen, "Back", BackY, b => UnityEventTools.AddPersistentListener(b.onClick, menu.Back));
+        private static Button BackButton(Transform screen, TitleMenu menu)
+        {
+            Button back = Button(screen, "Back", BackY, b => UnityEventTools.AddPersistentListener(b.onClick, menu.Back));
+            back.GetComponent<TitleMenuItem>().isBack = true;
+            return back;
+        }
 
         private static TMP_InputField TextBox(Transform screen, string labelText, float y, string placeholderText)
         {

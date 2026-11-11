@@ -24,12 +24,23 @@ namespace DonkaPhiPisa.TitleScreen
         [Tooltip("The screen shown when the title screen opens.")]
         public GameObject firstScreen;
 
+        [Header("Sounds")]
+        public AudioSource sounds;
+        [Tooltip("Plays when the selection moves to another item.")]
+        public AudioClip moveSound;
+        [Tooltip("Plays when an item is pressed.")]
+        public AudioClip selectSound;
+        [Tooltip("Plays when going back. Empty = the select sound.")]
+        public AudioClip backSound;
+        [Range(0f, 1f)] public float volume = 0.8f;
+
         private readonly Stack<GameObject> _history = new Stack<GameObject>();
         private readonly Dictionary<GameObject, GameObject> _lastSelected = new Dictionary<GameObject, GameObject>();
         private GameObject _current;
         private CanvasGroup _group;
         private bool _settingsWasOpen;
         private bool _fieldWasFocused;
+        private GameObject _lastHeard; // the selection the move sound last played for
 
         private void Awake() => _group = GetComponent<CanvasGroup>();
 
@@ -65,6 +76,7 @@ namespace DonkaPhiPisa.TitleScreen
         private void Show(GameObject screen, bool restore)
         {
             _current = screen;
+            _lastHeard = null; // the item a new screen starts on doesn't tick
             screen.SetActive(true);
             GameObject target = restore && _lastSelected.TryGetValue(screen, out GameObject last) && last != null
                 ? last
@@ -88,8 +100,11 @@ namespace DonkaPhiPisa.TitleScreen
 
             // Esc / B goes back, except on the frame Esc closed Settings or stopped typing in a field
             bool fieldFocused = AnyFieldFocused();
-            if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused)
+            if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused && _history.Count > 0)
+            {
+                PlayBack();
                 Back();
+            }
             _fieldWasFocused = fieldFocused;
 
             // never leave nothing selected (clicking empty space deselects): put it back on this screen
@@ -99,7 +114,29 @@ namespace DonkaPhiPisa.TitleScreen
                     ? last
                     : FirstSelectable(_current));
             else
+            {
                 _lastSelected[_current] = selected;
+                // a new selection by keyboard, gamepad or mouse (not one made by opening a screen) ticks
+                if (selected != _lastHeard)
+                {
+                    if (_lastHeard != null && _lastHeard.activeInHierarchy && _lastHeard.transform.IsChildOf(_current.transform))
+                        Play(moveSound, Random.Range(0.95f, 1.05f));
+                    _lastHeard = selected;
+                }
+            }
+        }
+
+        /// <summary>The press sound. Called by TitleMenuItem when its button is clicked or submitted.</summary>
+        public void PlaySelect() => Play(selectSound, 1f);
+
+        /// <summary>The back sound (or, without one, the same press sound as any other button).</summary>
+        public void PlayBack() => Play(backSound != null ? backSound : selectSound, 1f);
+
+        private void Play(AudioClip clip, float pitch)
+        {
+            if (sounds == null || clip == null) return;
+            sounds.pitch = pitch;
+            sounds.PlayOneShot(clip, volume);
         }
 
         private static GameObject Selected => EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;

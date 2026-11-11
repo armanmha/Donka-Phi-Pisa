@@ -11,10 +11,14 @@ namespace DonkaPhiPisa.TitleScreen
     /// share one selection.
     /// </summary>
     [RequireComponent(typeof(Selectable))]
-    public class TitleMenuItem : MonoBehaviour, ISelectHandler, IDeselectHandler, IPointerEnterHandler
+    public class TitleMenuItem : MonoBehaviour, ISelectHandler, IDeselectHandler, IPointerEnterHandler,
+        ISubmitHandler, IPointerClickHandler
     {
         public TMP_Text label;
         public Graphic arrow;
+
+        [Tooltip("A Back button: pressing it plays the back sound instead of the select sound.")]
+        public bool isBack;
 
         public Color normalColor = new Color(0.93f, 0.89f, 0.78f, 0.65f);
         public Color selectedColor = Color.white;
@@ -36,6 +40,22 @@ namespace DonkaPhiPisa.TitleScreen
         {
             if (EventSystem.current != null && GetComponent<Selectable>().IsInteractable())
                 EventSystem.current.SetSelectedGameObject(gameObject);
+        }
+
+        public void OnSubmit(BaseEventData eventData) => PlayPressSound();
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) PlayPressSound();
+        }
+
+        private void PlayPressSound()
+        {
+            if (!GetComponent<Selectable>().IsInteractable()) return;
+            TitleMenu menu = GetComponentInParent<TitleMenu>();
+            if (menu == null) return;
+            if (isBack) menu.PlayBack();
+            else menu.PlaySelect();
         }
 
         private void Refresh(bool selected)
