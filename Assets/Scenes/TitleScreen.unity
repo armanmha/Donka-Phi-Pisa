@@ -5396,17 +5396,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'DONKA PHI PISA  -  CS 180
+  m_text: 'Team: Friendslop  -  CS 180
 
 
-    [team names here]
-
-
-    House: American House (low poly)
-
-    Couch: Dirty Couch scan
-
-    Fonts: Bloodseeker (demo), VT323'
+    [team names here, contributions, props used, etc]'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d3dc6c85785ec784c9eb760f38c2eb18, type: 2}
   m_sharedMaterial: {fileID: 7533222265213684467, guid: d3dc6c85785ec784c9eb760f38c2eb18, type: 2}
@@ -9694,7 +9687,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1926880452
 MonoBehaviour:
   m_ObjectHideFlags: 0
