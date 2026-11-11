@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 7736108665850884707}
   - component: {fileID: 4992078770223798725}
   - component: {fileID: -3899583051961611087}
+  - component: {fileID: 3173207600120719939}
   m_Layer: 0
   m_Name: PlayerRobot
   m_TagString: Player
@@ -69,6 +70,25 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+--- !u!114 &3173207600120719939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1804703078109025515}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ada0436ba068c44068226a7d0d599ec0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerEmotes
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  animator: {fileID: 7284418231755421620}
+  emoteCount: 6
+  blendTime: 0.15
+  cooldown: 0.5
 --- !u!1 &3634781621623708926
 GameObject:
   m_ObjectHideFlags: 0
@@ -1406,8 +1426,12 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 48c186b4942504569b75fc1a6383a2e1, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1421,6 +1445,11 @@ Transform:
 --- !u!1 &4088300554615568244 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
+  m_PrefabInstance: {fileID: 3782432563946687013}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &7284418231755421620 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
   m_PrefabInstance: {fileID: 3782432563946687013}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8828041955810890385
