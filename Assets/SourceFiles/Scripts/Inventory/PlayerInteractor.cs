@@ -47,6 +47,8 @@ namespace DonkaPhiPisa.Inventory
         {
             // the arc + landing ring while aiming throwables that ask for it (TP roll)
             if (GetComponent<DonkaPhiPisa.Items.ThrowAimPreview>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.ThrowAimPreview>();
+            // left-click to tie a Pledge Rope you're holding, hold E to untie (see PledgeRope)
+            if (GetComponent<DonkaPhiPisa.Items.PlayerRopeTool>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.PlayerRopeTool>();
         }
 
         /// <summary>True while the local player is holding the throw key (charging a throw).</summary>
@@ -249,6 +251,14 @@ namespace DonkaPhiPisa.Inventory
         }
 
         // ---------------- server ----------------
+
+        /// <summary>Tie the Pledge Rope you're holding to a teammate / object (target), or to a fixed point (target null).</summary>
+        [Command]
+        public void CmdRopeTie(NetworkIdentity target, Vector3 point) => DonkaPhiPisa.Items.PledgeRope.ServerTie(_inventory, target, point);
+
+        /// <summary>Untie the rope you're on that's closest to you; it goes back in your inventory.</summary>
+        [Command]
+        public void CmdRopeUntie() => DonkaPhiPisa.Items.PledgeRope.ServerUntieNearest(GetComponentInParent<NetworkIdentity>());
 
         [Command]
         private void CmdInteract(NetworkIdentity target)

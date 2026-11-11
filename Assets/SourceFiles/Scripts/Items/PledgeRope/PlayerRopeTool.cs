@@ -1,0 +1,238 @@
+using DonkaPhiPisa.Characters;
+using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.UI;
+using Mirror;
+using StarterAssets;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.Items
+{
+    /// <summary>
+    /// The local player's side of the Pledge Rope (added at runtime by PlayerInteractor, local player only).
+    ///   - Holding a Pledge Rope: left-click a teammate, an object or any solid surface within reach to tie it.
+    ///   - On a rope: hold E (while not looking at something to pick up) to untie it; it goes back in your inventory.
+    ///   - Every frame: if a rope you're on is stretched past its length, it pulls you toward the other end.
+    ///     A teammate takes half the stretch and you take half (so you drag each other: walk away and you're
+    ///     slowed, they're pulled along; pull opposite ways and it's a tug-of-war). Tied to a tree or post,
+    ///     you take all of it (a tether you can hang from). Dead or knocked down, the rope drags your ragdoll.
+    /// Nothing here is networked except the tie/untie commands: each player moves only their own body.
+    /// </summary>
+    [AddComponentMenu("")] // added by PlayerInteractor
+    public class PlayerRopeTool : MonoBehaviour
+    {
+        public float reach = 3f;
+        [Tooltip("Seconds to hold E to untie.")]
+        public float untieHold = 0.6f;
+        [Tooltip("How quickly a teammate's pull catches up (higher = stiffer rope, but more jitter online).")]
+        public float pullRate = 22f;
+        [Tooltip("How hard the rope drags your ragdoll (per metre of stretch).")]
+        public float ragdollPull = 30f;
+
+        private PlayerInteractor _interactor;
+        private PlayerInventory _inventory;
+        private FirstPersonController _fpc;
+        private CharacterController _cc;
+        private PlayerRagdoll _ragdoll;
+        private NetworkIdentity _me;
+        private Transform _root;
+
+        private NetworkIdentity _tieTarget;
+        private Vector3 _tiePoint;
+        private string _tiePrompt;
+        private float _untieHeld = -1f;
+        private bool _untieUsed;
+        private bool _wasOnRope;
+        private float _tiedAt = -100f;
+
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
+
+        private void Awake()
+        {
+            _interactor = GetComponent<PlayerInteractor>();
+            _inventory = GetComponent<PlayerInventory>();
+            _fpc = GetComponent<FirstPersonController>();
+            _cc = GetComponent<CharacterController>();
+            _me = GetComponentInParent<NetworkIdentity>();
+            _root = _me != null ? _me.transform : transform.root;
+            _ragdoll = _root.GetComponentInChildren<PlayerRagdoll>(true);
+        }
+
+        private bool OnARope
+        {
+            get
+            {
+                foreach (PledgeRope r in PledgeRope.All) if (r.Involves(_me)) return true;
+                return false;
+            }
+        }
+
+        private bool HoldingRope => _inventory != null && _inventory.SelectedItem != null && _inventory.SelectedItem.itemId == PledgeRope.ItemId;
+
+        private bool InputAllowed => !Keybinds.Blocked && !PauseMenu.IsOpen && (_fpc == null || !_fpc.InputLocked);
+
+        // =====================================================================
+        // Input
+        // =====================================================================
+
+        private void Update()
+        {
+            if (_interactor == null || !_interactor.isLocalPlayer) return;
+
+            // remember when we got tied, to show the "Hold E  Untie" hint for a few seconds
+            bool onRope = OnARope;
+            if (onRope && !_wasOnRope) _tiedAt = Time.time;
+            _wasOnRope = onRope;
+
+            FindTieTarget();
+            if (_tiePrompt != null && InputAllowed && LeftClick())
+                _interactor.CmdRopeTie(_tieTarget, _tiePoint);
+
+            // hold E to untie (only when E isn't picking something up)
+            bool canUntie = onRope && _interactor.CurrentTarget == null && InputAllowed;
+            if (canUntie && Keybinds.Held(GameAction.Interact))
+            {
+                if (_untieHeld < 0f) _untieHeld = 0f;
+                _untieHeld += Time.deltaTime;
+                if (_untieHeld >= untieHold && !_untieUsed)
+                {
+                    _untieUsed = true;
+                    _interactor.CmdRopeUntie();
+                }
+            }
+            else
+            {
+                _untieHeld = -1f;
+                if (!Keybinds.Held(GameAction.Interact)) _untieUsed = false;
+            }
+        }
+
+        private void FindTieTarget()
+        {
+            _tieTarget = null;
+            _tiePrompt = null;
+            if (!HoldingRope || !InputAllowed) return;
+
+            Camera cam = _interactor.AimCamera;
+            if (cam == null) return;
+            int n = Physics.RaycastNonAlloc(new Ray(cam.transform.position, cam.transform.forward), _hits, reach, ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit? closest = null;
+            for (int i = 0; i < n; i++)
+            {
+                if (_hits[i].transform.IsChildOf(_root)) continue;
+                if (closest == null || _hits[i].distance < closest.Value.distance) closest = _hits[i];
+            }
+            if (closest == null) return;
+
+            RaycastHit hit = closest.Value;
+            NetworkIdentity id = hit.collider.GetComponentInParent<NetworkIdentity>();
+            if (id != null && PledgeRope.IsPlayer(id))
+            {
+                _tieTarget = id;
+                _tiePrompt = "Tie rope to teammate";
+            }
+            else if (id != null)
+            {
+                _tieTarget = id;
+                _tiePoint = hit.point;
+                string name = id.TryGetComponent(out WorldItem item) && item.item != null ? item.item.displayName : "this";
+                _tiePrompt = $"Tie rope to {name}";
+            }
+            else
+            {
+                _tiePoint = hit.point + hit.normal * 0.03f;
+                _tiePrompt = "Tie rope here";
+            }
+        }
+
+        private static bool LeftClick()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+#else
+            return Input.GetMouseButtonDown(0);
+#endif
+        }
+
+        // =====================================================================
+        // The pull
+        // =====================================================================
+
+        private void LateUpdate()
+        {
+            if (_interactor == null || !_interactor.isLocalPlayer || _me == null) return;
+            if (_ragdoll != null && _ragdoll.IsRagdolled) return; // FixedUpdate drags the body instead
+            if (_cc == null || !_cc.enabled || (_fpc != null && _fpc.IsRiding)) return;
+
+            foreach (PledgeRope rope in PledgeRope.All)
+            {
+                if (!rope.Involves(_me) || !Stretch(rope, out Vector3 dir, out float stretch)) continue;
+
+                float share = rope.ShareFor(_me);
+                // a fixed point holds you right where the rope ends; a teammate's pull eases in (their position
+                // reaches us a moment late, so a hard correction would jitter)
+                float amount = share >= 0.99f ? stretch : stretch * share * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
+                Vector3 move = dir * amount;
+                _cc.Move(move);
+
+                // hanging from the rope: stop the fall from building up speed
+                if (move.y > 0.0005f && _fpc != null && _fpc.VerticalVelocity < -1f) _fpc.VerticalVelocity = -1f;
+            }
+        }
+
+        private void FixedUpdate()
+        {
+            if (_interactor == null || !_interactor.isLocalPlayer || _me == null) return;
+            Rigidbody hips = _ragdoll != null ? _ragdoll.HipsBody : null;
+            if (hips == null) return;
+
+            // limp (dead, knocked down): the rope drags the body by the hips; the limbs flop along behind
+            foreach (PledgeRope rope in PledgeRope.All)
+            {
+                if (!rope.Involves(_me) || !Stretch(rope, out Vector3 dir, out float stretch)) continue;
+                float along = Vector3.Dot(hips.linearVelocity, dir);
+                hips.AddForce(dir * (ragdollPull * stretch - 4f * Mathf.Min(0f, along)), ForceMode.Acceleration);
+            }
+        }
+
+        /// <summary>Is <paramref name="rope"/> pulling us? The direction toward the other end and how far past its length we are.</summary>
+        private bool Stretch(PledgeRope rope, out Vector3 dir, out float stretch)
+        {
+            Vector3 mine = PledgeRope.PlayerAttach(_me);
+            NetworkIdentity other = rope.Other(_me);
+            Vector3 theirs = other == null ? rope.anchor : rope.PositionOf(other);
+            Vector3 delta = theirs - mine;
+            float d = delta.magnitude;
+            stretch = d - rope.length;
+            dir = d > 0.0001f ? delta / d : Vector3.zero;
+            return stretch > 0f;
+        }
+
+        // =====================================================================
+        // Prompts
+        // =====================================================================
+
+        private void OnGUI()
+        {
+            if (_interactor == null || !_interactor.isLocalPlayer || PauseMenu.IsOpen) return;
+            float s = HudTheme.Scale;
+            // under the E prompt if there is one (e.g. looking at an item while holding the rope)
+            float y = Screen.height / 2f + (string.IsNullOrEmpty(_interactor.CurrentPrompt) ? 26f : 64f) * s;
+
+            if (_tiePrompt != null)
+            {
+                HudTheme.Prompts(Screen.width / 2f, y, 30f, TextAnchor.MiddleCenter, "LMB", _tiePrompt);
+                return;
+            }
+            // the untie hint: for a few seconds after getting tied, and while holding E
+            bool hint = Time.time - _tiedAt < 5f || _untieHeld > 0f;
+            if (hint && _wasOnRope && _interactor.CurrentTarget == null && InputAllowed)
+            {
+                string label = _untieHeld > 0f ? $"Untying{new string('.', 1 + (int)(_untieHeld / untieHold * 3f) % 4)}" : "Untie rope";
+                HudTheme.Prompts(Screen.width / 2f, y, 30f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Interact), label);
+            }
+        }
+    }
+}
