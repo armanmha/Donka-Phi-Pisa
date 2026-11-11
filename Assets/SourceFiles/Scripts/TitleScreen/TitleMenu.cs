@@ -1,0 +1,138 @@
+using System.Collections.Generic;
+using DonkaPhiPisa.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace DonkaPhiPisa.TitleScreen
+{
+    /// <summary>
+    /// The title screen menu: one column of items at a time (Main, Play, Join by IP, Credits...). Each screen is a
+    /// child of this canvas; opening one hides the current one and remembers it, so Back (button, Esc or the
+    /// gamepad's B) returns to it with the same item selected. Keyboard, gamepad and mouse share one selection.
+    ///
+    /// Built by Tools > Donka Phi Pisa > Title Screen > Build Title Menu.
+    /// While the team's Settings board (SettingsMenu) is open, this menu hides and ignores input.
+    /// </summary>
+    [RequireComponent(typeof(CanvasGroup))]
+    public class TitleMenu : MonoBehaviour
+    {
+        [Tooltip("The screen shown when the title screen opens.")]
+        public GameObject firstScreen;
+
+        private readonly Stack<GameObject> _history = new Stack<GameObject>();
+        private readonly Dictionary<GameObject, GameObject> _lastSelected = new Dictionary<GameObject, GameObject>();
+        private GameObject _current;
+        private CanvasGroup _group;
+        private bool _settingsWasOpen;
+        private bool _fieldWasFocused;
+
+        private void Awake() => _group = GetComponent<CanvasGroup>();
+
+        private void Start()
+        {
+            foreach (Transform child in transform)
+                if (child.GetComponentInChildren<Selectable>(true) != null)
+                    child.gameObject.SetActive(child.gameObject == firstScreen);
+            if (firstScreen != null) Show(firstScreen, restore: false);
+        }
+
+        /// <summary>Hides the current screen and shows this one (Back returns to the current one).</summary>
+        public void OpenScreen(GameObject screen)
+        {
+            if (screen == null) return;
+            if (_current != null)
+            {
+                _lastSelected[_current] = Selected;
+                _history.Push(_current);
+                _current.SetActive(false);
+            }
+            Show(screen, restore: false);
+        }
+
+        /// <summary>Returns to the previous screen. Does nothing on the first screen.</summary>
+        public void Back()
+        {
+            if (_history.Count == 0) return;
+            _current.SetActive(false);
+            Show(_history.Pop(), restore: true);
+        }
+
+        private void Show(GameObject screen, bool restore)
+        {
+            _current = screen;
+            screen.SetActive(true);
+            GameObject target = restore && _lastSelected.TryGetValue(screen, out GameObject last) && last != null
+                ? last
+                : FirstSelectable(screen);
+            Select(target);
+        }
+
+        private void Update()
+        {
+            // the team's Settings board draws over everything; step aside while it's up
+            bool settingsOpen = SettingsMenu.IsOpen;
+            _group.alpha = settingsOpen ? 0f : 1f;
+            _group.interactable = _group.blocksRaycasts = !settingsOpen;
+            if (settingsOpen) { _settingsWasOpen = true; return; }
+            if (_settingsWasOpen)
+            {
+                _settingsWasOpen = false;
+                Select(_lastSelected.TryGetValue(_current, out GameObject last) && last != null ? last : FirstSelectable(_current));
+            }
+            if (_current == null) return;
+
+            // Esc / B goes back, except on the frame Esc closed Settings or stopped typing in a field
+            bool fieldFocused = AnyFieldFocused();
+            if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused)
+                Back();
+            _fieldWasFocused = fieldFocused;
+
+            // never leave nothing selected (clicking empty space deselects): put it back on this screen
+            GameObject selected = Selected;
+            if (selected == null || !selected.activeInHierarchy || !selected.transform.IsChildOf(_current.transform))
+                Select(_lastSelected.TryGetValue(_current, out GameObject last) && last != null && last.activeInHierarchy
+                    ? last
+                    : FirstSelectable(_current));
+            else
+                _lastSelected[_current] = selected;
+        }
+
+        private static GameObject Selected => EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+
+        private static void Select(GameObject target)
+        {
+            if (EventSystem.current == null || target == null) return;
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(target);
+        }
+
+        private static GameObject FirstSelectable(GameObject screen)
+        {
+            Selectable first = screen.GetComponentInChildren<Selectable>();
+            return first != null ? first.gameObject : null;
+        }
+
+        private bool AnyFieldFocused()
+        {
+            if (_current == null) return false;
+            foreach (TMP_InputField field in _current.GetComponentsInChildren<TMP_InputField>())
+                if (field.isFocused) return true;
+            return false;
+        }
+
+        private static bool BackPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+#else
+            return Input.GetKeyDown(KeyCode.Escape);
+#endif
+        }
+    }
+}
