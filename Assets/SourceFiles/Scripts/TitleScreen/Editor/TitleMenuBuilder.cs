@@ -68,6 +68,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const float KeyRowSpacing = 62f, KeyLabelSize = 28f;
         private const float KeyX = 640f, KeyBoxW = 230f, KeyBoxH = 44f;
         private const float KeyTextSize = 36f;      // the key's name in its box
+        private const float StatusX = 400f, StatusSize = 28f; // the status line, right of Back
         private const float PopupX = 120f, PopupY = 470f, PopupW = 700f, PopupH = 360f; // "are you sure?" box
 
         private static readonly Color Bone = new Color(0.93f, 0.89f, 0.78f, 1f);
@@ -136,6 +137,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Transform play = NewScreen("Screen - Play", root);
             Transform joinIp = NewScreen("Screen - Join IP", root);
             Transform credits = NewScreen("Screen - Credits", root);
+            Transform lobbies = NewScreen("Screen - Lobbies", root);
             Transform settings = NewScreen("Screen - Settings", root);
             Transform audio = NewScreen("Screen - Audio", root);
             Transform voice = NewScreen("Screen - Voice", root);
@@ -158,7 +160,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             {
                 Button(play, "Host Online", Row(0), b => UnityEventTools.AddPersistentListener(b.onClick, actions.HostOnline)),
                 Button(play, "Host on Wi-Fi", Row(1), b => UnityEventTools.AddPersistentListener(b.onClick, actions.HostWifi)),
-                Button(play, "Browse Lobbies", Row(2), b => UnityEventTools.AddPersistentListener(b.onClick, actions.BrowseLobbies)),
+                Button(play, "Browse Lobbies", Row(2), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, lobbies.gameObject)),
                 Button(play, "Join by IP", Row(3), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, joinIp.gameObject)),
                 BackButton(play, menu),
             };
@@ -167,6 +169,12 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             // Join by IP
             TMP_InputField field = TextBox(joinIp, "IP Address", Row(0), "192.168.1.24");
             actions.ipField = field;
+
+            BuildLobbyList(menu, actions, lobbies);
+
+            // the status line ("Connecting..."), on the same line as Back, on every screen
+            TMP_Text status = Text(root, "Status", StatusX, BackY, 900f, 60f, _vcr, StatusSize, Bone, TextAlignmentOptions.Left);
+            actions.statusText = status;
             var joinItems = new List<Selectable>
             {
                 field,
@@ -208,6 +216,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             play.gameObject.SetActive(false);
             joinIp.gameObject.SetActive(false);
             credits.gameObject.SetActive(false);
+            lobbies.gameObject.SetActive(false);
             foreach (Transform screen in new[] { settings, audio, voice, controls, keys, video })
                 screen.gameObject.SetActive(false);
 
@@ -355,6 +364,42 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 nav.selectOnLeft = nav.selectOnRight = null;
                 items[i].navigation = nav;
             }
+        }
+
+        // ---------------- Browse Lobbies ----------------
+
+        /// <summary>A scrolling list (filled at runtime by TitleLobbyList from a hidden row template) and Back.</summary>
+        private static void BuildLobbyList(TitleMenu menu, TitleMenuActions actions, Transform lobbies)
+        {
+            RectTransform window = NewUI("Lobby List", lobbies);
+            Place(window, 0f, KeysTop, 1100f, KeysHeight, new Vector2(0f, 1f));
+            window.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = NewUI("Content", window);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = new Vector2(0f, KeysHeight);
+            window.gameObject.AddComponent<TitleScrollFollow>().content = content;
+
+            Button template = Button(content, "Lobby", 34f, b => { });
+            template.gameObject.name = "Lobby Row (template)";
+            template.gameObject.SetActive(false);
+
+            TMP_Text empty = Text(lobbies, "Nothing Found", ListX, FirstRowY, 1000f, 60f, _vcr, StatusSize, BoneDim, TextAlignmentOptions.Left);
+            empty.text = "Searching for games...";
+
+            Button back = BackButton(lobbies, menu);
+            LinkVertically(new List<Selectable> { back });
+
+            var list = lobbies.gameObject.AddComponent<TitleLobbyList>();
+            list.actions = actions;
+            list.rowTemplate = template;
+            list.content = content;
+            list.emptyText = empty;
+            list.backButton = back;
+            list.rowSpacing = KeyRowSpacing;
+            list.firstRowY = 34f;
         }
 
         // ---------------- settings ----------------

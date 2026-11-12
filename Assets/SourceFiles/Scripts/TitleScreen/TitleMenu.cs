@@ -102,7 +102,8 @@ namespace DonkaPhiPisa.TitleScreen
             // Esc / B goes back, except on the frame Esc closed Settings or stopped typing in a field
             bool fieldFocused = AnyFieldFocused();
             if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused
-                && !TitleKeybindRow.BusyThisFrame && _history.Count > 0)
+                && !TitleKeybindRow.BusyThisFrame && !TitleMenuActions.Connecting
+                && TitleMenuActions.CancelledFrame != Time.frameCount && _history.Count > 0)
             {
                 PlayBack();
                 Back();
