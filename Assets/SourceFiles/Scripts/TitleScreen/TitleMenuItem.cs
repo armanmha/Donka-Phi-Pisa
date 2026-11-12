@@ -2,6 +2,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace DonkaPhiPisa.TitleScreen
 {
@@ -41,8 +44,21 @@ namespace DonkaPhiPisa.TitleScreen
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (EventSystem.current != null && GetComponent<Selectable>().IsInteractable())
+            if (MouseMoved() && EventSystem.current != null && GetComponent<Selectable>().IsInteractable())
                 EventSystem.current.SetSelectedGameObject(gameObject);
+        }
+
+        /// <summary>
+        /// Whether the mouse moved this frame. Hover only selects when it did: when a screen reappears under a
+        /// resting pointer, Unity reports a "hover" too, which would steal the remembered selection on Back.
+        /// </summary>
+        public static bool MouseMoved()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.delta.ReadValue().sqrMagnitude > 0.01f;
+#else
+            return Input.GetAxisRaw("Mouse X") != 0f || Input.GetAxisRaw("Mouse Y") != 0f;
+#endif
         }
 
         public void OnSubmit(BaseEventData eventData) => PlayPressSound();

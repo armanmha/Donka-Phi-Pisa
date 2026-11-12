@@ -36,6 +36,9 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const string LogoPath = UiFolder + "/LOGO_DPP.png";
         private const string MoveSoundPath = "Assets/SourceFiles/TitleScreen/Audio/CUT menu move sound.mp3";
         private const string SelectSoundPath = "Assets/SourceFiles/TitleScreen/Audio/CUT menu select sound.mp3";
+        private const string AmbiencePath = "Assets/SourceFiles/TitleScreen/Audio/horrorThemeMainmenu.mp3";
+        private const string AmbienceName = "Title Ambience";
+        private const float AmbienceVolume = 0.5f;
         private const string CanvasName = "Title Menu Canvas";
 
         // ---------------- the mockup's numbers (pixels on the 1920x1080 canvas, from the top-left) ----------------
@@ -94,6 +97,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             GameObject old = GameObject.Find(CanvasName);
             if (old != null) Undo.DestroyObjectImmediate(old);
             EnsureEventSystem();
+            BuildAmbience();
 
             // canvas
             var canvasGo = new GameObject(CanvasName, typeof(RectTransform));
@@ -213,6 +217,33 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         }
 
         private static float Row(int index) => FirstRowY + index * RowSpacing;
+
+        /// <summary>
+        /// The horror ambience: a plain looping Audio Source that starts at 0:00 when the title screen opens and
+        /// replays from the start when it ends (the file's own fade-in hides the seam). Every menu page is in this
+        /// scene, so it keeps playing between them.
+        /// </summary>
+        private static void BuildAmbience()
+        {
+            GameObject old = GameObject.Find(AmbienceName);
+            if (old != null) Undo.DestroyObjectImmediate(old);
+
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(AmbiencePath);
+            if (clip == null)
+            {
+                Debug.LogWarning($"[Title Menu] No ambience at {AmbiencePath}.");
+                return;
+            }
+
+            var go = new GameObject(AmbienceName);
+            Undo.RegisterCreatedObjectUndo(go, "Build Title Menu");
+            var source = go.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.loop = true;
+            source.playOnAwake = true;
+            source.volume = AmbienceVolume;
+            source.spatialBlend = 0f; // 2D: same volume wherever the camera is
+        }
 
         // ---------------- items ----------------
 

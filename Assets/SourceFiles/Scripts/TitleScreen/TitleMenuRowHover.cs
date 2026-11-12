@@ -14,7 +14,7 @@ namespace DonkaPhiPisa.TitleScreen
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (target != null && target.IsInteractable() && EventSystem.current != null)
+            if (TitleMenuItem.MouseMoved() && target != null && target.IsInteractable() && EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(target.gameObject);
         }
     }
