@@ -20,6 +20,9 @@ namespace DonkaPhiPisa.TitleScreen
         [Tooltip("A Back button: pressing it plays the back sound instead of the select sound.")]
         public bool isBack;
 
+        [Tooltip("No press sound (sliders: Enter does nothing on them).")]
+        public bool silentPress;
+
         public Color normalColor = new Color(0.93f, 0.89f, 0.78f, 0.65f);
         public Color selectedColor = Color.white;
 
@@ -51,7 +54,7 @@ namespace DonkaPhiPisa.TitleScreen
 
         private void PlayPressSound()
         {
-            if (!GetComponent<Selectable>().IsInteractable()) return;
+            if (silentPress || !GetComponent<Selectable>().IsInteractable()) return;
             TitleMenu menu = GetComponentInParent<TitleMenu>();
             if (menu == null) return;
             if (isBack) menu.PlayBack();

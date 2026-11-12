@@ -9,6 +9,7 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
+using DonkaPhiPisa.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem.UI;
 #endif
@@ -42,7 +43,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const float ListX = 164f;           // left edge of every list item (the indent under ΔΦΠ)
         private const float FirstRowY = 534f;       // centre of the first item
         private const float RowSpacing = 85f;       // centre to centre
-        private const float BackY = 919f;           // Back always sits here on submenus
+        private const float BackY = 955f;           // Back always sits here on submenus (level with the timestamp)
         private const float ValueX = 505f;          // second column: text boxes (sliders and toggles later)
         private const float Margin = 96f;           // safe margin the camcorder corners hug
 
@@ -51,6 +52,20 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const float ArrowW = 18f, ArrowH = 20f;
         private const float BoxW = 280f, BoxH = 52f;
         private const float CamTextSize = 34f;
+
+        // settings screens
+        private const float SettingsSpacing = 75f;  // settings rows sit a little closer than menu items
+        private const float TightSpacing = 66f;     // Voice: six rows above Back
+        private const float ValueSize = 32f;        // 80%, ON / OFF
+        private const float MicValueSize = 40f;     // < Automatic > (VT323 is small for its size, so bigger)
+        private const float SliderW = 250f, SliderH = 6f, KnobSize = 20f;
+        private const float SliderValueGap = 24f;   // slider end to its value text
+        private const float OffX = 72f;             // OFF's left edge, from ON's
+        private const float KeysTop = 500f, KeysHeight = 370f; // the scrolling Key Bindings window
+        private const float KeyRowSpacing = 62f, KeyLabelSize = 28f;
+        private const float KeyX = 640f, KeyBoxW = 230f, KeyBoxH = 44f;
+        private const float KeyTextSize = 36f;      // the key's name in its box
+        private const float PopupX = 120f, PopupY = 470f, PopupW = 700f, PopupH = 360f; // "are you sure?" box
 
         private static readonly Color Bone = new Color(0.93f, 0.89f, 0.78f, 1f);
         private static readonly Color BoneDim = new Color(0.93f, 0.89f, 0.78f, 0.65f);
@@ -117,12 +132,18 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Transform play = NewScreen("Screen - Play", root);
             Transform joinIp = NewScreen("Screen - Join IP", root);
             Transform credits = NewScreen("Screen - Credits", root);
+            Transform settings = NewScreen("Screen - Settings", root);
+            Transform audio = NewScreen("Screen - Audio", root);
+            Transform voice = NewScreen("Screen - Voice", root);
+            Transform controls = NewScreen("Screen - Controls", root);
+            Transform keys = NewScreen("Screen - Key Bindings", root);
+            Transform video = NewScreen("Screen - Video", root);
 
             // Main
             var mainItems = new List<Selectable>
             {
                 Button(main, "Play", Row(0), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, play.gameObject)),
-                Button(main, "Settings", Row(1), b => UnityEventTools.AddPersistentListener(b.onClick, actions.OpenSettings)),
+                Button(main, "Settings", Row(1), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, settings.gameObject)),
                 Button(main, "Credits", Row(2), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, credits.gameObject)),
                 Button(main, "Quit", Row(3), b => UnityEventTools.AddPersistentListener(b.onClick, actions.Quit)),
             };
@@ -158,6 +179,8 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 "[team names here, contributions, props used, etc]";
             LinkVertically(new List<Selectable> { BackButton(credits, menu) });
 
+            BuildSettings(menu, actions, settings, audio, voice, controls, keys, video);
+
             // camcorder corners
             var overlay = NewUI("Camcorder Overlay", root);
             Stretch(overlay);
@@ -181,6 +204,8 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             play.gameObject.SetActive(false);
             joinIp.gameObject.SetActive(false);
             credits.gameObject.SetActive(false);
+            foreach (Transform screen in new[] { settings, audio, voice, controls, keys, video })
+                screen.gameObject.SetActive(false);
 
             Selection.activeGameObject = canvasGo;
             EditorSceneManager.MarkSceneDirty(canvasGo.scene);
@@ -299,6 +324,311 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 nav.selectOnLeft = nav.selectOnRight = null;
                 items[i].navigation = nav;
             }
+        }
+
+        // ---------------- settings ----------------
+
+        private static float SettingsRow(int index, float spacing = SettingsSpacing) => FirstRowY + index * spacing;
+
+        private static void BuildSettings(TitleMenu menu, TitleMenuActions actions, Transform settings, Transform audio,
+            Transform voice, Transform controls, Transform keys, Transform video)
+        {
+            System.Action<Button> Open(Transform screen) =>
+                b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, screen.gameObject);
+
+            Transform root = settings.parent;
+            Transform confirmAudio = ConfirmScreen(root, menu, "Screen - Confirm Audio", "Reset audio?",
+                "Master and Ambience volume go back to their defaults.", "Reset", actions.ResetAudio);
+            Transform confirmVoice = ConfirmScreen(root, menu, "Screen - Confirm Voice", "Reset voice?",
+                "Voice chat, mic volume and sensitivity go back to their defaults, the microphone to Automatic and Push to Talk to off.",
+                "Reset", actions.ResetVoice);
+            Transform confirmControls = ConfirmScreen(root, menu, "Screen - Confirm Controls", "Reset controls?",
+                "Mouse sensitivity and Invert Mouse Y go back to their defaults. Key bindings aren't changed.",
+                "Reset", actions.ResetControls);
+            Transform confirmKeys = ConfirmScreen(root, menu, "Screen - Confirm Keys", "Reset all keys?",
+                "Every key binding goes back to its default.", "Reset", actions.ResetKeys);
+            Transform confirmVideo = ConfirmScreen(root, menu, "Screen - Confirm Video", "Reset video?",
+                "Field of view, brightness and head bob go back to their defaults, and Fullscreen to on.",
+                "Reset", actions.ResetVideo);
+            foreach (Transform confirm in new[] { confirmAudio, confirmVoice, confirmControls, confirmKeys, confirmVideo })
+                confirm.gameObject.SetActive(false);
+
+            LinkVertically(new List<Selectable>
+            {
+                Button(settings, "Audio", SettingsRow(0), Open(audio)),
+                Button(settings, "Voice", SettingsRow(1), Open(voice)),
+                Button(settings, "Controls", SettingsRow(2), Open(controls)),
+                Button(settings, "Video", SettingsRow(3), Open(video)),
+                BackButton(settings, menu),
+            });
+
+            LinkVertically(new List<Selectable>
+            {
+                SliderRow(audio, "Master Volume", SettingsRow(0), TitleSliderSetting.MasterVolume),
+                SliderRow(audio, "Ambience Volume", SettingsRow(1), TitleSliderSetting.AmbienceVolume),
+                Button(audio, "Test Speakers", SettingsRow(2), b => UnityEventTools.AddPersistentListener(b.onClick, actions.TestSpeakers)),
+                Button(audio, "Reset to Defaults", SettingsRow(3), Open(confirmAudio)),
+                BackButton(audio, menu),
+            });
+
+            LinkVertically(new List<Selectable>
+            {
+                SliderRow(voice, "Voice Chat Vol.", SettingsRow(0, TightSpacing), TitleSliderSetting.VoiceVolume),
+                SliderRow(voice, "Mic Volume", SettingsRow(1, TightSpacing), TitleSliderSetting.MicVolume),
+                SliderRow(voice, "Mic Sensitivity", SettingsRow(2, TightSpacing), TitleSliderSetting.MicSensitivity),
+                ChoiceRow(voice, "Microphone", SettingsRow(3, TightSpacing), TitleChoiceSetting.Microphone),
+                ChoiceRow(voice, "Push to Talk", SettingsRow(4, TightSpacing), TitleChoiceSetting.PushToTalk),
+                Button(voice, "Reset to Defaults", SettingsRow(5, TightSpacing), Open(confirmVoice)),
+                BackButton(voice, menu),
+            });
+
+            LinkVertically(new List<Selectable>
+            {
+                SliderRow(controls, "Mouse Sensitivity", SettingsRow(0), TitleSliderSetting.MouseSensitivity),
+                ChoiceRow(controls, "Invert Mouse Y", SettingsRow(1), TitleChoiceSetting.InvertY),
+                Button(controls, "Key Bindings", SettingsRow(2), Open(keys)),
+                Button(controls, "Reset to Defaults", SettingsRow(3), Open(confirmControls)),
+                BackButton(controls, menu),
+            });
+
+            LinkVertically(new List<Selectable>
+            {
+                SliderRow(video, "Field of View", SettingsRow(0), TitleSliderSetting.FieldOfView),
+                SliderRow(video, "Brightness", SettingsRow(1), TitleSliderSetting.Brightness),
+                SliderRow(video, "Head Bob", SettingsRow(2), TitleSliderSetting.HeadBob),
+                ChoiceRow(video, "Fullscreen", SettingsRow(3), TitleChoiceSetting.Fullscreen),
+                Button(video, "Reset to Defaults", SettingsRow(4), Open(confirmVideo)),
+                BackButton(video, menu),
+            });
+
+            // Key Bindings: a scrolling window, since 14 keys don't fit under the logo
+            RectTransform window = NewUI("Key List", keys);
+            Place(window, 0f, KeysTop, 1100f, KeysHeight, new Vector2(0f, 1f));
+            window.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = NewUI("Content", window);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+
+            var keyItems = new List<Selectable>();
+            int row = 0;
+            foreach (GameAction action in Keybinds.All)
+                keyItems.Add(KeyRow(content, action, 34f + row++ * KeyRowSpacing));
+            keyItems.Add(Button(content, "Reset Keys", 34f + row++ * KeyRowSpacing, Open(confirmKeys)));
+            content.sizeDelta = new Vector2(0f, row * KeyRowSpacing + 20f);
+            window.gameObject.AddComponent<TitleScrollFollow>().content = content;
+
+            keyItems.Add(BackButton(keys, menu));
+            LinkVertically(keyItems);
+        }
+
+        /// <summary>
+        /// An "are you sure?" popup in the menu's style: a framed dark box over the list column with a question, a line
+        /// explaining what happens, and Cancel (selected first, so Enter by accident does nothing) / the action.
+        /// Opened like any screen, so Esc or Cancel goes back.
+        /// </summary>
+        private static Transform ConfirmScreen(Transform root, TitleMenu menu, string name, string question, string detail,
+            string confirmText, UnityAction confirm)
+        {
+            Transform screen = NewScreen(name, root);
+
+            RectTransform panel = NewUI("Panel", screen);
+            Place(panel, PopupX, PopupY, PopupW, PopupH, new Vector2(0f, 1f));
+            var dim = panel.gameObject.AddComponent<Image>();
+            dim.color = new Color(0f, 0f, 0f, 0.75f);
+            dim.raycastTarget = false;
+            Frame(panel, Bone, 2f);
+
+            TMP_Text title = Text(screen, "Question", ListX, PopupY + 50f, PopupW - 60f, 60f, _brush, ItemSize, Red, TextAlignmentOptions.Left);
+            title.text = question;
+            TMP_Text note = Text(screen, "Detail", ListX, PopupY + 112f, PopupW - 70f, 70f, _vcr, 26f, Bone, TextAlignmentOptions.TopLeft);
+            note.rectTransform.pivot = new Vector2(0f, 1f);
+            note.rectTransform.anchoredPosition = new Vector2(ListX, -(PopupY + 88f));
+            note.textWrappingMode = TextWrappingModes.Normal;
+            note.text = detail;
+
+            Button cancel = Button(screen, "Cancel", PopupY + 200f, b => UnityEventTools.AddPersistentListener(b.onClick, menu.Back));
+            cancel.GetComponent<TitleMenuItem>().isBack = true;
+            Button yes = Button(screen, confirmText, PopupY + 200f + RowSpacing * 0.8f, b =>
+            {
+                UnityEventTools.AddPersistentListener(b.onClick, confirm);
+                UnityEventTools.AddPersistentListener(b.onClick, menu.Back);
+            });
+            LinkVertically(new List<Selectable> { cancel, yes });
+            return screen;
+        }
+
+        /// <summary>A thin outline drawn as four bars, so the inside stays see-through.</summary>
+        private static void Frame(RectTransform box, Color color, float thickness)
+        {
+            void Edge(string edgeName, Vector2 min, Vector2 max, Vector2 size)
+            {
+                RectTransform edge = NewUI(edgeName, box);
+                edge.anchorMin = min;
+                edge.anchorMax = max;
+                edge.pivot = new Vector2(0.5f, 0.5f);
+                edge.anchoredPosition = Vector2.zero;
+                edge.sizeDelta = size;
+                var image = edge.gameObject.AddComponent<Image>();
+                image.color = color;
+                image.raycastTarget = false;
+            }
+
+            Edge("Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, thickness * 2f));
+            Edge("Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, thickness * 2f));
+            Edge("Left", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(thickness * 2f, 0f));
+            Edge("Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(thickness * 2f, 0f));
+        }
+
+        /// <summary>A row's label (and its arrow) in the list column; hovering it selects the row's control.</summary>
+        private static (TMP_Text label, Graphic arrow) RowLabel(Transform parent, string text, float y, float size)
+        {
+            RectTransform row = NewUI(text, parent);
+            Place(row, ListX, y, 330f, 60f, new Vector2(0f, 0.5f));
+            var hitArea = row.gameObject.AddComponent<Image>();
+            hitArea.color = new Color(0f, 0f, 0f, 0f);
+            row.gameObject.AddComponent<TitleMenuRowHover>();
+            TMP_Text label = Text(row, "Label", 0f, 0f, 0f, 0f, _brush, size, BoneDim, TextAlignmentOptions.Left);
+            Stretch(label.rectTransform);
+            label.text = text;
+            return (label, Arrow(row));
+        }
+
+        private static void Look(Selectable control, TMP_Text label, Graphic arrow, bool silentPress = false)
+        {
+            var look = control.gameObject.AddComponent<TitleMenuItem>();
+            look.label = label;
+            look.arrow = arrow;
+            look.silentPress = silentPress;
+            label.transform.parent.GetComponent<TitleMenuRowHover>().target = control;
+        }
+
+        private static Image Bar(string name, Transform parent, Color color)
+        {
+            RectTransform bar = NewUI(name, parent);
+            bar.anchorMin = new Vector2(0f, 0.5f);
+            bar.anchorMax = new Vector2(1f, 0.5f);
+            bar.sizeDelta = new Vector2(0f, SliderH);
+            var image = bar.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static Slider SliderRow(Transform screen, string labelText, float y, TitleSliderSetting setting)
+        {
+            (TMP_Text label, Graphic arrow) = RowLabel(screen, labelText, y, ItemSize);
+
+            RectTransform root = NewUI(labelText + " Slider", screen);
+            Place(root, ValueX, y, SliderW, 30f, new Vector2(0f, 0.5f));
+            var hitArea = root.gameObject.AddComponent<Image>();
+            hitArea.color = new Color(0f, 0f, 0f, 0f); // click or drag anywhere along it
+
+            Bar("Track", root, new Color(1f, 1f, 1f, 0.5f));
+            Image fillArea = Bar("Fill Area", root, Color.clear);
+            fillArea.enabled = false;
+            RectTransform fill = NewUI("Fill", fillArea.transform);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = new Vector2(0f, 1f);
+            fill.sizeDelta = Vector2.zero;
+            var fillImage = fill.gameObject.AddComponent<Image>();
+            fillImage.color = Red;
+            fillImage.raycastTarget = false;
+
+            // the slider stretches the knob to its area's full height, so the area is exactly knob-tall (keeps it round)
+            RectTransform handleArea = NewUI("Handle Area", root);
+            handleArea.anchorMin = new Vector2(0f, 0.5f);
+            handleArea.anchorMax = new Vector2(1f, 0.5f);
+            handleArea.sizeDelta = new Vector2(0f, KnobSize);
+            RectTransform knob = NewUI("Knob", handleArea);
+            knob.anchorMin = new Vector2(0f, 0f);
+            knob.anchorMax = new Vector2(0f, 1f);
+            knob.sizeDelta = new Vector2(KnobSize, 0f);
+            var knobImage = knob.gameObject.AddComponent<Image>();
+            knobImage.sprite = _circle;
+            knobImage.color = Bone;
+            knobImage.raycastTarget = false;
+
+            var slider = root.gameObject.AddComponent<Slider>();
+            slider.direction = Slider.Direction.LeftToRight;
+            slider.fillRect = fill;
+            slider.handleRect = knob;
+            slider.targetGraphic = knobImage;
+            slider.transition = Selectable.Transition.None;
+
+            TMP_Text value = Text(screen, labelText + " Value", ValueX + SliderW + SliderValueGap, y, 180f, 60f, _brush, ValueSize, Bone, TextAlignmentOptions.Left);
+            var binding = root.gameObject.AddComponent<TitleSettingSlider>();
+            binding.setting = setting;
+            binding.valueText = value;
+
+            Look(slider, label, arrow, silentPress: true);
+            return slider;
+        }
+
+        private static TitleSettingChoice ChoiceRow(Transform screen, string labelText, float y, TitleChoiceSetting setting)
+        {
+            (TMP_Text label, Graphic arrow) = RowLabel(screen, labelText, y, ItemSize);
+
+            bool mic = setting == TitleChoiceSetting.Microphone;
+            RectTransform box = NewUI(labelText + " Choice", screen);
+            Place(box, ValueX, y, mic ? 440f : 200f, 60f, new Vector2(0f, 0.5f));
+            var hitArea = box.gameObject.AddComponent<Image>();
+            hitArea.color = new Color(0f, 0f, 0f, 0f);
+
+            var choice = box.gameObject.AddComponent<TitleSettingChoice>();
+            choice.setting = setting;
+            choice.targetGraphic = hitArea;
+            choice.transition = Selectable.Transition.None;
+
+            if (mic)
+            {
+                choice.valueText = Text(box, "Value", 0f, 30f, 440f, 60f, _vcr, MicValueSize, Bone, TextAlignmentOptions.Left);
+            }
+            else
+            {
+                TMP_Text on = Text(box, "ON", 0f, 30f, 70f, 60f, _brush, ValueSize, Bone, TextAlignmentOptions.Left);
+                on.text = "ON";
+                TMP_Text off = Text(box, "OFF", OffX, 30f, 90f, 60f, _brush, ValueSize, Bone, TextAlignmentOptions.Left);
+                off.text = "OFF";
+                RectTransform line = NewUI("Underline", box);
+                Place(line, 0f, 50f, 48f, 3f, new Vector2(0f, 0.5f));
+                var lineImage = line.gameObject.AddComponent<Image>();
+                lineImage.color = Red;
+                lineImage.raycastTarget = false;
+                choice.onText = on;
+                choice.offText = off;
+                choice.underline = lineImage;
+            }
+
+            Look(choice, label, arrow);
+            return choice;
+        }
+
+        private static TitleKeybindRow KeyRow(Transform content, GameAction action, float y)
+        {
+            (TMP_Text label, Graphic arrow) = RowLabel(content, Keybinds.Label(action), y, KeyLabelSize);
+
+            RectTransform box = NewUI(Keybinds.Label(action) + " Key", content);
+            Place(box, KeyX, y, KeyBoxW, KeyBoxH, new Vector2(0f, 0.5f));
+            var outline = box.gameObject.AddComponent<Image>();
+            outline.color = Bone;
+            RectTransform inside = NewUI("Inside", box);
+            Stretch(inside, 2f);
+            var insideImage = inside.gameObject.AddComponent<Image>();
+            insideImage.color = new Color(0f, 0f, 0f, 0.5f);
+            insideImage.raycastTarget = false;
+            TMP_Text keyText = Text(box, "Key", 0f, 0f, 0f, 0f, _vcr, KeyTextSize, Color.white, TextAlignmentOptions.Center);
+            Stretch(keyText.rectTransform, 6f, 0f);
+
+            var row = box.gameObject.AddComponent<TitleKeybindRow>();
+            row.action = action;
+            row.keyText = keyText;
+            row.targetGraphic = outline;
+            row.transition = Selectable.Transition.None;
+
+            Look(row, label, arrow);
+            return row;
         }
 
         // ---------------- UI helpers ----------------

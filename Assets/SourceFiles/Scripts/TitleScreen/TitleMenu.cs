@@ -65,10 +65,11 @@ namespace DonkaPhiPisa.TitleScreen
             Show(screen, restore: false);
         }
 
-        /// <summary>Returns to the previous screen. Does nothing on the first screen.</summary>
+        /// <summary>Returns to the previous screen (saving any settings changed). Does nothing on the first screen.</summary>
         public void Back()
         {
             if (_history.Count == 0) return;
+            GameSettings.Save();
             _current.SetActive(false);
             Show(_history.Pop(), restore: true);
         }
@@ -100,7 +101,8 @@ namespace DonkaPhiPisa.TitleScreen
 
             // Esc / B goes back, except on the frame Esc closed Settings or stopped typing in a field
             bool fieldFocused = AnyFieldFocused();
-            if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused && _history.Count > 0)
+            if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused
+                && !TitleKeybindRow.BusyThisFrame && _history.Count > 0)
             {
                 PlayBack();
                 Back();
@@ -125,6 +127,9 @@ namespace DonkaPhiPisa.TitleScreen
                 }
             }
         }
+
+        /// <summary>The move sound, for changing a setting with left / right.</summary>
+        public void PlayMove() => Play(moveSound, Random.Range(0.95f, 1.05f));
 
         /// <summary>The press sound. Called by TitleMenuItem when its button is clicked or submitted.</summary>
         public void PlaySelect() => Play(selectSound, 1f);
