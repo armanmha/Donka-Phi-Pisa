@@ -216,6 +216,7 @@ namespace DonkaPhiPisa.Health
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!IsSpectating) return;
             float s = HudTheme.Scale;
 

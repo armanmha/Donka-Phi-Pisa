@@ -70,6 +70,7 @@ namespace DonkaPhiPisa.Health
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_health == null || !_health.isLocalPlayer) return;
 
             float scale = Screen.height / 1080f;

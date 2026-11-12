@@ -31,6 +31,7 @@ namespace DonkaPhiPisa.UI
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!showNotification)
                 return;
 

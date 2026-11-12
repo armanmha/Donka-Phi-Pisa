@@ -133,7 +133,12 @@ namespace DonkaPhiPisa.UI
             ApplyKeybinds();
 
             if (!Application.isEditor && (Screen.fullScreenMode != FullScreenMode.Windowed) != Fullscreen)
-                Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            {
+                // fullscreen at the monitor's own resolution (just switching the mode keeps the window's size,
+                // which letterboxes a 4:3 window on a wide screen)
+                if (Fullscreen) Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                else Screen.fullScreenMode = FullScreenMode.Windowed;
+            }
         }
 
         /// <summary>Sets the local player's camera FOV. Called again whenever a new local player spawns.</summary>

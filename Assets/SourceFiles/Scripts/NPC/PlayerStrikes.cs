@@ -79,6 +79,7 @@ namespace DonkaPhiPisa.NPC
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer) return;
             if (CardPlaying) { DrawStrikeCard(Time.time - _cardStart); return; }
             if (_peek <= 0f) return;

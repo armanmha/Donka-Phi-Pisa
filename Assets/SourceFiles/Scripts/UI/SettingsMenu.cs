@@ -223,7 +223,7 @@ namespace DonkaPhiPisa.UI
             GUILayout.EndHorizontal();
         }
 
-        private static void PlaySpeakerTest()
+        public static void PlaySpeakerTest()
         {
             if (_testSource == null)
             {

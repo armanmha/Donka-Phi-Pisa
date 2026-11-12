@@ -137,6 +137,7 @@ namespace DonkaPhiPisa.FratHouse
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             NetworkIdentity me = NetworkClient.localPlayer;
             if (me == null || occupant != me || _leaving || ScreenFader.Alpha > 0.01f) return;
             float s = HudTheme.Scale;

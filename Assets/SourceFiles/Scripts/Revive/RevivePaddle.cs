@@ -241,6 +241,7 @@ namespace DonkaPhiPisa.Revive
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (CarriedByLocalPlayer != this) return;
 
             // a board just above the hotbar: what you're carrying, where to take it, how to drop it

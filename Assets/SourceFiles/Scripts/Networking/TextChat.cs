@@ -197,6 +197,7 @@ namespace DonkaPhiPisa.Networking
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!CanChat) return; // hidden while you're alive
             GUI.depth = -50; // over the HUD, under the pause and settings menus
 
