@@ -127,6 +127,10 @@ namespace DonkaPhiPisa.TitleScreen
         public void OpenSettings() => SettingsMenu.Open();
         public void Quit() => PauseMenu.QuitGame();
 
+        // pause menu (in a game)
+        public void Resume() => PauseMenu.Resume();
+        public void LeaveGame() => PauseMenu.Leave();
+
         /// <summary>The in-game Settings board's chime: left speaker, then right.</summary>
         public void TestSpeakers() => SettingsMenu.PlaySpeakerTest();
 

@@ -98,6 +98,7 @@ namespace DonkaPhiPisa.Objectives
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_tracker == null || _visible <= 0.001f) { LocalPanelBottom = -1f; return; }
             float s = HudTheme.Scale;
             LocalPanelWidth = PanelWidth(s);

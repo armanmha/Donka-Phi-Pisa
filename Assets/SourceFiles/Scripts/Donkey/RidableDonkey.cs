@@ -410,6 +410,7 @@ namespace DonkaPhiPisa.Donkey
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (LocalRide != this || PauseMenu.IsOpen) return;
             float s = HudTheme.Scale;
             float y = Screen.height - (72f + 20f) * s - 92f * s; // above the hotbar and the held item's name

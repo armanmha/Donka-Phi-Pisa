@@ -62,6 +62,7 @@ namespace DonkaPhiPisa.FratHouse
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_open || _local == null || string.IsNullOrEmpty(lockedMessage)) return; // empty = no message
             Vector3 door = hinge != null ? hinge.position : transform.position;
             if (Vector3.Distance(_local.transform.position, door) > messageRange) return;

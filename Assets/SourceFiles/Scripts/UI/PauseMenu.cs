@@ -8,17 +8,67 @@ using UnityEngine.InputSystem;
 namespace DonkaPhiPisa.UI
 {
     /// <summary>
+    /// A themed pause menu that replaces the wooden board (the title screen's style, built by
+    /// Tools > Donka Phi Pisa > Title Screen > Build Pause Menu into Resources/UI/Pause Menu).
+    /// </summary>
+    public interface IPauseMenuSkin
+    {
+        void Show();
+        void Hide();
+        /// <summary>True while Esc belongs to the menu itself (going back from a submenu, cancelling a rebind).</summary>
+        bool ConsumesEsc { get; }
+    }
+
+    /// <summary>
     /// Esc menu while in a game: Resume, Settings, Leave Game, Quit Game, on a rugged wooden board (MenuTheme).
     /// A "?" in the top-right corner of the screen flips the board to a list of every key.
     /// It's multiplayer, so the world keeps going; opening it just frees the cursor and stops your character
     /// reacting to the keyboard and mouse. Other scripts check PauseMenu.IsOpen before reading keys.
     ///
     /// Creates itself when the game starts (no scene setup needed) and only works once you're in a game.
+    /// If Resources/UI/Pause Menu exists (the title screen-styled menu), that's shown instead of the board.
     /// </summary>
     public class PauseMenu : MonoBehaviour
     {
         /// <summary>True while the menu is up. Gameplay scripts ignore input while this is true.</summary>
         public static bool IsOpen { get; private set; }
+
+        private const string SkinPath = "UI/Pause Menu";
+
+        private static PauseMenu _instance;
+        private IPauseMenuSkin _skin;
+        private bool _skinLoaded;
+
+        /// <summary>Closes the menu and goes back to playing (the themed menu's Resume).</summary>
+        public static void Resume()
+        {
+            if (_instance != null && IsOpen) _instance.Close(lockCursor: true);
+        }
+
+        /// <summary>Leaves the game (or ends it, for the host). The themed menu's Leave Game.</summary>
+        public static void Leave()
+        {
+            if (_instance != null) _instance.LeaveGame();
+        }
+
+        private IPauseMenuSkin Skin
+        {
+            get
+            {
+                if (_skinLoaded) return _skin;
+                _skinLoaded = true;
+                GameObject prefab = Resources.Load<GameObject>(SkinPath);
+                if (prefab == null) return null;
+                GameObject go = Instantiate(prefab);
+                go.name = prefab.name;
+                DontDestroyOnLoad(go);
+                go.SetActive(false);
+                _skin = go.GetComponent<IPauseMenuSkin>();
+                return _skin;
+            }
+        }
+
+        private void Awake() => _instance = this;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -51,7 +101,8 @@ namespace DonkaPhiPisa.UI
 
             if (EscPressed())
             {
-                if (_showControls) _showControls = false; // Esc backs out of the controls list first
+                if (IsOpen && _skin != null && _skin.ConsumesEsc) { } // the themed menu is going back a screen
+                else if (_showControls) _showControls = false; // Esc backs out of the controls list first
                 else if (IsOpen) Close(lockCursor: true);
                 else Open();
             }
@@ -89,11 +140,14 @@ namespace DonkaPhiPisa.UI
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+
+            if (Skin != null) Skin.Show();
         }
 
         private void Close(bool lockCursor)
         {
             IsOpen = false;
+            if (_skin != null) _skin.Hide();
 
             if (_inputs != null)
             {
@@ -133,7 +187,7 @@ namespace DonkaPhiPisa.UI
 
         private void OnGUI()
         {
-            if (!IsOpen || SettingsMenu.IsOpen) return;
+            if (!IsOpen || SettingsMenu.IsOpen || _skin != null) return; // the themed menu draws itself
             GUI.depth = -100; // on top of every HUD
 
             // darken the game behind the menu

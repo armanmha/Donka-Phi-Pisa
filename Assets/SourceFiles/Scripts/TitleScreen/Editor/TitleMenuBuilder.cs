@@ -101,32 +101,13 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             BuildAmbience();
 
             // canvas
-            var canvasGo = new GameObject(CanvasName, typeof(RectTransform));
+            (GameObject canvasGo, TitleMenu menu, TitleMenuActions actions) = NewMenuCanvas(CanvasName, 10);
             Undo.RegisterCreatedObjectUndo(canvasGo, "Build Title Menu");
-            var canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 10;
-            var scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            canvasGo.AddComponent<GraphicRaycaster>();
-            canvasGo.AddComponent<CanvasGroup>();
-            var menu = canvasGo.AddComponent<TitleMenu>();
-            var actions = canvasGo.AddComponent<TitleMenuActions>();
-            var source = canvasGo.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.spatialBlend = 0f; // 2D: same volume wherever the camera is
-            menu.sounds = source;
-            menu.moveSound = AssetDatabase.LoadAssetAtPath<AudioClip>(MoveSoundPath);
-            menu.selectSound = AssetDatabase.LoadAssetAtPath<AudioClip>(SelectSoundPath);
-            if (menu.moveSound == null) Debug.LogWarning($"[Title Menu] No move sound at {MoveSoundPath}.");
-            if (menu.selectSound == null) Debug.LogWarning($"[Title Menu] No select sound at {SelectSoundPath}.");
             Transform root = canvasGo.transform;
 
             // logo: exported at full canvas size, so it simply covers the canvas and lands where it was designed
             var logo = NewUI("Logo", root);
-            Stretch(logo);
+            Place(logo, 0f, 0f, 1920f, 1080f, new Vector2(0f, 1f)); // fixed size from the top-left: never stretched
             var logoImage = logo.gameObject.AddComponent<Image>();
             logoImage.sprite = _logo;
             logoImage.raycastTarget = false;
@@ -144,6 +125,9 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Transform controls = NewScreen("Screen - Controls", root);
             Transform keys = NewScreen("Screen - Key Bindings", root);
             Transform video = NewScreen("Screen - Video", root);
+            Transform confirmQuit = ConfirmScreen(root, menu, "Screen - Confirm Quit", "Quit the game?",
+                "The game will close.", "Quit", actions.Quit);
+            confirmQuit.gameObject.SetActive(false);
 
             // Main
             var mainItems = new List<Selectable>
@@ -151,7 +135,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 Button(main, "Play", Row(0), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, play.gameObject)),
                 Button(main, "Settings", Row(1), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, settings.gameObject)),
                 Button(main, "Credits", Row(2), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, credits.gameObject)),
-                Button(main, "Quit", Row(3), b => UnityEventTools.AddPersistentListener(b.onClick, actions.Quit)),
+                Button(main, "Quit", Row(3), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, confirmQuit.gameObject)),
             };
             LinkVertically(mainItems);
 
@@ -209,6 +193,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             var stamp = Text(overlay, "Timestamp", 1920f - Margin, 1080f - Margin - 20f, 600f, 44f, _vcr, CamTextSize, Color.white, TextAlignmentOptions.Right);
             stamp.rectTransform.pivot = new Vector2(1f, 0.5f);
             stamp.text = "NOV 08 2004  11:47:23 PM";
+            // pinned to the right-hand corners, whatever the screen's shape
+            PinRight(rec.rectTransform, Margin, Margin + 20f, top: true);
+            PinRight(dot, Margin + 76f, Margin + 20f, top: true);
+            PinRight(stamp.rectTransform, Margin, Margin + 20f, top: false);
             cam.recDot = dotImage;
             cam.timestamp = stamp;
 
@@ -226,6 +214,14 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         }
 
         private static float Row(int index) => FirstRowY + index * RowSpacing;
+
+        /// <summary>Anchors a rect to the canvas's right edge: x from the right, y from the top (or bottom).</summary>
+        private static void PinRight(RectTransform rt, float fromRight, float fromEdge, bool top)
+        {
+            Vector2 anchor = new Vector2(1f, top ? 1f : 0f);
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.anchoredPosition = new Vector2(-fromRight, top ? -fromEdge : fromEdge);
+        }
 
         /// <summary>
         /// The horror ambience: a plain looping Audio Source that starts at 0:00 when the title screen opens and
@@ -252,6 +248,109 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             source.playOnAwake = true;
             source.volume = AmbienceVolume;
             source.spatialBlend = 0f; // 2D: same volume wherever the camera is
+        }
+
+        // ---------------- in-game pause menu ----------------
+
+        private const string PausePrefabPath = "Assets/SourceFiles/Resources/UI/Pause Menu.prefab";
+
+        /// <summary>
+        /// Tools > Donka Phi Pisa > Title Screen > Build Pause Menu: the Esc menu for in a game, in the title's style
+        /// (Resume, Settings with the same screens as the title, Leave / End Game and Quit, each confirmed), over a
+        /// darkened game. Saved as Resources/UI/Pause Menu, which PauseMenu shows instead of its wooden board.
+        /// Rebuild it whenever the title's settings screens change.
+        /// </summary>
+        [MenuItem("Tools/Donka Phi Pisa/Title Screen/Build Pause Menu", priority = 43)]
+        public static void BuildPause()
+        {
+            if (Application.isPlaying)
+            {
+                Debug.LogWarning("[Pause Menu] Leave Play mode first.");
+                return;
+            }
+            PrepareAssets();
+
+            (GameObject canvasGo, TitleMenu menu, TitleMenuActions actions) = NewMenuCanvas("Pause Menu", 100);
+            Transform root = canvasGo.transform;
+            try
+            {
+                // the game stays visible behind a dark veil (multiplayer can't really pause)
+                RectTransform veil = NewUI("Veil", root);
+                Stretch(veil);
+                veil.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
+
+                TMP_Text title = Text(root, "Paused", ListX - 10f, 300f, 1000f, 150f, _brush, 120f, Bone, TextAlignmentOptions.Left);
+                title.text = "PAUSED";
+
+                Transform main = NewScreen("Screen - Pause", root);
+                Transform settings = NewScreen("Screen - Settings", root);
+                Transform audio = NewScreen("Screen - Audio", root);
+                Transform voice = NewScreen("Screen - Voice", root);
+                Transform controls = NewScreen("Screen - Controls", root);
+                Transform keys = NewScreen("Screen - Key Bindings", root);
+                Transform video = NewScreen("Screen - Video", root);
+                Transform confirmLeave = ConfirmScreen(root, menu, "Screen - Confirm Leave", "Leave the game?",
+                    "You'll go back to the title screen.", "Leave", actions.LeaveGame);
+                Transform confirmQuit = ConfirmScreen(root, menu, "Screen - Confirm Quit", "Quit the game?",
+                    "The game closes. If you're hosting, it ends for everyone.", "Quit", actions.Quit);
+
+                Button leave = Button(main, "Leave Game", Row(2), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, confirmLeave.gameObject));
+                LinkVertically(new List<Selectable>
+                {
+                    Button(main, "Resume", Row(0), b => UnityEventTools.AddPersistentListener(b.onClick, actions.Resume)),
+                    Button(main, "Settings", Row(1), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, settings.gameObject)),
+                    leave,
+                    Button(main, "Quit", Row(3), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, confirmQuit.gameObject)),
+                });
+
+                BuildSettings(menu, actions, settings, audio, voice, controls, keys, video);
+
+                var pause = canvasGo.AddComponent<TitlePauseMenu>();
+                pause.menu = menu;
+                pause.leaveLabel = leave.GetComponent<TitleMenuItem>().label;
+                pause.leaveQuestion = confirmLeave.Find("Question").GetComponent<TMP_Text>();
+                pause.leaveDetail = confirmLeave.Find("Detail").GetComponent<TMP_Text>();
+
+                menu.firstScreen = main.gameObject;
+                foreach (Transform screen in new[] { settings, audio, voice, controls, keys, video, confirmLeave, confirmQuit })
+                    screen.gameObject.SetActive(false);
+
+                string folder = Path.GetDirectoryName(PausePrefabPath).Replace('\\', '/');
+                if (!AssetDatabase.IsValidFolder(folder))
+                    AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), Path.GetFileName(folder));
+                PrefabUtility.SaveAsPrefabAsset(canvasGo, PausePrefabPath);
+                Debug.Log($"[Pause Menu] Built {PausePrefabPath}. Host a game and press Esc to try it.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        /// <summary>A 1920x1080-scaled overlay canvas with the menu, its actions and its sounds.</summary>
+        private static (GameObject canvas, TitleMenu menu, TitleMenuActions actions) NewMenuCanvas(string name, int order)
+        {
+            var canvasGo = new GameObject(name, typeof(RectTransform));
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = order;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f; // always 1080 tall; wider or narrower screens just get more or less width
+            canvasGo.AddComponent<GraphicRaycaster>();
+            canvasGo.AddComponent<CanvasGroup>();
+            var menu = canvasGo.AddComponent<TitleMenu>();
+            var actions = canvasGo.AddComponent<TitleMenuActions>();
+            var source = canvasGo.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f; // 2D: same volume wherever the camera is
+            menu.sounds = source;
+            menu.moveSound = AssetDatabase.LoadAssetAtPath<AudioClip>(MoveSoundPath);
+            menu.selectSound = AssetDatabase.LoadAssetAtPath<AudioClip>(SelectSoundPath);
+            if (menu.moveSound == null) Debug.LogWarning($"[Title Menu] No move sound at {MoveSoundPath}.");
+            if (menu.selectSound == null) Debug.LogWarning($"[Title Menu] No select sound at {SelectSoundPath}.");
+            return (canvasGo, menu, actions);
         }
 
         // ---------------- items ----------------

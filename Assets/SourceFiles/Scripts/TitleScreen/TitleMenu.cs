@@ -65,10 +65,28 @@ namespace DonkaPhiPisa.TitleScreen
             Show(screen, restore: false);
         }
 
+        /// <summary>True on the first screen (nothing to go Back to).</summary>
+        public bool AtRoot => _history.Count == 0;
+
+        /// <summary>The frame Back last went back a screen (so the same Esc isn't used twice).</summary>
+        public int BackFrame { get; private set; } = -1;
+
+        /// <summary>Back to the first screen with its first item selected, forgetting where you'd been (pause menu reopening).</summary>
+        public void ResetToFirst()
+        {
+            _history.Clear();
+            _lastSelected.Clear();
+            foreach (Transform child in transform)
+                if (child.GetComponentInChildren<Selectable>(true) != null)
+                    child.gameObject.SetActive(child.gameObject == firstScreen);
+            if (firstScreen != null) Show(firstScreen, restore: false);
+        }
+
         /// <summary>Returns to the previous screen (saving any settings changed). Does nothing on the first screen.</summary>
         public void Back()
         {
             if (_history.Count == 0) return;
+            BackFrame = Time.frameCount;
             GameSettings.Save();
             _current.SetActive(false);
             Show(_history.Pop(), restore: true);
