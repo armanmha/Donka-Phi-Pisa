@@ -1,3 +1,4 @@
+using DonkaPhiPisa.Objectives;
 using Mirror;
 using UnityEngine;
 
@@ -36,6 +37,7 @@ namespace DonkaPhiPisa.Inventory
             if (inventory == null) return;
 
             int leftover = inventory.TryAdd(item, amount);
+            if (leftover < amount) ObjectiveTracker.ServerReport(ObjectiveEvents.PickUp(item.itemId), amount - leftover); // e.g. "find the key"
 
             if (leftover == amount)
             {

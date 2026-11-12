@@ -55,10 +55,14 @@ namespace DonkaPhiPisa.Objectives.EditorTools
         public static void UseTutorialObjectivesMenu()
         {
             UseTutorialObjectives(SceneManager.GetActiveScene());
-            Debug.Log("[Objectives] This scene's order is now: drink your Fermented Donkey Juice. Save the scene.");
+            Debug.Log("[Objectives] This scene's orders are now the TP tutorial (grab TP, TP the donkey head, bonus). Save the scene.");
         }
 
-        /// <summary>The tutorial: one fixed order, done when anyone drinks a Fermented Donkey Juice.</summary>
+        /// <summary>
+        /// The tutorial (phase 1, step 1): grab TP from the kitchen pack, TP the mounted donkey head (opens the
+        /// stairwell door for now), and an optional bonus for TPing the ceiling fan and the composite.
+        /// The ids match TPRollSetupMenu's ObjectiveTargets and the TutorialGate.
+        /// </summary>
         public static ObjectiveTracker UseTutorialObjectives(Scene scene)
         {
             ObjectiveTracker tracker = EnsureTracker(scene);
@@ -69,12 +73,69 @@ namespace DonkaPhiPisa.Objectives.EditorTools
             {
                 new ObjectiveDefinition
                 {
-                    id = "drink_juice",
-                    title = "Drink the Fermented Donkey Juice",
+                    id = "grab_tp",
+                    title = "Grab TP from the kitchen counter",
                     goal = 1,
-                    completeOn = ObjectiveEvents.Consume("fermented_donkey_juice"),
+                    completeOn = ObjectiveEvents.TPGrabbed,
+                },
+                new ObjectiveDefinition
+                {
+                    id = "tp_donkey_head",
+                    title = "TP the donkey head",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.TPHit("donkey_head"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "tp_bonus",
+                    title = "TP the ceiling fan and the composite", // the HUD adds "Optional: "
+                    goal = 2,
+                    optional = true,
+                    completeOn = ObjectiveEvents.TPBonus,
+                },
+                new ObjectiveDefinition
+                {
+                    id = "through_laundry",
+                    title = "Sneak through the laundry room",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.Reached("laundry"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "find_key",
+                    title = "Find the hidden basement key on the second floor",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.PickUp("basement_key"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "unlock_basement",
+                    title = "Unlock the basement door",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.DoorUnlocked("basement"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "find_batteries",
+                    title = "Find the batteries in storage",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.PickUp("battery"),
+                },
+                new ObjectiveDefinition
+                {
+                    id = "take_seat",
+                    title = "Take a seat in the hazing room",
+                    goal = 1,
+                    completeOn = ObjectiveEvents.SeatTaken,
                 },
             };
+            ObjectivesHUD hud = tracker.GetComponent<ObjectivesHUD>();
+            if (hud != null)
+            {
+                Undo.RecordObject(hud, "Tutorial Objectives");
+                hud.showLeaveLine = false; // the tutorial isn't about leaving yet
+                EditorUtility.SetDirty(hud);
+            }
             EditorUtility.SetDirty(tracker);
             EditorSceneManager.MarkSceneDirty(scene);
             return tracker;

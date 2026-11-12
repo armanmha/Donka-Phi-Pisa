@@ -32,6 +32,8 @@ namespace DonkaPhiPisa.Objectives
         public float newGlowTime = 6f;
         [Tooltip("Seconds to slide in / out.")]
         public float slideTime = 0.22f;
+        [Tooltip("Show \"You can leave.\" / \"You can't leave yet.\" under the list. Off in the frat house tutorial.")]
+        public bool showLeaveLine = true;
 
         /// <summary>Where the full list sits when it's out (screen pixels), so other HUD pieces can line up under it
         /// (the strike card does). Bottom is -1 when there's no list on screen.</summary>
@@ -40,6 +42,8 @@ namespace DonkaPhiPisa.Objectives
         public static float LocalPanelWidth { get; private set; }
 
         private static readonly Color Rust = new Color(0.79f, 0.38f, 0.31f);
+        /// <summary>The line through a finished order.</summary>
+        private static readonly Color DoneLine = new Color(0.2f, 0.5f, 0.16f);
         private const float Margin = 34f;
 
         private ObjectiveTracker _tracker;
@@ -166,7 +170,8 @@ namespace DonkaPhiPisa.Objectives
                     HudTheme.Text(titleRect, title, titleStyle, faded);
                     HudTheme.Text(valueRect, "done", valueStyle, faded);
                     float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
-                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f, tw, Mathf.Max(1f, 1.5f * s)), faded);
+                    // the line through it is dark green (a bit thicker so the colour reads)
+                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f - s, tw, Mathf.Max(2f, 2.5f * s)), DoneLine);
                 }
                 else
                 {
@@ -194,6 +199,7 @@ namespace DonkaPhiPisa.Objectives
             y += 6f * s;
             HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
             y += 10f * s;
+            if (!showLeaveLine) return;
             bool canLeave = _tracker.AllMainDone;
             HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
                 HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
@@ -285,11 +291,7 @@ namespace DonkaPhiPisa.Objectives
 
         private string ValueText(ObjectiveState o, Vector3 me)
         {
-            if (o.hasTarget && _localFpc != null)
-            {
-                float d = Vector3.Distance(me, o.target);
-                return d < 3f ? "here" : $"{Mathf.RoundToInt(d / 5f) * 5} m";
-            }
+            // no distance to the objective: players find things themselves
             if (o.goal > 1) return $"{o.progress}/{o.goal}";
             return "";
         }

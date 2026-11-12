@@ -47,6 +47,10 @@ namespace DonkaPhiPisa.Inventory
         [Range(0f, 1f)] public float throwArc = 0.15f;
         [Tooltip("Backspin on release (radians/s).")]
         public float throwSpin = 8f;
+        [Tooltip("Word in the HUD prompt: 'Hold G  Shoot' / 'Hold G  Throw'.")]
+        public string throwVerb = "Shoot";
+        [Tooltip("While charging, draw the arc and a ring where it will land (green over a TP target). See ThrowAimPreview.")]
+        public bool showLandingMarker;
 
         [Header("Consuming (hold F)")]
         [Tooltip("Can the player eat/drink this from the hotbar?")]
