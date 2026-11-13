@@ -1330,6 +1330,8 @@ GameObject:
   - component: {fileID: 1926880454}
   - component: {fileID: 1926880453}
   - component: {fileID: 1926880452}
+  - component: {fileID: 1926880456}
+  - component: {fileID: 1926880457}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -1446,6 +1448,49 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1926880456
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1926880451}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 411abd1a3cd074c3e8d4b109342d6bdd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Networking.EmoteWheel
+  scale: 2
+  emotes:
+  - Wave
+  - Laugh
+  - Cheer
+  - Dance
+  - Sigh
+  - Scared
+  icons: []
+  outerRadius: 130
+  innerRadius: 70
+  gapPixels: 3
+  iconSize: 44
+  sliceColor: {r: 0.2, g: 0.2, b: 0.21, a: 0.92}
+  hoverColor: {r: 0.12, g: 0.3, b: 0.95, a: 1}
+  dimBackground: 0.25
+--- !u!114 &1926880457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1926880451}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c86578bdfdddb4328b4acd176b824a37, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Networking.MainMenu
+  scale: 2
+  fadeInSeconds: 0.8
+  tagline: Can you survive?
 --- !u!1 &2116198337
 GameObject:
   m_ObjectHideFlags: 0
