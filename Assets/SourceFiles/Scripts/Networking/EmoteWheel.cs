@@ -14,7 +14,7 @@ public class EmoteWheel : MonoBehaviour
     public static event System.Action<int, string> EmoteSelected;
 
     [Range(1f, 4f)] public float scale = 2f;
-    public string[] emotes = { "Wave", "Laugh", "Cheer", "Help!", "Sorry", "Thanks" };
+    public string[] emotes = { "Wave", "Laugh", "Cheer", "Dance", "Sigh", "Scared"};
     [Tooltip("Optional. One icon per emote, same order. Leave empty to show text.")]
     public Texture2D[] icons;
 
