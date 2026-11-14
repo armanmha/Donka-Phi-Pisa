@@ -178,7 +178,7 @@ namespace DonkaPhiPisa.Networking
         }
 
         /// <summary>One line, no markup or control characters, at most MaxLength.</summary>
-        private static string Clean(string text)
+        public static string Clean(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
             var sb = new System.Text.StringBuilder(Mathf.Min(text.Length, MaxLength));
