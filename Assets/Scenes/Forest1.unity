@@ -176,6 +176,72 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 8c86384e006d1244da8837dad7b7e826, type: 3}
+--- !u!1001 &159145310
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1440459144}
+    m_Modifications:
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 107.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 24.54348
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 345.42
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.9864584
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.16401137
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2247857705602307235, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: sceneId
+      value: 3612663478
+      objectReference: {fileID: 0}
+    - target: {fileID: 6264749515780942820, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_Name
+      value: RidableDonkey
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+--- !u!4 &159145311 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+  m_PrefabInstance: {fileID: 159145310}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &180757144
 GameObject:
   m_ObjectHideFlags: 0
@@ -612,6 +678,72 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &556418988
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1440459144}
+    m_Modifications:
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 104.97001
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 24.866676
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 341.42
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.2888542
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9573731
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2247857705602307235, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: sceneId
+      value: 3747028148
+      objectReference: {fileID: 0}
+    - target: {fileID: 6264749515780942820, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_Name
+      value: RidableDonkey
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+--- !u!4 &556418989 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+  m_PrefabInstance: {fileID: 556418988}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &604712593
 GameObject:
   m_ObjectHideFlags: 0
@@ -760,6 +892,89 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e87e2be3a017cc84d8b4525769d3addf, type: 3}
+--- !u!1 &764590693
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 764590695}
+  - component: {fileID: 764590694}
+  m_Layer: 0
+  m_Name: Ambient Soundscape
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &764590694
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764590693}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2e93e28be9743958790bd712cade82, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Sound.AmbientSoundscape
+  loops:
+  - name: Forest night
+    clip: {fileID: 8300000, guid: d0cf47f23fb81487c8f08f43ca90e4bc, type: 3}
+    volume: 0.5
+  - name: Night insects
+    clip: {fileID: 8300000, guid: 262a66cbdb59f49c7898daa5e3b3c67d, type: 3}
+    volume: 0.3
+  - name: Wind in the grass
+    clip: {fileID: 8300000, guid: 8ef488e54e5984293adcc581e5625075, type: 3}
+    volume: 0.3
+  - name: Low drone
+    clip: {fileID: 8300000, guid: b5c4b4f7a6ce7469199a61b6267dccdb, type: 3}
+    volume: 0.2
+  fadeInTime: 4
+  randomSounds:
+  - name: Owl
+    clip: {fileID: 8300000, guid: 43ac3470d2d7e45c1b65361c69952a5f, type: 3}
+    volume: 0.6
+    weight: 1
+  - name: Owl call
+    clip: {fileID: 8300000, guid: 79117ff1fb9ba455893d7251cc271119, type: 3}
+    volume: 0.5
+    weight: 0.6
+  - name: Twig snap
+    clip: {fileID: 8300000, guid: 44c4e2c6213184679ad875b7e7374f42, type: 3}
+    volume: 0.8
+    weight: 1.5
+  - name: Distant knocking
+    clip: {fileID: 8300000, guid: 416d8af99fe354b45989c6b39d90804d, type: 3}
+    volume: 0.6
+    weight: 0.4
+  - name: Dread swell
+    clip: {fileID: 8300000, guid: b87265822c77c4e5e98ef609b4c94cd4, type: 3}
+    volume: 0.4
+    weight: 0.2
+  interval: {x: 8, y: 25}
+  distance: {x: 12, y: 35}
+  pitchVariation: 0.08
+  masterVolume: 1
+--- !u!4 &764590695
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764590693}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &945436620
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1115,6 +1330,40 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.3922367, y: 0.27642572, z: 0.41715062}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1440459143
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1440459144}
+  m_Layer: 0
+  m_Name: Donkeys
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1440459144
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1440459143}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 556418989}
+  - {fileID: 1773479745}
+  - {fileID: 159145311}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1471153718
 GameObject:
   m_ObjectHideFlags: 0
@@ -1148,9 +1397,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Objectives.ObjectivesHUD
   panelOpacity: 0.3
   panelWidth: 440
+  maxWidthFraction: 0.45
   tallyHeight: 46
   newGlowTime: 6
   slideTime: 0.22
+  showLeaveLine: 1
 --- !u!114 &1471153720
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1261,6 +1512,72 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 13abcfaa86341434d9fc778f3beee02c, type: 3}
+--- !u!1001 &1773479744
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1440459144}
+    m_Modifications:
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 99.97001
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 25.285109
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 342.42004
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.5194864
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.8544787
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2247857705602307235, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: sceneId
+      value: 624068274
+      objectReference: {fileID: 0}
+    - target: {fileID: 6264749515780942820, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+      propertyPath: m_Name
+      value: RidableDonkey
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+--- !u!4 &1773479745 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 198175484956834562, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+  m_PrefabInstance: {fileID: 1773479744}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1862357280
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1653,89 +1970,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 201174174b32d3b48ac8f12b39bd2d06, type: 3}
---- !u!1 &764590693
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 764590695}
-  - component: {fileID: 764590694}
-  m_Layer: 0
-  m_Name: Ambient Soundscape
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &764590695
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 764590693}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &764590694
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 764590693}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2a2e93e28be9743958790bd712cade82, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Sound.AmbientSoundscape
-  loops:
-  - name: Forest night
-    clip: {fileID: 8300000, guid: d0cf47f23fb81487c8f08f43ca90e4bc, type: 3}
-    volume: 0.5
-  - name: Night insects
-    clip: {fileID: 8300000, guid: 262a66cbdb59f49c7898daa5e3b3c67d, type: 3}
-    volume: 0.3
-  - name: Wind in the grass
-    clip: {fileID: 8300000, guid: 8ef488e54e5984293adcc581e5625075, type: 3}
-    volume: 0.3
-  - name: Low drone
-    clip: {fileID: 8300000, guid: b5c4b4f7a6ce7469199a61b6267dccdb, type: 3}
-    volume: 0.2
-  fadeInTime: 4
-  randomSounds:
-  - name: Owl
-    clip: {fileID: 8300000, guid: 43ac3470d2d7e45c1b65361c69952a5f, type: 3}
-    volume: 0.6
-    weight: 1
-  - name: Owl call
-    clip: {fileID: 8300000, guid: 79117ff1fb9ba455893d7251cc271119, type: 3}
-    volume: 0.5
-    weight: 0.6
-  - name: Twig snap
-    clip: {fileID: 8300000, guid: 44c4e2c6213184679ad875b7e7374f42, type: 3}
-    volume: 0.8
-    weight: 1.5
-  - name: Distant knocking
-    clip: {fileID: 8300000, guid: 416d8af99fe354b45989c6b39d90804d, type: 3}
-    volume: 0.6
-    weight: 0.4
-  - name: Dread swell
-    clip: {fileID: 8300000, guid: b87265822c77c4e5e98ef609b4c94cd4, type: 3}
-    volume: 0.4
-    weight: 0.2
-  interval: {x: 8, y: 25}
-  distance: {x: 12, y: 35}
-  pitchVariation: 0.08
-  masterVolume: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1759,3 +1993,4 @@ SceneRoots:
   - {fileID: 646349565}
   - {fileID: 945436620}
   - {fileID: 1471153722}
+  - {fileID: 1440459144}
