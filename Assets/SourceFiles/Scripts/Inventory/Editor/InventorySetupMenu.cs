@@ -169,7 +169,8 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             if (manager == null)
             {
                 Debug.LogWarning("[Inventory] Drop prefabs created, but no NetworkManager in the open scene. " +
-                                 "Open GetStarted_Scene and run this again to register them.");
+                                 "Open FratHouse_Tutorial (it holds the game's NetworkManager) and run this again to register them, " +
+                                 "then run Title Screen > Set Up Networking.");
                 return;
             }
 
