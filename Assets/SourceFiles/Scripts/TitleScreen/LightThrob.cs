@@ -1,3 +1,4 @@
+using DonkaPhiPisa.UI;
 using UnityEngine;
 
 namespace DonkaPhiPisa.TitleScreen
@@ -38,7 +39,8 @@ namespace DonkaPhiPisa.TitleScreen
         {
             float t = Time.time;
             float throb = Mathf.Sin(t * Mathf.PI * 2f / Mathf.Max(0.01f, period)) * depth;
-            float noise = (Mathf.PerlinNoise(_seed, t * buzzSpeed) - 0.5f) * 2f * buzz;
+            float b = GameSettings.ReduceFlashing ? 0f : buzz; // the slow throb stays, the fast buzz goes
+            float noise = (Mathf.PerlinNoise(_seed, t * buzzSpeed) - 0.5f) * 2f * b;
             _light.intensity = _baseIntensity * (1f + throb + noise);
         }
     }

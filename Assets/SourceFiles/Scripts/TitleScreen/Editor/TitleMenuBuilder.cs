@@ -125,6 +125,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Transform controls = NewScreen("Screen - Controls", root);
             Transform keys = NewScreen("Screen - Key Bindings", root);
             Transform video = NewScreen("Screen - Video", root);
+            Transform access = NewScreen("Screen - Accessibility", root);
             Transform confirmQuit = ConfirmScreen(root, menu, "Screen - Confirm Quit", "Quit the game?",
                 "The game will close.", "Quit", actions.Quit);
             confirmQuit.gameObject.SetActive(false);
@@ -175,7 +176,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 "[team names here, contributions, props used, etc]";
             LinkVertically(new List<Selectable> { BackButton(credits, menu) });
 
-            BuildSettings(menu, actions, settings, audio, voice, controls, keys, video);
+            BuildSettings(menu, actions, settings, audio, voice, controls, keys, video, access);
 
             // camcorder corners
             var overlay = NewUI("Camcorder Overlay", root);
@@ -289,6 +290,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 Transform controls = NewScreen("Screen - Controls", root);
                 Transform keys = NewScreen("Screen - Key Bindings", root);
                 Transform video = NewScreen("Screen - Video", root);
+                Transform access = NewScreen("Screen - Accessibility", root);
                 Transform confirmLeave = ConfirmScreen(root, menu, "Screen - Confirm Leave", "Leave the game?",
                     "You'll go back to the title screen.", "Leave", actions.LeaveGame);
                 Transform confirmQuit = ConfirmScreen(root, menu, "Screen - Confirm Quit", "Quit the game?",
@@ -303,7 +305,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                     Button(main, "Quit", Row(3), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, confirmQuit.gameObject)),
                 });
 
-                BuildSettings(menu, actions, settings, audio, voice, controls, keys, video);
+                BuildSettings(menu, actions, settings, audio, voice, controls, keys, video, access);
 
                 var pause = canvasGo.AddComponent<TitlePauseMenu>();
                 pause.menu = menu;
@@ -506,7 +508,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private static float SettingsRow(int index, float spacing = SettingsSpacing) => FirstRowY + index * spacing;
 
         private static void BuildSettings(TitleMenu menu, TitleMenuActions actions, Transform settings, Transform audio,
-            Transform voice, Transform controls, Transform keys, Transform video)
+            Transform voice, Transform controls, Transform keys, Transform video, Transform access)
         {
             System.Action<Button> Open(Transform screen) =>
                 b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, screen.gameObject);
@@ -525,7 +527,9 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Transform confirmVideo = ConfirmScreen(root, menu, "Screen - Confirm Video", "Reset video?",
                 "Field of view, brightness and head bob go back to their defaults, and Fullscreen to on.",
                 "Reset", actions.ResetVideo);
-            foreach (Transform confirm in new[] { confirmAudio, confirmVoice, confirmControls, confirmKeys, confirmVideo })
+            Transform confirmAccess = ConfirmScreen(root, menu, "Screen - Confirm Accessibility", "Reset accessibility?",
+                "Colorblind Mode and Reduce Flashing go back to off.", "Reset", actions.ResetAccessibility);
+            foreach (Transform confirm in new[] { confirmAudio, confirmVoice, confirmControls, confirmKeys, confirmVideo, confirmAccess })
                 confirm.gameObject.SetActive(false);
 
             LinkVertically(new List<Selectable>
@@ -534,6 +538,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 Button(settings, "Voice", SettingsRow(1), Open(voice)),
                 Button(settings, "Controls", SettingsRow(2), Open(controls)),
                 Button(settings, "Video", SettingsRow(3), Open(video)),
+                Button(settings, "Accessibility", SettingsRow(4), Open(access)),
                 BackButton(settings, menu),
             });
 
@@ -574,6 +579,14 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 ChoiceRow(video, "Fullscreen", SettingsRow(3), TitleChoiceSetting.Fullscreen),
                 Button(video, "Reset to Defaults", SettingsRow(4), Open(confirmVideo)),
                 BackButton(video, menu),
+            });
+
+            LinkVertically(new List<Selectable>
+            {
+                ChoiceRow(access, "Colorblind Mode", SettingsRow(0), TitleChoiceSetting.Colorblind),
+                ChoiceRow(access, "Reduce Flashing", SettingsRow(1), TitleChoiceSetting.ReduceFlashing),
+                Button(access, "Reset to Defaults", SettingsRow(2), Open(confirmAccess)),
+                BackButton(access, menu),
             });
 
             // Key Bindings: a scrolling window, since 14 keys don't fit under the logo
@@ -745,7 +758,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         {
             (TMP_Text label, Graphic arrow) = RowLabel(screen, labelText, y, ItemSize);
 
-            bool mic = setting == TitleChoiceSetting.Microphone;
+            bool mic = setting == TitleChoiceSetting.Microphone || setting == TitleChoiceSetting.Colorblind; // "< value >" rows
             RectTransform box = NewUI(labelText + " Choice", screen);
             Place(box, ValueX, y, mic ? 440f : 200f, 60f, new Vector2(0f, 0.5f));
             var hitArea = box.gameObject.AddComponent<Image>();

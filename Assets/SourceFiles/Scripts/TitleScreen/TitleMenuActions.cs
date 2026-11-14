@@ -170,6 +170,13 @@ namespace DonkaPhiPisa.TitleScreen
             ApplyAndSave();
         }
 
+        public void ResetAccessibility()
+        {
+            GameSettings.Colorblind = GameSettings.DefaultColorblind;
+            GameSettings.ReduceFlashing = GameSettings.DefaultReduceFlashing;
+            ApplyAndSave();
+        }
+
         public void ResetKeys()
         {
             Keybinds.ResetToDefaults();

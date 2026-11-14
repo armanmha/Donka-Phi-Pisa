@@ -371,6 +371,17 @@ namespace DonkaPhiPisa.UI
             Slider("Head Bob", ref GameSettings.HeadBobStrength, 0f, 1f,
                 GameSettings.HeadBobStrength <= 0.001f ? "Off" : Percent(GameSettings.HeadBobStrength));
             Toggle(Application.isEditor ? "Fullscreen (builds only)" : "Fullscreen", ref GameSettings.Fullscreen);
+
+            Section("ACCESSIBILITY");
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Colorblind Mode", MenuTheme.Label(16), GUILayout.Width(170));
+            if (GUILayout.Button($"<  {GameSettings.Colorblind}  >", MenuTheme.Label(16), GUILayout.Width(240)))
+            {
+                int count = System.Enum.GetValues(typeof(ColorblindMode)).Length;
+                GameSettings.Colorblind = (ColorblindMode)(((int)GameSettings.Colorblind + 1) % count);
+            }
+            GUILayout.EndHorizontal();
+            Toggle("Reduce Flashing", ref GameSettings.ReduceFlashing);
         }
 
         // ---------------- widgets ----------------
