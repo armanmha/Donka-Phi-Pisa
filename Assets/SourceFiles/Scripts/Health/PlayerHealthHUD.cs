@@ -105,12 +105,12 @@ namespace DonkaPhiPisa.Health
             // pulsing red at critical, like a heartbeat
             if (stage >= 4 && !_health.isDead)
             {
-                float pulse = 0.45f + 0.2f * Mathf.Sin(Time.time * 5f);
+                float pulse = GameSettings.ReduceFlashing ? 0.45f : 0.45f + 0.2f * Mathf.Sin(Time.time * 5f);
                 DrawTinted(screen, _vignette, new Color(0.55f, 0.02f, 0.05f, pulse));
             }
 
             // quick red flash on every hit
-            if (hit > 0f) DrawTinted(screen, _vignette, new Color(0.7f, 0.02f, 0.05f, 0.55f * hit));
+            if (hit > 0f) DrawTinted(screen, _vignette, new Color(0.7f, 0.02f, 0.05f, (GameSettings.ReduceFlashing ? 0.2f : 0.55f) * hit));
         }
 
         private void DrawPaddle(int stage, float hit, float scale)

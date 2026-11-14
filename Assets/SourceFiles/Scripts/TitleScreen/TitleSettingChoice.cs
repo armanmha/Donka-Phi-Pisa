@@ -7,11 +7,12 @@ using UnityEngine.UI;
 
 namespace DonkaPhiPisa.TitleScreen
 {
-    public enum TitleChoiceSetting { InvertY, Fullscreen, PushToTalk, Microphone }
+    public enum TitleChoiceSetting { InvertY, Fullscreen, PushToTalk, Microphone, ReduceFlashing, Colorblind }
 
     /// <summary>
     /// A title screen setting you flip or cycle: ON / OFF (current one bright and underlined in red) for the yes/no
-    /// settings, or "&lt; Automatic &gt;" for the microphone. Left / right change it; Enter or a click steps forward.
+    /// settings, or "&lt; Automatic &gt;" for the ones with a list (microphone, colorblind mode). Left / right change
+    /// it; Enter or a click steps forward.
     /// </summary>
     public class TitleSettingChoice : Selectable, ISubmitHandler, IPointerClickHandler
     {
@@ -22,7 +23,7 @@ namespace DonkaPhiPisa.TitleScreen
         public TMP_Text offText;
         public Graphic underline;
 
-        [Header("< value > (microphone)")]
+        [Header("< value > (microphone, colorblind mode)")]
         public TMP_Text valueText;
 
         [Tooltip("Opacity of the choice that isn't set.")]
@@ -56,7 +57,13 @@ namespace DonkaPhiPisa.TitleScreen
         private void Step(int direction)
         {
             if (!IsInteractable()) return;
-            if (setting == TitleChoiceSetting.Microphone)
+            if (setting == TitleChoiceSetting.Colorblind)
+            {
+                int count = System.Enum.GetValues(typeof(ColorblindMode)).Length;
+                GameSettings.Colorblind = (ColorblindMode)(((int)GameSettings.Colorblind + direction + count) % count);
+                GameSettings.Apply();
+            }
+            else if (setting == TitleChoiceSetting.Microphone)
             {
                 string[] devices = Microphone.devices;
                 if (devices.Length == 0) return;
@@ -83,6 +90,7 @@ namespace DonkaPhiPisa.TitleScreen
             {
                 case TitleChoiceSetting.InvertY: return GameSettings.InvertY;
                 case TitleChoiceSetting.Fullscreen: return GameSettings.Fullscreen;
+                case TitleChoiceSetting.ReduceFlashing: return GameSettings.ReduceFlashing;
                 default: return PlayerVoice.PushToTalk;
             }
         }
@@ -93,6 +101,7 @@ namespace DonkaPhiPisa.TitleScreen
             {
                 case TitleChoiceSetting.InvertY: GameSettings.InvertY = value; break;
                 case TitleChoiceSetting.Fullscreen: GameSettings.Fullscreen = value; break;
+                case TitleChoiceSetting.ReduceFlashing: GameSettings.ReduceFlashing = value; break;
                 default: PlayerVoice.PushToTalk = value; break;
             }
         }
@@ -100,6 +109,11 @@ namespace DonkaPhiPisa.TitleScreen
         /// <summary>Re-reads the setting (e.g. after Reset to Defaults).</summary>
         public void Show()
         {
+            if (setting == TitleChoiceSetting.Colorblind)
+            {
+                if (valueText != null) valueText.text = $"<  {GameSettings.Colorblind}  >";
+                return;
+            }
             if (setting == TitleChoiceSetting.Microphone)
             {
                 if (valueText == null) return;
