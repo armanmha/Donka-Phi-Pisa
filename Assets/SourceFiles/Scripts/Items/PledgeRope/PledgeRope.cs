@@ -58,6 +58,8 @@ namespace DonkaPhiPisa.Items
         public float unwrapRadius = 0.02f;
         [Tooltip("At most this many bends (a rope wound round and round a tree stops wrapping after this).")]
         [Range(1, 32)] public int maxBends = 16;
+        [Tooltip("How fast a bend slides up or down a trunk, post or corner to where the pulled rope wants to sit (m/s). It slips off the top of anything too short.")]
+        public float slideSpeed = 6f;
 
         [Header("Look")]
         public Material ropeMaterial;
@@ -70,6 +72,12 @@ namespace DonkaPhiPisa.Items
         public float objectPull = 45f;
         [Tooltip("Slows the object along the rope so it doesn't bounce like a rubber band.")]
         public float objectDamping = 6f;
+
+        [Header("Debug")]
+        [Tooltip("Draws the rope's bends in the Scene view (yellow = a bend, cyan = the straight pieces) and lists them in the Inspector's debug text.")]
+        public bool showBends;
+        [Tooltip("Read only: this game's bends right now (height in brackets).")]
+        [TextArea(2, 8)] public string bendsDebug;
 
         [Header("Noise")]
         [Tooltip("A taut rope creaks: NPCs hear it this far away (m). 0 = silent.")]
@@ -411,8 +419,119 @@ namespace DonkaPhiPisa.Items
                 added++;
             }
 
+            Slide(bends, a, b);
+            Merge(bends, a, b);
             _prevA = a; _prevB = b;
+
+            if (showBends)
+            {
+                var sb = new System.Text.StringBuilder();
+                sb.Append(isServer ? "server/host" : "client").Append(", ").Append(bends.Count).Append(" bend(s)\n");
+                Vector3 last = a;
+                for (int i = 0; i < bends.Count; i++)
+                {
+                    Vector3 p = BendAt(i);
+                    sb.Append(i).Append(": ").Append(p.ToString("F2")).Append(bends[i].netId != 0 ? " (on object)" : "").Append('\n');
+                    Debug.DrawLine(last, p, Color.cyan);
+                    Debug.DrawRay(p, Vector3.up * 0.15f, Color.yellow);
+                    last = p;
+                }
+                Debug.DrawLine(last, b, Color.cyan);
+                bendsDebug = sb.ToString();
+            }
         }
+
+        /// <summary>
+        /// Two bends on the same corner (one above the other on a wall's edge or a trunk) would make the rope run straight
+        /// up or down that edge between them, which a real rope never does. Keep just one of them, whichever lets both
+        /// pieces of rope stay clear; the rope then goes straight from it, and Slide puts it at the right height.
+        /// </summary>
+        private void Merge(IList<RopeBend> list, Vector3 a, Vector3 b)
+        {
+            for (int i = 0; i < list.Count - 1; i++)
+            {
+                Vector3 p = BendAt(i), q = BendAt(i + 1);
+                if (Flat(q - p) > 0.15f) continue; // not the same edge
+
+                Vector3 before = i == 0 ? a : BendAt(i - 1);
+                Vector3 after = i + 1 == list.Count - 1 ? b : BendAt(i + 2);
+
+                // keep the lower-numbered one if the rope can go straight from it to what's after the other...
+                if (!Blocked(p, after, 0f, out _)) { list.RemoveAt(i + 1); i--; continue; }
+                // ...or the other one, if the rope can come straight to it
+                if (!Blocked(before, q, 0f, out _)) { list.RemoveAt(i); i--; continue; }
+                // otherwise both are really needed (the rope goes round the edge and over the top): leave them
+            }
+        }
+
+        /// <summary>
+        /// A rope round a tree trunk, a post or a wall corner isn't stuck at the height it first caught: pulled tight, it
+        /// slides along it to where a straight rope between its neighbours would cross (higher if one end is up a slope,
+        /// lower if someone crouches or lies down). It stops where it would run into something, and if that height is
+        /// above the top of the thing, it slips off (the next unwrap takes the bend away).
+        /// </summary>
+        private void Slide(IList<RopeBend> list, Vector3 a, Vector3 b)
+        {
+            // a slack rope hangs: the whole rope sags like one long curve (sag ≈ sqrt(3·length·slack/8) in the middle),
+            // so a bend partway along it sits that much lower than a tight rope would, down to the floor if it's very slack
+            float pathLength = PathLength(a, b);
+            float slack = Mathf.Max(0f, length - pathLength);
+            float sagMiddle = Mathf.Sqrt(3f * Mathf.Max(pathLength, 0.3f) * slack / 8f);
+            float walked = 0f;
+            Vector3 previous = a;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                Vector3 before = i == 0 ? a : BendAt(i - 1);
+                Vector3 after = i == list.Count - 1 ? b : BendAt(i + 1);
+                Vector3 here = BendAt(i);
+                walked += Vector3.Distance(previous, here);
+                previous = here;
+
+                // the height a tight rope would have here, going by how far along it this bend is (on the ground plan)...
+                float toBefore = Flat(here - before), toAfter = Flat(after - here);
+                if (toBefore + toAfter < 0.05f) continue;
+                float wantY = Mathf.Lerp(before.y, after.y, toBefore / (toBefore + toAfter));
+                // ...minus how far the slack rope hangs down at this point along it
+                float t = pathLength > 0.01f ? Mathf.Clamp01(walked / pathLength) : 0.5f;
+                wantY -= sagMiddle * 4f * t * (1f - t);
+                Vector3 target = new Vector3(here.x, wantY, here.z);
+                Vector3 step = Vector3.MoveTowards(here, target, slideSpeed * Time.deltaTime);
+                if ((step - here).sqrMagnitude < 1e-6f) continue;
+
+                // as far toward it as it can go without hitting anything
+                bool beforeClear = !Blocked(before, here, 0f, out _), afterClear = !Blocked(here, after, 0f, out _);
+                if (!CanSlide(here, step, before, after, beforeClear, afterClear))
+                {
+                    float lo = 0f, hi = 1f;
+                    for (int it = 0; it < 5; it++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        if (CanSlide(here, Vector3.Lerp(here, step, mid), before, after, beforeClear, afterClear)) lo = mid; else hi = mid;
+                    }
+                    if (lo <= 0f) continue;
+                    step = Vector3.Lerp(here, step, lo);
+                }
+                RopeBend bend = list[i];
+                bend.point = bend.netId != 0 && TryFind(bend.netId, out NetworkIdentity owner) ? owner.transform.InverseTransformPoint(step) : step;
+                list[i] = bend;
+            }
+        }
+
+        /// <summary>
+        /// Can a bend slide from <paramref name="from"/> to <paramref name="to"/>? Nothing in the way of the slide itself
+        /// (the ground, a branch, a ledge), and neither of its pieces of rope ends up going through something it didn't
+        /// already. (A bend sits right against the corner it wraps, so "is anything touching it" would always say yes.)
+        /// </summary>
+        private bool CanSlide(Vector3 from, Vector3 to, Vector3 before, Vector3 after, bool beforeClear, bool afterClear)
+        {
+            if (Blocked(from, to, 0f, out _)) return false;
+            if (beforeClear && Blocked(before, to, 0f, out _)) return false;
+            if (afterClear && Blocked(to, after, 0f, out _)) return false;
+            return true;
+        }
+
+        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         /// <summary>The rope was dragged onto something: find the corner it first caught on between last tick and now.</summary>
         private bool CornerFromMotion(int k, out Vector3 bend, out Vector3 p0, out Vector3 q0, out RaycastHit hit)
