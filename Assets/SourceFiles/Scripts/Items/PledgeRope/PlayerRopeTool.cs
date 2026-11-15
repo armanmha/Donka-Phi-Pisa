@@ -142,7 +142,7 @@ namespace DonkaPhiPisa.Items
             }
             else
             {
-                _tiePoint = hit.point + hit.normal * 0.03f;
+                _tiePoint = hit.point + hit.normal * 0.06f; // just off the surface, so the rope doesn't count it as in the way
                 _tiePrompt = "Tie rope here";
             }
         }
@@ -197,17 +197,16 @@ namespace DonkaPhiPisa.Items
             }
         }
 
-        /// <summary>Is <paramref name="rope"/> pulling us? The direction toward the other end and how far past its length we are.</summary>
+        /// <summary>Is <paramref name="rope"/> pulling us? The direction toward the next point along it and how far past its length it is.</summary>
         private bool Stretch(PledgeRope rope, out Vector3 dir, out float stretch)
         {
+            // the rope's length is measured along its bends, and it pulls us toward the nearest one
             Vector3 mine = PledgeRope.PlayerAttach(_me);
-            NetworkIdentity other = rope.Other(_me);
-            Vector3 theirs = other == null ? rope.anchor : rope.PositionOf(other);
-            Vector3 delta = theirs - mine;
+            Vector3 delta = rope.NeighborOf(_me) - mine;
             float d = delta.magnitude;
-            stretch = d - rope.length;
+            stretch = rope.Stretch;
             dir = d > 0.0001f ? delta / d : Vector3.zero;
-            return stretch > 0f;
+            return stretch > 0f && d > 0.0001f;
         }
 
         // =====================================================================

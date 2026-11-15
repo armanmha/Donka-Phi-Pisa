@@ -655,6 +655,67 @@ Transform:
   - {fileID: 908647075}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &536480640
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -4.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 4.9900002
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.4309756
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9023636
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2043760677750325806, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_Name
+      value: Pledge Rope_Dropped
+      objectReference: {fileID: 0}
+    - target: {fileID: 4677709180351650121, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: sceneId
+      value: 118018659
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
 --- !u!1 &578464538
 GameObject:
   m_ObjectHideFlags: 0
@@ -1447,6 +1508,67 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1122523517}
   m_Mesh: {fileID: 7718662893383318277, guid: d2f0da3998423f44594868ffed55c3e6, type: 3}
+--- !u!1001 &1200311698
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -5.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 4.9900002
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.96315527
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.26894587
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1908257173864343013, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2043760677750325806, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: m_Name
+      value: Pledge Rope_Dropped
+      objectReference: {fileID: 0}
+    - target: {fileID: 4677709180351650121, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+      propertyPath: sceneId
+      value: 2031264061
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
 --- !u!1 &1285166884
 GameObject:
   m_ObjectHideFlags: 0
@@ -2659,6 +2781,8 @@ MonoBehaviour:
   - {fileID: 4003353398898326883, guid: 3574cecc2dcd83f4bb49f7d0e5c9e023, type: 3}
   - {fileID: 2815111800980440005, guid: 4d6c9b1783524479a944ba13016cebb1, type: 3}
   - {fileID: 6264749515780942820, guid: 376b01ce545c5437b8560923a3db6c3e, type: 3}
+  - {fileID: 2043760677750325806, guid: 2294c494953ff4f6a887e09c69b44608, type: 3}
+  - {fileID: 5990041287142336511, guid: f3236aa95894846d9809987c7e0b3f93, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
@@ -4552,3 +4676,5 @@ SceneRoots:
   - {fileID: 774251809}
   - {fileID: 764590695}
   - {fileID: 1462868467}
+  - {fileID: 1200311698}
+  - {fileID: 536480640}
