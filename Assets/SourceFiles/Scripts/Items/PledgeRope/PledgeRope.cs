@@ -60,6 +60,8 @@ namespace DonkaPhiPisa.Items
         [Range(1, 32)] public int maxBends = 16;
         [Tooltip("How fast a bend slides up or down a trunk, post or corner to where the pulled rope wants to sit (m/s). It slips off the top of anything too short.")]
         public float slideSpeed = 6f;
+        [Tooltip("Once the rope goes round something it hugs it, the way a real rope grips a post: this much of its slack is taken up (0 = hangs as loose as ever, 1 = tight).")]
+        [Range(0f, 1f)] public float wrappedTension = 0.75f;
 
         [Header("Look")]
         public Material ropeMaterial;
@@ -256,7 +258,7 @@ namespace DonkaPhiPisa.Items
             Vector3 a = PositionA, b = PositionB;
             Wrap(a, b); // every frame, from what this game sees, so it bends onto a corner the moment it touches it
             float total = PathLength(a, b);
-            _slack = Mathf.SmoothDamp(_slack, Mathf.Max(0f, length - total), ref _slackVelocity, 0.25f);
+            _slack = Mathf.SmoothDamp(_slack, HangingSlack(Mathf.Max(0f, length - total), View.Count), ref _slackVelocity, 0.25f);
 
             // each straight stretch between bends sags with its share of the slack:
             // a parabola as long as that piece of rope (sag ≈ sqrt(3·d·slack/8)); a taut rope is straight
@@ -475,7 +477,7 @@ namespace DonkaPhiPisa.Items
             // a slack rope hangs: the whole rope sags like one long curve (sag ≈ sqrt(3·length·slack/8) in the middle),
             // so a bend partway along it sits that much lower than a tight rope would, down to the floor if it's very slack
             float pathLength = PathLength(a, b);
-            float slack = Mathf.Max(0f, length - pathLength);
+            float slack = HangingSlack(Mathf.Max(0f, length - pathLength), list.Count);
             float sagMiddle = Mathf.Sqrt(3f * Mathf.Max(pathLength, 0.3f) * slack / 8f);
             float walked = 0f;
             Vector3 previous = a;
@@ -530,6 +532,9 @@ namespace DonkaPhiPisa.Items
             if (afterClear && Blocked(to, after, 0f, out _)) return false;
             return true;
         }
+
+        /// <summary>How much of the rope's slack hangs down: less once it's wrapped round something (see Wrapped Tension).</summary>
+        private float HangingSlack(float slack, int bendCount) => bendCount > 0 ? slack * (1f - wrappedTension) : slack;
 
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
