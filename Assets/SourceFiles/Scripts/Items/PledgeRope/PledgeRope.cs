@@ -26,6 +26,17 @@ namespace DonkaPhiPisa.Items
     ///
     /// The link object is spawned from Resources/PledgeRope/PledgeRopeLink (Tools > Donka Phi Pisa > Items > Pledge Rope).
     /// </summary>
+    /// <summary>
+    /// One place the rope bends around something. On a thing that stays put (a wall, a tree): <see cref="point"/> is in
+    /// the world and <see cref="netId"/> is 0. On something networked that moves (the donkey, a chair, a door):
+    /// <see cref="netId"/> is that object and <see cref="point"/> is on it, in its own local space, so the bend moves with it.
+    /// </summary>
+    public struct RopeBend
+    {
+        public uint netId;
+        public Vector3 point;
+    }
+
     public class PledgeRope : NetworkBehaviour
     {
         public const string ItemId = "pledge_rope";
@@ -71,8 +82,8 @@ namespace DonkaPhiPisa.Items
         [SyncVar] public Vector3 anchor;
         [SyncVar] public bool endBWasSet; // tells "fixed point" apart from "the object it was tied to is gone"
         [SyncVar] public float length = 6f;
-        /// <summary>Where the rope bends around things, in order from end A to end B (the server decides; static world points).</summary>
-        public readonly SyncList<Vector3> bends = new SyncList<Vector3>();
+        /// <summary>Where the rope bends around things, in order from end A to end B (the server decides). Use <see cref="BendAt"/> for where one is now.</summary>
+        public readonly SyncList<RopeBend> bends = new SyncList<RopeBend>();
 
         /// <summary>Every tied rope in the game (on every client and the server).</summary>
         public static readonly List<PledgeRope> All = new List<PledgeRope>();
@@ -119,11 +130,26 @@ namespace DonkaPhiPisa.Items
         /// <summary>Where the rope attaches on the end belonging to <paramref name="id"/>.</summary>
         public Vector3 PositionOf(NetworkIdentity id) => id == endA ? PositionA : PositionB;
 
+        /// <summary>Where bend <paramref name="i"/> is right now (bends on moving things move with them).</summary>
+        public Vector3 BendAt(int i)
+        {
+            RopeBend b = bends[i];
+            if (b.netId == 0) return b.point;
+            return TryFind(b.netId, out NetworkIdentity owner) ? owner.transform.TransformPoint(b.point) : b.point;
+        }
+
+        private static bool TryFind(uint netId, out NetworkIdentity id)
+        {
+            id = null;
+            if (NetworkServer.active && NetworkServer.spawned.TryGetValue(netId, out id) && id != null) return true;
+            return NetworkClient.spawned.TryGetValue(netId, out id) && id != null;
+        }
+
         /// <summary>The next point along the rope from <paramref name="me"/>'s end: the nearest bend, or the other end. A pull goes this way.</summary>
         public Vector3 NeighborOf(NetworkIdentity me)
         {
-            if (me == endA) return bends.Count > 0 ? bends[0] : PositionB;
-            return bends.Count > 0 ? bends[bends.Count - 1] : PositionA;
+            if (me == endA) return bends.Count > 0 ? BendAt(0) : PositionB;
+            return bends.Count > 0 ? BendAt(bends.Count - 1) : PositionA;
         }
 
         /// <summary>How long the rope is between its ends right now, measured along its bends.</summary>
@@ -131,7 +157,7 @@ namespace DonkaPhiPisa.Items
         {
             float total = 0f;
             Vector3 last = a;
-            for (int i = 0; i < bends.Count; i++) { total += Vector3.Distance(last, bends[i]); last = bends[i]; }
+            for (int i = 0; i < bends.Count; i++) { Vector3 p = BendAt(i); total += Vector3.Distance(last, p); last = p; }
             return total + Vector3.Distance(last, b);
         }
 
@@ -212,7 +238,7 @@ namespace DonkaPhiPisa.Items
             Vector3 from = a;
             for (int k = 0; k < pieces; k++)
             {
-                Vector3 to = k < bends.Count ? bends[k] : b;
+                Vector3 to = k < bends.Count ? BendAt(k) : b;
                 float d = Vector3.Distance(from, to);
                 float slack = total > 0.001f ? _slack * d / total : 0f;
                 float sag = Mathf.Sqrt(3f * Mathf.Max(d, 0.3f) * slack / 8f);
@@ -220,9 +246,13 @@ namespace DonkaPhiPisa.Items
                 for (int i = 0; i < steps; i++)
                 {
                     float t = i / (float)steps;
-                    Vector3 p = Vector3.Lerp(from, to, t) + Vector3.down * (sag * 4f * t * (1f - t));
-                    // rope lying on the ground: don't let it sink through (bends and ends stay where they are)
-                    if (i > 0 && GroundBelow(p, out float groundY)) p.y = Mathf.Max(p.y, groundY + width * 0.6f);
+                    Vector3 straight = Vector3.Lerp(from, to, t);
+                    float drop = sag * 4f * t * (1f - t);
+                    Vector3 p = straight + Vector3.down * drop;
+                    // slack rope lies on whatever is under it (the floor, a table, a rock) instead of sinking through:
+                    // look down from the straight line, which is always above it, as far as the rope hangs
+                    if (i > 0 && drop > 0.001f && SurfaceBelow(straight, drop + width, out float surfaceY))
+                        p.y = Mathf.Max(p.y, surfaceY + width * 0.6f);
                     _draw.Add(p);
                 }
                 from = to;
@@ -234,20 +264,28 @@ namespace DonkaPhiPisa.Items
 
         private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
 
-        private static bool GroundBelow(Vector3 p, out float y)
+        /// <summary>The highest solid surface up to <paramref name="depth"/> below <paramref name="from"/>.</summary>
+        private bool SurfaceBelow(Vector3 from, float depth, out float y)
         {
             y = 0f;
-            int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.6f, Vector3.down, GroundHits, 3f, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from + Vector3.up * 0.05f, Vector3.down, GroundHits, depth + 0.05f, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             bool found = false;
             for (int i = 0; i < n; i++)
             {
-                // players and rigidbody props don't count as ground
-                Collider c = GroundHits[i].collider;
-                if (c is CharacterController || c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) continue;
+                if (!IsSurface(GroundHits[i].collider)) continue;
                 if (GroundHits[i].distance < best) { best = GroundHits[i].distance; y = GroundHits[i].point.y; found = true; }
             }
             return found;
+        }
+
+        /// <summary>Something the rope can lie on: anything solid except players (it would sit on their heads) and loose items.</summary>
+        private bool IsSurface(Collider c)
+        {
+            if (c == null || c.isTrigger) return false;
+            NetworkIdentity id = c.GetComponentInParent<NetworkIdentity>();
+            if (id != null && (IsPlayer(id) || id.GetComponent<WorldItem>() != null)) return false;
+            return id != null || c.attachedRigidbody == null || c.attachedRigidbody.isKinematic;
         }
 
         // =====================================================================
@@ -271,7 +309,7 @@ namespace DonkaPhiPisa.Items
             if (stretch <= 0f) return;
 
             // a player yanks a loose object toward them (toward the nearest bend, if the rope goes round something)
-            Vector3 towardA = (bends.Count > 0 ? bends[bends.Count - 1] : a) - b;
+            Vector3 towardA = (bends.Count > 0 ? BendAt(bends.Count - 1) : a) - b;
             if (endB != null && !IsPlayer(endB) && endB.TryGetComponent(out Rigidbody body) && !body.isKinematic && towardA.sqrMagnitude > 0.0001f)
             {
                 Vector3 dir = towardA.normalized;
@@ -294,12 +332,16 @@ namespace DonkaPhiPisa.Items
         // =====================================================================
         //
         // The rope is a chain of straight pieces: end A, the bends, end B. Each tick:
-        //  1. Unwrap: a bend whose two neighbours can see each other again (a thin sphere fits between them) comes off.
-        //  2. Wrap: a piece that now goes through something gets a new bend at the corner it caught on. To find the
-        //     corner, it goes back to where the ends were last tick (when that piece was clear) and searches in between
-        //     for the moment it first touched: that line grazes the corner, so the bend goes just outside it.
-        // Only things that stay put count (walls, trees, rocks, the terrain): not players, ragdolls, items or anything
-        // networked, which would move away and leave the rope bent around thin air.
+        //  1. Unwrap: a bend whose two neighbours can see each other again (a thin sphere fits between them) comes off,
+        //     and so does one on an object that's gone.
+        //  2. Wrap: a piece that now goes through something gets a new bend.
+        //     - An end moved and dragged the rope onto a corner: go back to where the ends were last tick (when that piece
+        //       was clear) and search in between for the moment it first touched. That line grazes the corner, so the
+        //       bend goes just outside it.
+        //     - Something moved into the rope (the donkey walked through it), or there's no clear moment to go back to:
+        //       the bend goes around that object, on the side the rope passes it (or the side it's moving toward).
+        // Everything solid counts except players, loose items and what the rope is tied to. A bend on something networked
+        // (the donkey, a chair, a door) is stored on that object, so it moves with it.
 
         private static readonly RaycastHit[] WrapHits = new RaycastHit[16];
         private readonly List<Vector3> _now = new List<Vector3>();
@@ -313,54 +355,125 @@ namespace DonkaPhiPisa.Items
             // 1. unwrap, from either end inward
             for (int i = bends.Count - 1; i >= 0; i--)
             {
-                Vector3 before = i == 0 ? a : bends[i - 1];
-                Vector3 after = i == bends.Count - 1 ? b : bends[i + 1];
+                if (bends[i].netId != 0 && !TryFind(bends[i].netId, out _)) { bends.RemoveAt(i); continue; }
+                Vector3 before = i == 0 ? a : BendAt(i - 1);
+                Vector3 after = i == bends.Count - 1 ? b : BendAt(i + 1);
                 if (!Blocked(before, after, unwrapRadius, out _)) bends.RemoveAt(i);
             }
 
-            // 2. wrap: the path now and last tick (bends don't move; only the two ends do)
+            // 2. wrap: the path now and last tick (only the two ends are tracked moving; bends are where they are now)
             _now.Clear(); _was.Clear();
             _now.Add(a); _was.Add(_prevA);
-            for (int i = 0; i < bends.Count; i++) { _now.Add(bends[i]); _was.Add(bends[i]); }
+            for (int i = 0; i < bends.Count; i++) { Vector3 p = BendAt(i); _now.Add(p); _was.Add(p); }
             _now.Add(b); _was.Add(_prevB);
 
-            int guard = 0;
-            for (int k = 0; k < _now.Count - 1 && bends.Count < maxBends && guard < 8; k++)
+            int added = 0;
+            for (int k = 0; k < _now.Count - 1 && bends.Count < maxBends && added < 8; k++)
             {
-                if (!Blocked(_now[k], _now[k + 1], 0f, out _)) continue;
-                if (Blocked(_was[k], _was[k + 1], 0f, out _)) continue; // no clear moment to search back to (e.g. teleported): leave it
+                if (!Blocked(_now[k], _now[k + 1], 0f, out RaycastHit block)) continue;
 
-                // search for the moment this piece first touched something
-                float lo = 0f, hi = 1f;
-                for (int it = 0; it < 10; it++)
+                Vector3 bend;
+                Vector3 p0 = _now[k], q0 = _now[k + 1];
+                if (!Blocked(_was[k], _was[k + 1], 0f, out _) &&
+                    CornerFromMotion(k, out Vector3 corner, out Vector3 caughtP, out Vector3 caughtQ, out RaycastHit cornerHit))
                 {
-                    float mid = (lo + hi) * 0.5f;
-                    if (Blocked(Vector3.Lerp(_was[k], _now[k], mid), Vector3.Lerp(_was[k + 1], _now[k + 1], mid), 0f, out _)) hi = mid;
-                    else lo = mid;
+                    bend = corner; p0 = caughtP; q0 = caughtQ; block = cornerHit;
                 }
-                Vector3 p0 = Vector3.Lerp(_was[k], _now[k], hi), q0 = Vector3.Lerp(_was[k + 1], _now[k + 1], hi);
-                if (!Blocked(p0, q0, 0f, out RaycastHit hit)) continue;
-
-                // the bend: just outside the corner, on the side the clear line passed
-                Vector3 clearP = Vector3.Lerp(_was[k], _now[k], lo), clearQ = Vector3.Lerp(_was[k + 1], _now[k + 1], lo);
-                Vector3 outward = ClosestOnSegment(clearP, clearQ, hit.point) - hit.point;
-                if (outward.sqrMagnitude < 1e-8f) outward = hit.normal;
-                Vector3 bend = hit.point + outward.normalized * wrapOffset;
+                else if (!AroundObstacle(_now[k], _now[k + 1], block, out bend)) continue;
 
                 // insert it (path index k+1 = bends index k) and keep checking the two new pieces
-                bends.Insert(k, bend);
+                bends.Insert(k, MakeBend(bend, block.collider));
                 _now.Insert(k + 1, bend);
                 _was.Insert(k + 1, bend);
                 // the moving end carries on from the moment it caught, so a second corner in the same tick is found too
                 _was[k] = p0; _was[k + 2] = q0;
                 k--; // re-check the piece that now ends at the new bend
-                guard++;
+                added++;
             }
 
             _prevA = a; _prevB = b;
         }
 
-        /// <summary>Does something that stays put block the straight line from <paramref name="from"/> to <paramref name="to"/>? (radius 0 = a thin line)</summary>
+        /// <summary>The rope was dragged onto something: find the corner it first caught on between last tick and now.</summary>
+        private bool CornerFromMotion(int k, out Vector3 bend, out Vector3 p0, out Vector3 q0, out RaycastHit hit)
+        {
+            float lo = 0f, hi = 1f;
+            for (int it = 0; it < 10; it++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (Blocked(Vector3.Lerp(_was[k], _now[k], mid), Vector3.Lerp(_was[k + 1], _now[k + 1], mid), 0f, out _)) hi = mid;
+                else lo = mid;
+            }
+            p0 = Vector3.Lerp(_was[k], _now[k], hi);
+            q0 = Vector3.Lerp(_was[k + 1], _now[k + 1], hi);
+            bend = default;
+            if (!Blocked(p0, q0, 0f, out hit)) return false;
+
+            // just outside the corner, on the side the clear line passed
+            Vector3 clearP = Vector3.Lerp(_was[k], _now[k], lo), clearQ = Vector3.Lerp(_was[k + 1], _now[k + 1], lo);
+            Vector3 outward = ClosestOnSegment(clearP, clearQ, hit.point) - hit.point;
+            if (outward.sqrMagnitude < 1e-8f) outward = hit.normal;
+            bend = hit.point + outward.normalized * wrapOffset;
+            return true;
+        }
+
+        /// <summary>
+        /// Something is in the way with no clear moment to search back to (it moved into the rope): bend around it,
+        /// on the side the rope passes it, or the side it's moving toward. False if that doesn't give a clear path.
+        /// </summary>
+        private bool AroundObstacle(Vector3 p, Vector3 q, RaycastHit hit, out Vector3 bend)
+        {
+            bend = default;
+            Collider c = hit.collider;
+            Vector3 dir = (q - p).normalized;
+            float len = Vector3.Distance(p, q);
+
+            // where the rope goes into it and comes out of it; push out from its middle, sideways to the rope
+            Vector3 exit = c.Raycast(new Ray(q, -dir), out RaycastHit back, len) ? back.point : hit.point;
+            Vector3 middle = (hit.point + exit) * 0.5f;
+            Vector3 side = Vector3.ProjectOnPlane(middle - c.bounds.center, dir);
+            if (side.sqrMagnitude < 0.0004f)
+            {
+                // straight through its middle: the side it's moving toward, else sideways and level
+                Vector3 velocity = MovingVelocity(c);
+                side = Vector3.ProjectOnPlane(velocity, dir);
+                if (side.sqrMagnitude < 0.0004f) side = Vector3.Cross(dir, Vector3.up);
+                if (side.sqrMagnitude < 0.0004f) side = Vector3.Cross(dir, Vector3.right);
+            }
+            side.Normalize();
+
+            // its surface on that side, from well outside it
+            float reach = c.bounds.extents.magnitude * 2f + 1f;
+            Vector3 outside = middle + side * reach;
+            bend = c.Raycast(new Ray(outside, -side), out RaycastHit surface, reach)
+                ? surface.point + side * wrapOffset
+                : middle + side * (c.bounds.extents.magnitude + wrapOffset);
+
+            // only if nothing else is in the way. Still touching this same object is fine: the next pass adds a second
+            // bend for its other corner (a box pushed into the rope ends up with one at each corner)
+            return BlockedOnlyBy(p, bend, c) && BlockedOnlyBy(bend, q, c) && !c.bounds.Contains(bend);
+        }
+
+        private bool BlockedOnlyBy(Vector3 from, Vector3 to, Collider allowed) =>
+            !Blocked(from, to, 0f, out RaycastHit h) || h.collider == allowed;
+
+        private static Vector3 MovingVelocity(Collider c)
+        {
+            if (c.attachedRigidbody != null) return c.attachedRigidbody.linearVelocity;
+            if (c is CharacterController cc) return cc.velocity;
+            return Vector3.zero;
+        }
+
+        /// <summary>A bend at <paramref name="world"/> on <paramref name="on"/>: stored on the object if it's networked (it may move).</summary>
+        private static RopeBend MakeBend(Vector3 world, Collider on)
+        {
+            NetworkIdentity id = on != null ? on.GetComponentInParent<NetworkIdentity>() : null;
+            return id != null
+                ? new RopeBend { netId = id.netId, point = id.transform.InverseTransformPoint(world) }
+                : new RopeBend { netId = 0, point = world };
+        }
+
+        /// <summary>Is the straight line from <paramref name="from"/> to <paramref name="to"/> blocked? (radius 0 = a thin line)</summary>
         private bool Blocked(Vector3 from, Vector3 to, float radius, out RaycastHit hit)
         {
             hit = default;
@@ -376,19 +489,22 @@ namespace DonkaPhiPisa.Items
             for (int i = 0; i < n; i++)
             {
                 RaycastHit h = WrapHits[i];
-                if (!IsObstacle(h.collider)) continue;
                 if (h.distance <= 0f) continue; // started inside it (an end pressed against a wall): not in the way
+                if (!IsObstacle(h.collider)) continue;
                 if (h.distance < best) { best = h.distance; hit = h; found = true; }
             }
             return found;
         }
 
+        /// <summary>What the rope wraps around: anything solid, except players, loose items and what it's tied to.</summary>
         private bool IsObstacle(Collider c)
         {
-            if (c == null || c.isTrigger || c is CharacterController) return false;
-            if (c.attachedRigidbody != null) return false;                  // ragdolls, items, props
-            if (endB != null && c.transform.IsChildOf(endB.transform)) return false; // what it's tied to
-            return c.GetComponentInParent<NetworkIdentity>() == null;       // players, doors, the donkey...
+            if (c == null || c.isTrigger) return false;
+            if (endB != null && c.transform.IsChildOf(endB.transform)) return false;
+            NetworkIdentity id = c.GetComponentInParent<NetworkIdentity>();
+            if (id != null)
+                return !IsPlayer(id) && id.GetComponent<WorldItem>() == null && id != netIdentity; // the donkey, chairs, doors...
+            return c.attachedRigidbody == null || c.attachedRigidbody.isKinematic;   // loose physics junk doesn't hold a rope
         }
 
         private static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
