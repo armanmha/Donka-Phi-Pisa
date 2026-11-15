@@ -33,11 +33,13 @@ namespace DonkaPhiPisa.Items
         [Tooltip("Stamina use just hanging on, compared with sprinting.")]
         public float hangStaminaUse = 0.2f;
         [Tooltip("How much a swinging rope slows you down (per m/s of swing).")]
-        public float swingSlowdown = 0.6f;
+        public float swingSlowdown = 0.5f;
         [Tooltip("How hard A/D swings the rope (m/s²).")]
-        public float swingPush = 5f;
+        public float swingPush = 2.5f;
         [Tooltip("Every pull up makes the rope sway this much (m/s), left and right in turn.")]
-        public float pullSway = 0.45f;
+        public float pullSway = 0.12f;
+        [Tooltip("Holding still (no keys) steadies the rope: this much extra slowing of the swing.")]
+        public float steadying = 3f;
         [Tooltip("Swinging into a wall faster than this (m/s) costs stamina...")]
         public float slamTired = 2f;
         [Tooltip("...and faster than this knocks you off.")]
@@ -152,8 +154,9 @@ namespace DonkaPhiPisa.Items
             else if (tired) distance += tiredSlideSpeed * dt; // arms give out
             else Drain(hangStaminaUse);                        // just hanging on
 
-            // A/D: swing it
+            // A/D: swing it. Holding still steadies it.
             if (side != 0f) { _climbing.LocalClimbPush(right * (side * swingPush)); Drain(hangStaminaUse); }
+            _climbing.LocalSteadying = side == 0f && !up && !down ? steadying : 0f;
 
             // swinging into a wall
             float slam = _climbing.TakeSlam();

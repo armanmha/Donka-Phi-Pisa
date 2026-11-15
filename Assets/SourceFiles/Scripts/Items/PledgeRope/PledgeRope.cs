@@ -77,11 +77,15 @@ namespace DonkaPhiPisa.Items
 
         [Header("Hanging rope (thrown and caught)")]
         [Tooltip("How quickly a swing dies down on its own (per second). Lower = it keeps swinging longer.")]
-        public float swingDamping = 0.35f;
+        public float swingDamping = 1.6f;
         [Tooltip("How quickly it dies down while nobody's on it.")]
         public float idleDamping = 1.2f;
         [Tooltip("How much of its speed it keeps when it swings into a wall (0 = stops dead, 1 = bounces right back).")]
-        [Range(0f, 1f)] public float wallBounce = 0.3f;
+        [Range(0f, 1f)] public float wallBounce = 0.1f;
+        [Tooltip("How much a climber running into it sets it swinging (0 = not at all, 1 = all of their speed).")]
+        [Range(0f, 1f)] public float grabMomentum = 0.25f;
+        [Tooltip("Fastest a grab can set it swinging (m/s).")]
+        public float maxGrabSwing = 1.2f;
 
         [Header("Debug")]
         [Tooltip("Draws the rope's bends in the Scene view (yellow = a bend, cyan = the straight pieces) and lists them in the Inspector's debug text.")]
@@ -886,11 +890,15 @@ namespace DonkaPhiPisa.Items
             _localClimbDistance = Mathf.Clamp(Vector3.Distance(pivot, hands), 0.3f, Mathf.Max(0.3f, hangLength));
             Vector3 dir = hands - pivot;
             _bob = pivot + (dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.down) * _localClimbDistance;
-            _bobVelocity = velocity;
+            // running into it gives it a nudge, not your whole speed
+            _bobVelocity = Vector3.ClampMagnitude(velocity * grabMomentum, maxGrabSwing);
             _hangInit = true;
         }
 
-        public void LocalClimbEnd() => _localClimbing = false;
+        /// <summary>Extra slowing of the swing while the climber holds still (they steady it with their body).</summary>
+        public float LocalSteadying { get; set; }
+
+        public void LocalClimbEnd() { _localClimbing = false; LocalSteadying = 0f; }
 
         /// <summary>How far below the pivot the local climber's hands are (m). Climbing up makes it smaller.</summary>
         public float LocalClimbDistance
@@ -957,7 +965,7 @@ namespace DonkaPhiPisa.Items
                 _bobVelocity = Vector3.zero;
                 _hangInit = true;
             }
-            float damping = _localClimbing ? swingDamping : idleDamping;
+            float damping = _localClimbing ? swingDamping + LocalSteadying : idleDamping;
 
             int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.01f), 1, 8);
             float h = dt / steps;
@@ -1007,17 +1015,21 @@ namespace DonkaPhiPisa.Items
             for (int i = View.Count - 1; i >= 0; i--) _draw.Add(BendAt(i));
 
             StepChain(Time.deltaTime);
-            for (int i = 1; i < _chain.Length; i++) _draw.Add(_chain[i]); // [0] is the edge, already added
+            // [0] is where the free part hangs from: the edge (already added), or the climber's hands (below the edge)
+            if (_chainHeld) _draw.Add(_chain[0]);
+            for (int i = 1; i < _chain.Length; i++) _draw.Add(_chain[i]);
 
             _line.positionCount = _draw.Count;
             for (int i = 0; i < _draw.Count; i++) _line.SetPosition(i, _draw[i]);
         }
 
+        private float _chainClock;
+        private const float ChainStep = 1f / 60f;
+
         private void StepChain(float dt)
         {
             Vector3 pivot = HangPivot;
             int links = Mathf.Clamp(Mathf.RoundToInt(hangLength / 0.25f), 8, 48);
-            float link = hangLength / links;
 
             if (!_chainInit || _chain == null || _chain.Length != links + 1)
             {
@@ -1025,63 +1037,94 @@ namespace DonkaPhiPisa.Items
                 // then let it fall from there
                 Vector3 dir = Vector3.down;
                 if (_hasLastFreeA && (_lastFreeA - pivot).sqrMagnitude > 0.01f) dir = (_lastFreeA - pivot).normalized;
+                float l0 = hangLength / links;
                 _chain = new Vector3[links + 1];
                 _chainPrev = new Vector3[links + 1];
-                for (int i = 0; i <= links; i++) _chain[i] = _chainPrev[i] = pivot + dir * (link * i);
+                for (int i = 0; i <= links; i++) _chain[i] = _chainPrev[i] = pivot + dir * (l0 * i);
                 _chainInit = true;
+                _chainClock = 0f;
             }
 
-            dt = Mathf.Min(dt, 1f / 30f); // a hitch in the frame rate shouldn't fling it
-            bool held = _localClimbing || climber != null;
-            Vector3 hands = _localClimbing ? _bob : climber != null ? ClimberHands(climber) : Vector3.zero;
-            int pin = held ? Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(pivot, hands) / link), 1, links) : -1;
+            // a steady step, whatever the frame rate (an uneven step makes this kind of rope jitter and gain energy)
+            _chainClock = Mathf.Min(_chainClock + dt, ChainStep * 4f);
+            while (_chainClock >= ChainStep)
+            {
+                _chainClock -= ChainStep;
+                ChainTick(pivot, links);
+            }
+        }
 
-            // move: keep going the way it was going (a little slower: air), and fall
-            float keep = Mathf.Clamp01(1f - 1.2f * dt);
-            Vector3 fall = Physics.gravity * (dt * dt);
+        private bool _chainHeld;
+
+        private void ChainTick(Vector3 pivot, int links)
+        {
+            // what the free part hangs from: the edge, or the climber's hands (the rope between the edge and their hands
+            // is pulled straight). The free part always has the same number of links; while someone climbs they get
+            // longer or shorter with the rope left below their hands, so nothing jumps from link to link.
+            bool held = _localClimbing || climber != null;
+            Vector3 hands = _localClimbing ? _bob : climber != null ? ClimberHands(climber) : pivot;
+            if (held != _chainHeld)
+            {
+                // just grabbed or let go: start from rest, so it doesn't whip
+                for (int i = 0; i <= links; i++) _chainPrev[i] = _chain[i];
+                _chainHeld = held;
+            }
+            Vector3 root = held ? hands : pivot;
+            float above = held ? Mathf.Min(Vector3.Distance(pivot, hands), hangLength - 0.5f) : 0f;
+            float link = Mathf.Max(0.02f, (hangLength - above) / links);
+            _chain[0] = _chainPrev[0] = root;
+
+            // move: keep going the way it was going (minus air drag), and fall
+            float keep = 1f - 3f * ChainStep;
+            Vector3 fall = Physics.gravity * (ChainStep * ChainStep);
             for (int i = 1; i <= links; i++)
             {
                 Vector3 velocity = (_chain[i] - _chainPrev[i]) * keep;
                 _chainPrev[i] = _chain[i];
-                Vector3 next = _chain[i] + velocity + fall;
-                // don't swing through walls: stop against them
-                if (Blocked(_chain[i], next, 0f, out RaycastHit wall)) next = wall.point + wall.normal * width;
-                _chain[i] = next;
+                _chain[i] += velocity + fall;
             }
 
-            // links keep their length; the top is held at the edge, and at the climber's hands
-            for (int iteration = 0; iteration < 10; iteration++)
+            // links keep their length (the top one doesn't move)
+            for (int iteration = 0; iteration < 12; iteration++)
             {
-                _chain[0] = pivot;
-                if (pin > 0) _chain[pin] = hands;
+                _chain[0] = root;
                 for (int i = 0; i < links; i++)
                 {
                     Vector3 delta = _chain[i + 1] - _chain[i];
                     float d = delta.magnitude;
                     if (d < 1e-5f) continue;
                     Vector3 fix = delta * ((d - link) / d);
-                    bool topFixed = i == 0 || i == pin, bottomFixed = i + 1 == pin;
-                    if (topFixed && bottomFixed) continue;
-                    if (topFixed) _chain[i + 1] -= fix;
-                    else if (bottomFixed) _chain[i] += fix;
+                    if (i == 0) _chain[i + 1] -= fix;
                     else { _chain[i] += fix * 0.5f; _chain[i + 1] -= fix * 0.5f; }
                 }
             }
-            _chain[0] = pivot;
-            if (pin > 0) _chain[pin] = hands;
 
-            // the floor: links that reach it lie on it and slide to a stop
+            float maxStep = 6f * ChainStep; // never faster than 6 m/s: it can't fling itself around
             for (int i = 1; i <= links; i++)
             {
+                // walls: it rests against them, no bouncing
+                if (Blocked(_chain[i - 1], _chain[i], 0f, out RaycastHit wall))
+                {
+                    _chain[i] = wall.point + wall.normal * width;
+                    _chainPrev[i] = _chain[i];
+                }
+
+                // the floor: it lies on it, stops falling, and friction slows it sliding along
                 Vector3 p = _chain[i];
-                if (!SurfaceBelow(p + Vector3.up * 0.6f, 0.6f + width + 0.05f, out float groundY)) continue;
-                float floor = groundY + width * 0.6f;
-                if (p.y >= floor) continue;
-                p.y = floor;
-                _chain[i] = p;
-                // on the floor it stops falling (no bounce), and friction slows it sliding along
-                Vector3 prev = _chainPrev[i];
-                _chainPrev[i] = new Vector3(Mathf.Lerp(prev.x, p.x, 0.25f), p.y, Mathf.Lerp(prev.z, p.z, 0.25f));
+                if (SurfaceBelow(p + Vector3.up * 0.6f, 0.6f + width + 0.05f, out float groundY))
+                {
+                    float floor = groundY + width * 0.6f;
+                    if (p.y < floor)
+                    {
+                        p.y = floor;
+                        _chain[i] = p;
+                        Vector3 prev = _chainPrev[i];
+                        _chainPrev[i] = new Vector3(Mathf.Lerp(prev.x, p.x, 0.25f), p.y, Mathf.Lerp(prev.z, p.z, 0.25f));
+                    }
+                }
+
+                Vector3 v = Vector3.ClampMagnitude(_chain[i] - _chainPrev[i], maxStep);
+                _chainPrev[i] = _chain[i] - v;
             }
         }
 
