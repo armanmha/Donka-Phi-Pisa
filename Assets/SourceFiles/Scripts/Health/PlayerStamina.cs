@@ -47,6 +47,14 @@ namespace DonkaPhiPisa.Health
         /// <summary>Something else using stamina right now, compared with sprinting (1 = as fast). E.g. climbing a rope. 0 = nothing.</summary>
         [HideInInspector] public float ExtraDrain;
 
+        /// <summary>Uses up a chunk of stamina at once (0..1), e.g. slamming into a wall on a rope.</summary>
+        public void Spend(float amount)
+        {
+            Stamina = Mathf.Max(0f, Stamina - amount);
+            _lastSprintTime = Time.time;
+            if (Stamina <= 0f) Winded = true;
+        }
+
         private FirstPersonController _controller;
         private InventoryHUD _hud;
         private float _lastSprintTime = -100f;

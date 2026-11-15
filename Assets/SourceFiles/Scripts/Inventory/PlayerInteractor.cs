@@ -257,6 +257,14 @@ namespace DonkaPhiPisa.Inventory
         public void CmdRopeTie(NetworkIdentity target, Vector3 point) => DonkaPhiPisa.Items.PledgeRope.ServerTie(_inventory, target, point);
 
         /// <summary>Untie the rope you're on that's closest to you; it goes back in your inventory.</summary>
+        /// <summary>Grab (on) or let go of a hanging rope to climb it. One climber per rope; the server decides.</summary>
+        [Command]
+        public void CmdRopeClimb(NetworkIdentity rope, bool on)
+        {
+            if (rope != null && rope.TryGetComponent(out DonkaPhiPisa.Items.PledgeRope r))
+                r.ServerSetClimber(GetComponentInParent<NetworkIdentity>(), on);
+        }
+
         [Command]
         public void CmdRopeUntie() => DonkaPhiPisa.Items.PledgeRope.ServerUntieNearest(GetComponentInParent<NetworkIdentity>());
 

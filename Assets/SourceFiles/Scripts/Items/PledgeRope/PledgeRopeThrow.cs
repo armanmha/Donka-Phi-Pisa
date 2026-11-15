@@ -11,8 +11,8 @@ namespace DonkaPhiPisa.Items
     /// The rope pays out from the thrower's hand to the coil as it flies (a PledgeRope from the thrower to the coil,
     /// so it drapes over and wraps round whatever it crosses). Once the coil comes to rest, it either:
     ///   - CATCHES: it landed on top of something high enough (a ledge, a wall top, a roof), or the rope went over
-    ///     something high (a beam, a branch) with the coil hanging down the other side. The rope then hangs from there
-    ///     down to where it was thrown from, fixed at the top, for anyone to climb (PledgeRope.ServerLatch). Loud thunk.
+    ///     something high (a beam, a branch) with the coil hanging down the other side. The rope is then fixed at the top
+    ///     and hangs (and swings) from the edge it goes over, for anyone to climb (PledgeRope.ServerLatch). Loud thunk.
     ///   - MISSES: anything else. It's reeled back into the thrower's inventory.
     /// The rope's length is also how far it can go: past it, the line yanks the coil back.
     /// </summary>
@@ -82,7 +82,7 @@ namespace DonkaPhiPisa.Items
             Vector3 coil = _body != null ? _body.worldCenterOfMass : transform.position;
 
             // caught on top of something high: a ledge, a wall top, a roof
-            if (_restNormal.y > 0.7f && coil.y - feet.y >= MinCatchHeight) { Catch(coil, feet); return; }
+            if (_restNormal.y > 0.7f && coil.y - feet.y >= MinCatchHeight) { Catch(coil, feet, false); return; }
 
             // went over something high (a beam, a branch) and hangs down the other side: it catches on that
             int highest = -1;
@@ -91,17 +91,15 @@ namespace DonkaPhiPisa.Items
             if (highest >= 0)
             {
                 Vector3 top = _rope.BendAt(highest);
-                if (top.y - feet.y >= MinCatchHeight && coil.y < top.y - 0.4f) { Catch(top, feet); return; }
+                if (top.y - feet.y >= MinCatchHeight && coil.y < top.y - 0.4f) { Catch(top, feet, true); return; }
             }
 
             Miss();
         }
 
-        private void Catch(Vector3 top, Vector3 feet)
+        private void Catch(Vector3 top, Vector3 feet, bool overBeam)
         {
-            // the bottom end lies on the ground where it was thrown from
-            Vector3 bottom = feet + Vector3.up * 0.05f;
-            _rope.ServerLatch(top, bottom);
+            _rope.ServerLatch(top, feet + Vector3.up * 0.05f, overBeam);
             NoiseEvents.ServerMake(top, 14f, _thrower != null ? _thrower.gameObject : null); // the thunk carries
             Message("The rope caught! Press E on it to climb.");
             NetworkServer.Destroy(gameObject); // the coil is now the hanging rope

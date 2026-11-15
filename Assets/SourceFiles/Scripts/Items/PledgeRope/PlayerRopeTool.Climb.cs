@@ -6,34 +6,42 @@ namespace DonkaPhiPisa.Items
 {
     /// <summary>
     /// Climbing a hanging Pledge Rope (one that was thrown up and caught on a ledge or over a beam). Local player only.
-    ///   - Look at the rope within reach and press E to grab it: you hang off it facing the wall, hands on the rope.
-    ///   - W climbs up, S slides down, along the rope's path (round the edge it goes over). You can look around but not walk.
-    ///   - Climbing up uses stamina, and so does just hanging there, a little. Run out and you slowly slide down.
-    ///   - Space lets go (a small hop off the wall). Reaching the bottom or the ground lets go too.
+    ///   - Look at the rope within reach and press E to grab it (one climber at a time).
+    ///   - The rope swings, and you swing with it: grabbing it on the run sets it swinging, every pull up makes it
+    ///     sway, and A/D swings it on purpose. It bounces off walls; hitting one hard costs stamina, very hard knocks you off.
+    ///   - W climbs up, S slides down. Climbing is slow and tiring, and slower still while the rope swings.
+    ///     Climbing up uses a lot of stamina, just hanging on uses some. Run out and you slowly slide down.
+    ///   - Space lets go. Reaching the end of the rope or the ground lets go too.
     ///   - At the top you pull yourself up onto the ledge, if there's room to stand; otherwise you stay at the top.
     ///   - Getting scared, hit or knocked down (anything that locks your controls or ragdolls you) knocks you off.
-    /// It uses the controller's riding mode (no walking or gravity, looking still works) and moves the body itself;
-    /// the body's position is synced like normal walking, so everyone sees you climb.
+    /// It uses the controller's riding mode (no walking or gravity, looking still works) and moves the body itself, so
+    /// everyone sees you swing; the rope itself (PledgeRope) does the swinging.
     /// </summary>
     public partial class PlayerRopeTool
     {
         [Header("Climbing")]
         [Tooltip("How far away you can grab a hanging rope (m).")]
         public float grabReach = 2.6f;
-        [Tooltip("Climbing up (m/s).")]
-        public float climbUpSpeed = 1.6f;
+        [Tooltip("Climbing up (m/s), when the rope is still.")]
+        public float climbUpSpeed = 0.9f;
         [Tooltip("Sliding down (m/s).")]
-        public float climbDownSpeed = 2.6f;
+        public float climbDownSpeed = 2f;
         [Tooltip("Sliding down with no stamina left (m/s).")]
-        public float tiredSlideSpeed = 0.5f;
-        [Tooltip("Stamina use climbing up, compared with sprinting (1 = the same).")]
-        public float climbStaminaUse = 1.3f;
+        public float tiredSlideSpeed = 0.6f;
+        [Tooltip("Stamina use climbing up, compared with sprinting (1 = the same). A full bar climbs about 3 m.")]
+        public float climbStaminaUse = 2.4f;
         [Tooltip("Stamina use just hanging on, compared with sprinting.")]
-        public float hangStaminaUse = 0.25f;
-        [Tooltip("How far below your hands your feet are (m).")]
-        public float handHeight = 1.35f;
-        [Tooltip("How far from the rope your body hangs (m), so you don't press into the wall.")]
-        public float wallGap = 0.32f;
+        public float hangStaminaUse = 0.5f;
+        [Tooltip("How much a swinging rope slows you down (per m/s of swing).")]
+        public float swingSlowdown = 0.6f;
+        [Tooltip("How hard A/D swings the rope (m/s²).")]
+        public float swingPush = 5f;
+        [Tooltip("Every pull up makes the rope sway this much (m/s), left and right in turn.")]
+        public float pullSway = 0.45f;
+        [Tooltip("Swinging into a wall faster than this (m/s) costs stamina...")]
+        public float slamTired = 2f;
+        [Tooltip("...and faster than this knocks you off.")]
+        public float slamKnockOff = 4.5f;
         [Tooltip("Seconds to pull yourself up onto the ledge at the top.")]
         public float mantleTime = 0.5f;
 
@@ -41,8 +49,9 @@ namespace DonkaPhiPisa.Items
 
         private PledgeRope _climbTarget;   // the hanging rope we're looking at
         private PledgeRope _climbing;      // the rope we're on
-        private float _along;              // how far up the rope our hands are (m from its bottom)
-        private Vector3 _away;             // which way our body hangs off the rope (flat, away from the wall)
+        private float _climbedSincePull;   // for the sway each pull adds
+        private int _pullSide = 1;
+        private float _climbStartedAt;
         private bool _mantling;
         private Vector3 _mantleFrom, _mantleTo;
         private float _mantleT;
@@ -63,7 +72,7 @@ namespace DonkaPhiPisa.Items
             float best = float.MaxValue;
             foreach (PledgeRope rope in PledgeRope.All)
             {
-                if (!rope.Climbable) continue;
+                if (!rope.Climbable || (rope.climber != null && rope.climber != _me)) continue; // someone's already on it
                 if (rope.RayNear(ray, grabReach, 0.3f, out _, out float distance) && distance < best)
                 {
                     best = distance;
@@ -77,7 +86,8 @@ namespace DonkaPhiPisa.Items
         {
             Vector3 me = PledgeRope.PlayerAttach(_me);
             foreach (PledgeRope rope in PledgeRope.All)
-                if (rope.hanging && Mathf.Min(Vector3.Distance(me, rope.PositionA), Vector3.Distance(me, rope.PositionB)) < 2f) return true;
+                if (rope.hanging && rope.climber == null &&
+                    Mathf.Min(Vector3.Distance(me, rope.PositionA), Vector3.Distance(me, rope.PositionB)) < 2f) return true;
             return false;
         }
 
@@ -87,81 +97,94 @@ namespace DonkaPhiPisa.Items
             _climbing = _climbTarget;
             _climbTarget = null;
 
-            // grab the rope where it's nearest our hands
-            Vector3 hands = transform.position + Vector3.up * handHeight;
-            _along = Mathf.Clamp(_climbing.ClosestAlong(hands), 0.1f, TopAlong(_climbing));
-            Vector3 grip = _climbing.PointAlong(_along);
-            _away = Flat(transform.position - grip);
-            if (_away.sqrMagnitude < 0.01f && _interactor.AimCamera != null) _away = -Flat(_interactor.AimCamera.transform.forward);
-            if (_away.sqrMagnitude < 0.01f) _away = -transform.forward;
-            _away.Normalize();
+            // grab it where our hands are; running into it sets it swinging
+            Vector3 hands = transform.position + Vector3.up * PledgeRope.ClimbHandHeight;
+            _climbing.LocalClimbBegin(hands, _cc.velocity);
+            _interactor.CmdRopeClimb(_climbing.netIdentity, true);
 
+            _climbedSincePull = 0f;
+            _climbStartedAt = Time.time;
             _mantling = false;
             if (_fpc != null) _fpc.IsRiding = true; // no walking or gravity; looking around still works
         }
 
         private void UpdateClimb()
         {
-            // knocked off: the rope's gone, scared or hazed (controls locked), ragdolled, dead
-            bool knockedOff = _climbing == null || !_climbing.Climbable || (_fpc != null && _fpc.InputLocked) ||
+            // knocked off: the rope's gone, someone else got it first, scared or hazed (controls locked), ragdolled, dead
+            bool taken = _climbing != null && _climbing.climber != null && _climbing.climber != _me && Time.time - _climbStartedAt > 0.5f;
+            bool knockedOff = _climbing == null || !_climbing.Climbable || taken || (_fpc != null && _fpc.InputLocked) ||
                               (_ragdoll != null && _ragdoll.IsRagdolled) || (!_mantling && (_cc == null || !_cc.enabled));
             if (knockedOff) { StopClimb(false); return; }
 
             Drain(0f);
             if (_mantling) { UpdateMantle(); return; }
-            if (PauseMenu.IsOpen || Keybinds.Blocked) { Drain(hangStaminaUse); return; }
 
-            if (Keybinds.Pressed(GameAction.Jump)) { StopClimb(true); return; }
-
-            bool up = Keybinds.Held(GameAction.MoveForward), down = Keybinds.Held(GameAction.MoveBack);
-            bool tired = _stamina != null && _stamina.Winded;
             float dt = Time.deltaTime;
+            bool typing = PauseMenu.IsOpen || Keybinds.Blocked;
+            if (!typing && Keybinds.Pressed(GameAction.Jump)) { StopClimb(true); return; }
 
-            if (down) _along -= climbDownSpeed * dt;
-            else if (up && !tired) { _along += climbUpSpeed * dt; Drain(climbStaminaUse); }
-            else if (tired) _along -= tiredSlideSpeed * dt;   // arms give out
+            bool up = !typing && Keybinds.Held(GameAction.MoveForward);
+            bool down = !typing && Keybinds.Held(GameAction.MoveBack);
+            float side = typing ? 0f : (Keybinds.Held(GameAction.MoveRight) ? 1f : 0f) - (Keybinds.Held(GameAction.MoveLeft) ? 1f : 0f);
+            bool tired = _stamina != null && _stamina.Winded;
+
+            Camera cam = _interactor.AimCamera;
+            Vector3 right = cam != null ? Flat(cam.transform.right).normalized : transform.right;
+
+            // up and down the rope: slow and tiring, slower the more it swings
+            float hold = 1f / (1f + swingSlowdown * _climbing.SwingSpeed);
+            float distance = _climbing.LocalClimbDistance;
+            if (down) distance += climbDownSpeed * dt;
+            else if (up && !tired)
+            {
+                float climbed = climbUpSpeed * hold * dt;
+                distance -= climbed;
+                Drain(climbStaminaUse);
+                // every pull sways the rope, left and right in turn
+                _climbedSincePull += climbed;
+                if (_climbedSincePull >= 0.4f)
+                {
+                    _climbedSincePull = 0f;
+                    _pullSide = -_pullSide;
+                    _climbing.LocalClimbKick(right * (_pullSide * pullSway));
+                }
+            }
+            else if (tired) distance += tiredSlideSpeed * dt; // arms give out
             else Drain(hangStaminaUse);                        // just hanging on
 
+            // A/D: swing it
+            if (side != 0f) { _climbing.LocalClimbPush(right * (side * swingPush)); Drain(hangStaminaUse); }
+
+            // swinging into a wall
+            float slam = _climbing.TakeSlam();
+            if (slam > slamKnockOff) { StopClimb(false); return; }
+            if (slam > slamTired && _stamina != null) _stamina.Spend(0.15f);
+
             // the top: pull yourself up onto the ledge
-            float top = TopAlong(_climbing);
-            if (_along >= top)
+            if (distance <= 0.35f)
             {
-                _along = top;
+                distance = 0.35f;
                 if (Time.time >= _noRoomUntil && TryMantle()) return;
             }
+            _climbing.LocalClimbDistance = distance;
 
-            // the bottom: let go
-            if (_along <= 0.05f || (down && OnGround())) { StopClimb(false); return; }
+            // off the end of the rope, or down on the ground: let go
+            if (distance >= _climbing.hangLength - 0.05f || (down && OnGround())) { StopClimb(false); return; }
 
-            // hands on the rope, body hanging just off it
-            Vector3 grip = _climbing.PointAlong(_along);
-            Vector3 target = grip - Vector3.up * handHeight + _away * wallGap;
-            _cc.Move((target - transform.position) * (1f - Mathf.Exp(-18f * dt)));
-        }
-
-        /// <summary>How far up the rope you can climb: to the edge it goes over (then you pull yourself up), or near its top.</summary>
-        private static float TopAlong(PledgeRope rope)
-        {
-            int n = rope.View.Count;
-            float total = rope.PathLength(rope.PositionA, rope.PositionB);
-            if (n > 0)
-            {
-                // the last bit runs flat over the top of the ledge to where it's tied: stop at the edge
-                Vector3 edge = rope.BendAt(n - 1);
-                Vector3 lastBit = rope.PositionB - edge;
-                if (lastBit.sqrMagnitude > 0.0001f && Mathf.Abs(lastBit.normalized.y) < 0.6f)
-                    return Mathf.Max(0.1f, rope.ClosestAlong(edge));
-            }
-            return Mathf.Max(0.1f, total - 0.2f);
+            // hands on the rope where it's swung to, body hanging below them
+            Vector3 target = _climbing.LocalHands - Vector3.up * PledgeRope.ClimbHandHeight;
+            _cc.Move((target - transform.position) * (1f - Mathf.Exp(-25f * dt)));
         }
 
         private bool TryMantle()
         {
-            // onto the ledge: a step past the edge, toward where the rope is tied
+            // onto the ledge: a step past the edge, toward where the rope is tied (or the way we're facing, off a beam)
+            Vector3 edge = _climbing.HangPivot;
             int n = _climbing.View.Count;
-            Vector3 edge = n > 0 ? _climbing.BendAt(n - 1) : _climbing.PositionB;
-            Vector3 onto = Flat(_climbing.PositionB - edge);
-            if (onto.sqrMagnitude < 0.01f) onto = -_away;
+            Vector3 next = n > 1 ? _climbing.BendAt(1) : _climbing.PositionB;
+            Vector3 onto = Flat(next - edge);
+            if (onto.sqrMagnitude < 0.01f && _interactor.AimCamera != null) onto = Flat(_interactor.AimCamera.transform.forward);
+            if (onto.sqrMagnitude < 0.01f) onto = transform.forward;
             onto.Normalize();
 
             Vector3 probe = edge + onto * 0.5f + Vector3.up * 1.2f;
@@ -182,7 +205,7 @@ namespace DonkaPhiPisa.Items
             _mantleFrom = transform.position;
             _mantleTo = floor.point + Vector3.up * 0.02f;
             _cc.enabled = false; // moved by hand for the pull-up (over the edge without catching on it)
-            Drain(climbStaminaUse);
+            if (_stamina != null) _stamina.Spend(0.1f);
             return true;
         }
 
@@ -200,6 +223,11 @@ namespace DonkaPhiPisa.Items
 
         private void StopClimb(bool jumpOff)
         {
+            if (_climbing != null)
+            {
+                _climbing.LocalClimbEnd();
+                if (_climbing.netIdentity != null) _interactor.CmdRopeClimb(_climbing.netIdentity, false);
+            }
             _climbing = null;
             _mantling = false;
             if (_cc != null && !_cc.enabled && (_ragdoll == null || !_ragdoll.IsRagdolled)) _cc.enabled = true;
@@ -208,13 +236,12 @@ namespace DonkaPhiPisa.Items
                 _fpc.IsRiding = false;
                 if (jumpOff) _fpc.VerticalVelocity = 3.5f;
             }
-            if (jumpOff && _cc != null && _cc.enabled) _cc.Move(_away * 0.3f); // a little hop off the wall
             if (_stamina != null) _stamina.ExtraDrain = 0f;
         }
 
         private void Drain(float use)
         {
-            if (_stamina != null) _stamina.ExtraDrain = use;
+            if (_stamina != null) _stamina.ExtraDrain = Mathf.Max(use, use > 0f ? _stamina.ExtraDrain : 0f);
         }
 
         private bool OnGround() =>
@@ -233,6 +260,7 @@ namespace DonkaPhiPisa.Items
                 HudTheme.Prompts(Screen.width / 2f, Screen.height * 0.72f, 30f, TextAnchor.MiddleCenter,
                     Keybinds.KeyName(GameAction.MoveForward), "Climb",
                     Keybinds.KeyName(GameAction.MoveBack), "Down",
+                    Keybinds.KeyName(GameAction.MoveLeft) + "/" + Keybinds.KeyName(GameAction.MoveRight), "Swing",
                     Keybinds.KeyName(GameAction.Jump), "Let go");
                 return true;
             }

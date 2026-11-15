@@ -75,6 +75,14 @@ namespace DonkaPhiPisa.Items
         [Tooltip("Slows the object along the rope so it doesn't bounce like a rubber band.")]
         public float objectDamping = 6f;
 
+        [Header("Hanging rope (thrown and caught)")]
+        [Tooltip("How quickly a swing dies down on its own (per second). Lower = it keeps swinging longer.")]
+        public float swingDamping = 0.35f;
+        [Tooltip("How quickly it dies down while nobody's on it.")]
+        public float idleDamping = 1.2f;
+        [Tooltip("How much of its speed it keeps when it swings into a wall (0 = stops dead, 1 = bounces right back).")]
+        [Range(0f, 1f)] public float wallBounce = 0.3f;
+
         [Header("Debug")]
         [Tooltip("Draws the rope's bends in the Scene view (yellow = a bend, cyan = the straight pieces) and lists them in the Inspector's debug text.")]
         public bool showBends;
@@ -102,6 +110,13 @@ namespace DonkaPhiPisa.Items
         [SyncVar] public Vector3 anchorA;
         /// <summary>Thrown with G (still flying to its coil, or hanging): the coil is the rope, so it's never given back twice.</summary>
         [SyncVar] public bool thrown;
+        /// <summary>hanging: how much rope hangs down from the edge it goes over (the rest lies on the ground).</summary>
+        [SyncVar] public float hangLength;
+        /// <summary>hanging: who's climbing it (one at a time), or null.</summary>
+        [SyncVar] public NetworkIdentity climber;
+
+        /// <summary>How far above a climber's feet their hands are on the rope (m).</summary>
+        public const float ClimbHandHeight = 1.35f;
         /// <summary>Where the rope bends around things, in order from end A to end B (the server decides). Use <see cref="BendAt"/> for where one is now.</summary>
         public readonly SyncList<RopeBend> bends = new SyncList<RopeBend>();
 
@@ -109,7 +124,7 @@ namespace DonkaPhiPisa.Items
         private readonly List<RopeBend> _localBends = new List<RopeBend>();
 
         /// <summary>The bends this game goes by: the synced ones on the server/host, its own on a client.</summary>
-        public IList<RopeBend> View => isServer ? (IList<RopeBend>)bends : _localBends;
+        public IList<RopeBend> View => isServer || hanging ? (IList<RopeBend>)bends : _localBends; // a hanging rope's bends don't move: everyone uses the synced ones
 
         public override void OnStartClient()
         {
@@ -148,7 +163,7 @@ namespace DonkaPhiPisa.Items
         public NetworkIdentity Other(NetworkIdentity me) => endA == me ? endB : endA;
 
         /// <summary>Where end A attaches right now.</summary>
-        public Vector3 PositionA => hanging ? anchorA : PlayerAttach(endA);
+        public Vector3 PositionA => hanging ? HangEnd : PlayerAttach(endA);
 
         /// <summary>Can players climb it? A hanging rope (thrown up and caught at the top).</summary>
         public bool Climbable => hanging;
@@ -264,6 +279,7 @@ namespace DonkaPhiPisa.Items
         {
             if (_line == null || (!hanging && endA == null)) { if (_line != null) _line.enabled = false; return; }
             _line.enabled = true;
+            if (hanging) { SimulateHang(Time.deltaTime); DrawHanging(); return; }
 
             Vector3 a = PositionA, b = PositionB;
             Wrap(a, b); // every frame, from what this game sees, so it bends onto a corner the moment it touches it
@@ -344,6 +360,7 @@ namespace DonkaPhiPisa.Items
             float d = Vector3.Distance(a, b);
             if (!hanging && d > length * breakFactor && d > length + 6f) { ServerUntie(this, endA); return; }
 
+            if (hanging) return; // nobody's tied to it: nothing to pull
             float stretch = PathLength(a, b) - length;
             if (stretch <= 0f) return;
 
@@ -765,12 +782,30 @@ namespace DonkaPhiPisa.Items
         }
 
         /// <summary>
-        /// Server: a thrown rope caught. It now hangs from <paramref name="top"/> (a ledge, or the beam it went over) down to
-        /// <paramref name="bottom"/>, tied to nobody, for anyone to climb.
+        /// Server: a thrown rope caught. It's now fixed at <paramref name="top"/> (on a ledge, or the beam it went over)
+        /// and hangs down from the edge it goes over, tied to nobody, for anyone to climb. Whatever's left of its length
+        /// dangles (and piles up on the ground if it's longer than the drop). <paramref name="overBeam"/>: it caught
+        /// by going over something (it hangs straight from there).
         /// </summary>
         [Server]
-        public void ServerLatch(Vector3 top, Vector3 bottom)
+        public void ServerLatch(Vector3 top, Vector3 bottom, bool overBeam)
         {
+            Vector3 thrower = PositionA;
+            // keep only the bends from the top down to the edge it goes over; below that it hangs free
+            if (overBeam) bends.Clear();
+            else
+            {
+                int edge = -1;
+                for (int i = bends.Count - 1; i >= 0; i--)
+                {
+                    Vector3 here = BendAt(i), below = i > 0 ? BendAt(i - 1) : thrower;
+                    Vector3 down = below - here;
+                    if (down.sqrMagnitude > 0.0001f && down.normalized.y < -0.5f) { edge = i; break; }
+                }
+                if (edge < 0) bends.Clear();
+                else for (int i = edge - 1; i >= 0; i--) bends.RemoveAt(i);
+            }
+
             hanging = true;
             anchorA = bottom;
             endA = null;
@@ -778,7 +813,188 @@ namespace DonkaPhiPisa.Items
             endBWasSet = false;
             anchor = top;
             _hasPrev = false;
-            length = PathLength(bottom, top) + 0.3f;
+
+            // the rope that isn't lying over the ledge hangs down
+            float over = 0f;
+            Vector3 last = bends.Count > 0 ? BendAt(0) : top;
+            for (int i = 1; i < bends.Count; i++) { over += Vector3.Distance(last, BendAt(i)); last = BendAt(i); }
+            if (bends.Count > 0) over += Vector3.Distance(last, top);
+            hangLength = Mathf.Clamp(length - over, 0.5f, 12f);
+            _hangInit = false;
+        }
+
+        /// <summary>Server: <paramref name="player"/> grabs (<paramref name="on"/>) or lets go of this rope. One climber at a time.</summary>
+        [Server]
+        public void ServerSetClimber(NetworkIdentity player, bool on)
+        {
+            if (!hanging || player == null) return;
+            if (on && (climber == null || climber == player)) climber = player;
+            else if (!on && climber == player) climber = null;
+        }
+
+        // =====================================================================
+        // Hanging and swinging (every game)
+        // =====================================================================
+        //
+        // The part below the edge is a pendulum: a weight on a line from the edge (the pivot), with gravity, a little
+        // air drag and walls it bounces off. With nobody on it, the weight is the rope itself (halfway down). The player
+        // climbing it moves their own copy (their hands are the weight, so it swings with them); everyone else draws the
+        // rope through that climber's hands, wherever their body is.
+
+        private Vector3 _bob, _bobVelocity;
+        private bool _hangInit;
+        private bool _localClimbing;
+        private float _localClimbDistance;
+        private Vector3 _push;
+        private float _slam;
+
+        /// <summary>hanging: the point it hangs from (the edge it goes over, or the beam).</summary>
+        public Vector3 HangPivot => View.Count > 0 ? BendAt(0) : PositionB;
+
+        /// <summary>hanging: which way it hangs from the pivot right now.</summary>
+        public Vector3 HangDirection
+        {
+            get
+            {
+                Vector3 d = _bob - HangPivot;
+                return _hangInit && d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.down;
+            }
+        }
+
+        /// <summary>hanging: the loose end.</summary>
+        public Vector3 HangEnd => HangPivot + HangDirection * hangLength;
+
+        /// <summary>The local climber's hands (the swinging weight) while they're on it.</summary>
+        public Vector3 LocalHands => _bob;
+
+        /// <summary>How fast it's swinging (m/s at the weight).</summary>
+        public float SwingSpeed => _bobVelocity.magnitude;
+
+        /// <summary>Local player grabbed it with their hands at <paramref name="hands"/>, moving at <paramref name="velocity"/> (a running grab swings it).</summary>
+        public void LocalClimbBegin(Vector3 hands, Vector3 velocity)
+        {
+            Vector3 pivot = HangPivot;
+            _localClimbing = true;
+            _localClimbDistance = Mathf.Clamp(Vector3.Distance(pivot, hands), 0.3f, Mathf.Max(0.3f, hangLength));
+            Vector3 dir = hands - pivot;
+            _bob = pivot + (dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.down) * _localClimbDistance;
+            _bobVelocity = velocity;
+            _hangInit = true;
+        }
+
+        public void LocalClimbEnd() => _localClimbing = false;
+
+        /// <summary>How far below the pivot the local climber's hands are (m). Climbing up makes it smaller.</summary>
+        public float LocalClimbDistance
+        {
+            get => _localClimbDistance;
+            set => _localClimbDistance = Mathf.Clamp(value, 0.2f, Mathf.Max(0.3f, hangLength));
+        }
+
+        /// <summary>Push the swing this frame (an acceleration, m/s²): the climber swinging their legs.</summary>
+        public void LocalClimbPush(Vector3 acceleration) => _push += acceleration;
+
+        /// <summary>A sudden shove to the swing (m/s): a pull on the rope.</summary>
+        public void LocalClimbKick(Vector3 velocityChange) => _bobVelocity += velocityChange;
+
+        /// <summary>How hard it last hit a wall (m/s), then forgets it.</summary>
+        public float TakeSlam() { float s = _slam; _slam = 0f; return s; }
+
+        private static Vector3 ClimberHands(NetworkIdentity player)
+        {
+            var fpc = player.GetComponentInChildren<FirstPersonController>(true);
+            Transform body = fpc != null ? fpc.transform : player.transform;
+            return body.position + Vector3.up * ClimbHandHeight;
+        }
+
+        private void SimulateHang(float dt)
+        {
+            Vector3 pivot = HangPivot;
+
+            // someone else is climbing it: it goes through their hands
+            if (climber != null && !_localClimbing)
+            {
+                Vector3 hands = ClimberHands(climber);
+                _bobVelocity = _hangInit ? (hands - _bob) / Mathf.Max(dt, 0.0001f) : Vector3.zero;
+                _bob = hands;
+                _hangInit = true;
+                return;
+            }
+
+            float lengthNow = _localClimbing ? _localClimbDistance : Mathf.Max(0.3f, hangLength * 0.5f);
+            if (!_hangInit) { _bob = pivot + Vector3.down * lengthNow; _bobVelocity = Vector3.zero; _hangInit = true; }
+            float damping = _localClimbing ? swingDamping : idleDamping;
+
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.01f), 1, 8);
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                _bobVelocity += (Physics.gravity + _push) * h;
+                _bobVelocity *= Mathf.Clamp01(1f - damping * h);
+                Vector3 next = _bob + _bobVelocity * h;
+
+                // on its line: the length stays, and any speed along the line goes
+                Vector3 dir = next - pivot;
+                dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.down;
+                next = pivot + dir * lengthNow;
+                _bobVelocity -= Vector3.Dot(_bobVelocity, dir) * dir;
+
+                // swung into a wall: stop at it and bounce off a little
+                if (Blocked(pivot, next, 0f, out RaycastHit wall))
+                {
+                    Vector3 outside = wall.point + wall.normal * 0.15f;
+                    Vector3 d2 = outside - pivot;
+                    next = pivot + (d2.sqrMagnitude > 1e-6f ? d2.normalized : dir) * lengthNow;
+                    float into = -Vector3.Dot(_bobVelocity, wall.normal);
+                    if (into > 0f)
+                    {
+                        _slam = Mathf.Max(_slam, into);
+                        _bobVelocity += wall.normal * into * (1f + wallBounce);
+                    }
+                }
+                _bob = next;
+            }
+            _push = Vector3.zero;
+        }
+
+        private void DrawHanging()
+        {
+            _draw.Clear();
+            // over the ledge: from where it's tied, through the edge bends (fixed, straight)
+            _draw.Add(PositionB);
+            for (int i = View.Count - 1; i >= 0; i--) _draw.Add(BendAt(i));
+            Vector3 pivot = HangPivot;
+            if (View.Count == 0) { /* hangs right from where it's tied */ }
+
+            // down from the edge: through the climber's hands if someone's on it, the rest hangs straight down from there
+            bool held = _localClimbing || climber != null;
+            Vector3 hands = _localClimbing ? _bob : climber != null ? ClimberHands(climber) : Vector3.zero;
+            if (held)
+            {
+                AddStraight(pivot, hands);
+                float rest = Mathf.Max(0f, hangLength - Vector3.Distance(pivot, hands));
+                AddStraight(hands, hands + Vector3.down * rest);
+            }
+            else AddStraight(pivot, HangEnd);
+
+            _line.positionCount = _draw.Count;
+            for (int i = 0; i < _draw.Count; i++) _line.SetPosition(i, _draw[i]);
+        }
+
+        /// <summary>Adds a straight run of rope (after the point already added), lying on the ground where it reaches it.</summary>
+        private void AddStraight(Vector3 from, Vector3 to)
+        {
+            float d = Vector3.Distance(from, to);
+            int steps = Mathf.Clamp(Mathf.RoundToInt(d / 0.25f), 1, segments);
+            float topY = Mathf.Max(from.y, to.y) + 0.05f;
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector3 p = Vector3.Lerp(from, to, i / (float)steps);
+                // too long for the drop: the end piles up on the floor instead of going through it
+                Vector3 above = new Vector3(p.x, topY, p.z);
+                if (SurfaceBelow(above, topY - p.y + width, out float groundY)) p.y = Mathf.Max(p.y, groundY + width * 0.6f);
+                _draw.Add(p);
+            }
         }
 
         // =====================================================================
