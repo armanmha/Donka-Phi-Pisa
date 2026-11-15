@@ -21,8 +21,11 @@ namespace DonkaPhiPisa.Items
     ///     teammate while they drag you back. Two players pulling opposite ways is a tug-of-war.
     ///   - EVERY game draws the rope (sagging when slack, straight when taut, lying on the ground when it touches it).
     ///   - The rope WRAPS around walls, corners and trees instead of going through them: the server adds a bend where
-    ///     it catches on something and takes it away once the way is clear again (see Wrapping). The bends are synced,
-    ///     its length is measured along them, and each end is pulled toward its nearest bend, not straight at the other end.
+    ///     it catches on something and takes it away once the way is clear again (see Wrapping). Every game also works out
+    ///     the wrapping itself, every frame, for the rope it draws and the pull on its own player, so the rope bends onto
+    ///     a corner the moment it touches it instead of a network trip later. The server's bends are synced: they pull
+    ///     objects, and start the rope off for players who join late. The rope's length is measured along the bends,
+    ///     and each end is pulled toward its nearest bend, not straight at the other end.
     ///
     /// The link object is spawned from Resources/PledgeRope/PledgeRopeLink (Tools > Donka Phi Pisa > Items > Pledge Rope).
     /// </summary>
@@ -50,7 +53,7 @@ namespace DonkaPhiPisa.Items
 
         [Header("Wrapping around things")]
         [Tooltip("How far from a corner the rope bends (m). A bit more than the rope's thickness, so it doesn't clip.")]
-        public float wrapOffset = 0.05f;
+        public float wrapOffset = 0.03f;
         [Tooltip("A bend comes off once a sphere this thick (m) fits between its neighbours. Smaller than Wrap Offset, so it doesn't flicker on and off.")]
         public float unwrapRadius = 0.02f;
         [Tooltip("At most this many bends (a rope wound round and round a tree stops wrapping after this).")]
@@ -84,6 +87,20 @@ namespace DonkaPhiPisa.Items
         [SyncVar] public float length = 6f;
         /// <summary>Where the rope bends around things, in order from end A to end B (the server decides). Use <see cref="BendAt"/> for where one is now.</summary>
         public readonly SyncList<RopeBend> bends = new SyncList<RopeBend>();
+
+        // a client's own bends, worked out every frame from what it sees (the server and host use the synced ones)
+        private readonly List<RopeBend> _localBends = new List<RopeBend>();
+
+        /// <summary>The bends this game goes by: the synced ones on the server/host, its own on a client.</summary>
+        public IList<RopeBend> View => isServer ? (IList<RopeBend>)bends : _localBends;
+
+        public override void OnStartClient()
+        {
+            // a client starts from the server's bends (joined while the rope was already wrapped round things)
+            if (isServer) return;
+            _localBends.Clear();
+            foreach (RopeBend b in bends) _localBends.Add(b);
+        }
 
         /// <summary>Every tied rope in the game (on every client and the server).</summary>
         public static readonly List<PledgeRope> All = new List<PledgeRope>();
@@ -133,7 +150,7 @@ namespace DonkaPhiPisa.Items
         /// <summary>Where bend <paramref name="i"/> is right now (bends on moving things move with them).</summary>
         public Vector3 BendAt(int i)
         {
-            RopeBend b = bends[i];
+            RopeBend b = View[i];
             if (b.netId == 0) return b.point;
             return TryFind(b.netId, out NetworkIdentity owner) ? owner.transform.TransformPoint(b.point) : b.point;
         }
@@ -148,8 +165,9 @@ namespace DonkaPhiPisa.Items
         /// <summary>The next point along the rope from <paramref name="me"/>'s end: the nearest bend, or the other end. A pull goes this way.</summary>
         public Vector3 NeighborOf(NetworkIdentity me)
         {
-            if (me == endA) return bends.Count > 0 ? BendAt(0) : PositionB;
-            return bends.Count > 0 ? BendAt(bends.Count - 1) : PositionA;
+            int n = View.Count;
+            if (me == endA) return n > 0 ? BendAt(0) : PositionB;
+            return n > 0 ? BendAt(n - 1) : PositionA;
         }
 
         /// <summary>How long the rope is between its ends right now, measured along its bends.</summary>
@@ -157,7 +175,7 @@ namespace DonkaPhiPisa.Items
         {
             float total = 0f;
             Vector3 last = a;
-            for (int i = 0; i < bends.Count; i++) { Vector3 p = BendAt(i); total += Vector3.Distance(last, p); last = p; }
+            for (int i = 0; i < View.Count; i++) { Vector3 p = BendAt(i); total += Vector3.Distance(last, p); last = p; }
             return total + Vector3.Distance(last, b);
         }
 
@@ -205,7 +223,7 @@ namespace DonkaPhiPisa.Items
             _line.useWorldSpace = true;
             _line.widthMultiplier = width;
             _line.numCapVertices = 2;
-            _line.numCornerVertices = 2;
+            _line.numCornerVertices = 5; // rounded where it bends round a corner
             _line.textureMode = LineTextureMode.Tile;
             _line.textureScale = new Vector2(1f / (width * 6f), 1f); // one twist of the rope texture every ~20 cm
             _line.generateLightingData = true;
@@ -228,17 +246,19 @@ namespace DonkaPhiPisa.Items
             _line.enabled = true;
 
             Vector3 a = PositionA, b = PositionB;
+            Wrap(a, b); // every frame, from what this game sees, so it bends onto a corner the moment it touches it
             float total = PathLength(a, b);
             _slack = Mathf.SmoothDamp(_slack, Mathf.Max(0f, length - total), ref _slackVelocity, 0.25f);
 
             // each straight stretch between bends sags with its share of the slack:
             // a parabola as long as that piece of rope (sag ≈ sqrt(3·d·slack/8)); a taut rope is straight
             _draw.Clear();
-            int pieces = bends.Count + 1;
+            int bendCount = View.Count;
+            int pieces = bendCount + 1;
             Vector3 from = a;
             for (int k = 0; k < pieces; k++)
             {
-                Vector3 to = k < bends.Count ? BendAt(k) : b;
+                Vector3 to = k < bendCount ? BendAt(k) : b;
                 float d = Vector3.Distance(from, to);
                 float slack = total > 0.001f ? _slack * d / total : 0f;
                 float sag = Mathf.Sqrt(3f * Mathf.Max(d, 0.3f) * slack / 8f);
@@ -303,13 +323,11 @@ namespace DonkaPhiPisa.Items
             float d = Vector3.Distance(a, b);
             if (d > length * breakFactor && d > length + 6f) { ServerUntie(this, endA); return; }
 
-            ServerWrap(a, b);
-
             float stretch = PathLength(a, b) - length;
             if (stretch <= 0f) return;
 
             // a player yanks a loose object toward them (toward the nearest bend, if the rope goes round something)
-            Vector3 towardA = (bends.Count > 0 ? BendAt(bends.Count - 1) : a) - b;
+            Vector3 towardA = (bends.Count > 0 ? BendAt(bends.Count - 1) : a) - b; // on the server View is the synced bends
             if (endB != null && !IsPlayer(endB) && endB.TryGetComponent(out Rigidbody body) && !body.isKinematic && towardA.sqrMagnitude > 0.0001f)
             {
                 Vector3 dir = towardA.normalized;
@@ -328,10 +346,11 @@ namespace DonkaPhiPisa.Items
         }
 
         // =====================================================================
-        // Wrapping (server)
+        // Wrapping
         // =====================================================================
         //
-        // The rope is a chain of straight pieces: end A, the bends, end B. Each tick:
+        // Runs every frame on every game (on its own bends, see View).
+        // The rope is a chain of straight pieces: end A, the bends, end B. Each frame:
         //  1. Unwrap: a bend whose two neighbours can see each other again (a thin sphere fits between them) comes off,
         //     and so does one on an object that's gone.
         //  2. Wrap: a piece that now goes through something gets a new bend.
@@ -347,9 +366,10 @@ namespace DonkaPhiPisa.Items
         private readonly List<Vector3> _now = new List<Vector3>();
         private readonly List<Vector3> _was = new List<Vector3>();
 
-        [Server]
-        private void ServerWrap(Vector3 a, Vector3 b)
+        /// <summary>Updates this game's bends (<see cref="View"/>) for the ends at <paramref name="a"/> and <paramref name="b"/>.</summary>
+        private void Wrap(Vector3 a, Vector3 b)
         {
+            IList<RopeBend> bends = View;
             if (!_hasPrev) { _prevA = a; _prevB = b; _hasPrev = true; }
 
             // 1. unwrap, from either end inward
@@ -451,7 +471,7 @@ namespace DonkaPhiPisa.Items
 
             // only if nothing else is in the way. Still touching this same object is fine: the next pass adds a second
             // bend for its other corner (a box pushed into the rope ends up with one at each corner)
-            return BlockedOnlyBy(p, bend, c) && BlockedOnlyBy(bend, q, c) && !c.bounds.Contains(bend);
+            return BlockedOnlyBy(p, bend, c) && BlockedOnlyBy(bend, q, c);
         }
 
         private bool BlockedOnlyBy(Vector3 from, Vector3 to, Collider allowed) =>
