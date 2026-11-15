@@ -80,9 +80,17 @@ namespace DonkaPhiPisa.Items.EditorTools
                 AssetDatabase.CreateAsset(item, assetPath);
             }
             item.maxStack = 1;
-            item.description = "A coil of rope. Hold it and left-click a teammate, an object or a tree to tie it. Hold E to untie.";
+            item.description = "A coil of rope. Left-click a teammate, an object or a tree to tie it. Hold G to throw it up onto a ledge or over a beam, then E to climb it. Hold E to untie.";
             item.weight = 1.5f;
-            item.throwable = false;
+            // hold G to throw it up (with the arc and landing ring); it may catch on a ledge (PledgeRopeThrow)
+            item.throwable = true;
+            item.minThrowSpeed = 5f;
+            item.maxThrowSpeed = 12f;
+            item.chargeTime = 0.8f;
+            item.throwArc = 0.35f;
+            item.throwSpin = 2f;
+            item.throwVerb = "Throw";
+            item.showLandingMarker = true;
             item.consumable = false;
             item.worldPrefab = BuildWorldPrefab(item, material);
             EditorUtility.SetDirty(item);

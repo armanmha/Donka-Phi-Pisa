@@ -95,6 +95,13 @@ namespace DonkaPhiPisa.Items
         [SyncVar] public Vector3 anchor;
         [SyncVar] public bool endBWasSet; // tells "fixed point" apart from "the object it was tied to is gone"
         [SyncVar] public float length = 6f;
+        /// <summary>A thrown rope that caught on a ledge or over a beam: fixed at the top (end B, a world point) and hanging down to
+        /// <see cref="anchorA"/> at the bottom, tied to nobody. Anyone can climb it.</summary>
+        [SyncVar] public bool hanging;
+        /// <summary>hanging: the bottom end, lying on the ground where it was thrown from.</summary>
+        [SyncVar] public Vector3 anchorA;
+        /// <summary>Thrown with G (still flying to its coil, or hanging): the coil is the rope, so it's never given back twice.</summary>
+        [SyncVar] public bool thrown;
         /// <summary>Where the rope bends around things, in order from end A to end B (the server decides). Use <see cref="BendAt"/> for where one is now.</summary>
         public readonly SyncList<RopeBend> bends = new SyncList<RopeBend>();
 
@@ -141,7 +148,10 @@ namespace DonkaPhiPisa.Items
         public NetworkIdentity Other(NetworkIdentity me) => endA == me ? endB : endA;
 
         /// <summary>Where end A attaches right now.</summary>
-        public Vector3 PositionA => PlayerAttach(endA);
+        public Vector3 PositionA => hanging ? anchorA : PlayerAttach(endA);
+
+        /// <summary>Can players climb it? A hanging rope (thrown up and caught at the top).</summary>
+        public bool Climbable => hanging;
 
         /// <summary>Where end B attaches right now.</summary>
         public Vector3 PositionB
@@ -252,7 +262,7 @@ namespace DonkaPhiPisa.Items
 
         private void LateUpdate()
         {
-            if (_line == null || endA == null) { if (_line != null) _line.enabled = false; return; }
+            if (_line == null || (!hanging && endA == null)) { if (_line != null) _line.enabled = false; return; }
             _line.enabled = true;
 
             Vector3 a = PositionA, b = PositionB;
@@ -327,11 +337,12 @@ namespace DonkaPhiPisa.Items
             if (!isServer) return;
 
             // an end disappeared (left the game, the object was picked up or destroyed): the rope falls off
-            if (endA == null || endBWasSet && endB == null) { ServerUntie(this, endA); return; }
+            if (!hanging && endA == null) { ServerUntie(this, null); return; }
+            if (endBWasSet && endB == null) { ServerUntie(this, endA, giveBack: !thrown); return; } // a thrown coil picked up mid-air is already the rope
 
             Vector3 a = PositionA, b = PositionB;
             float d = Vector3.Distance(a, b);
-            if (d > length * breakFactor && d > length + 6f) { ServerUntie(this, endA); return; }
+            if (!hanging && d > length * breakFactor && d > length + 6f) { ServerUntie(this, endA); return; }
 
             float stretch = PathLength(a, b) - length;
             if (stretch <= 0f) return;
@@ -351,7 +362,7 @@ namespace DonkaPhiPisa.Items
             if (creakRange > 0f && stretch > 0.25f && Time.time >= _nextCreak)
             {
                 _nextCreak = Time.time + 1.5f;
-                NoiseEvents.ServerMake((a + b) * 0.5f, creakRange, endA.gameObject);
+                NoiseEvents.ServerMake((a + b) * 0.5f, creakRange, endA != null ? endA.gameObject : null);
             }
         }
 
@@ -703,11 +714,14 @@ namespace DonkaPhiPisa.Items
         /// (or falls at their feet if it's full, or where the rope was if nobody is left).
         /// </summary>
         [Server]
-        public static void ServerUntie(PledgeRope rope, NetworkIdentity giveTo)
+        public static void ServerUntie(PledgeRope rope, NetworkIdentity giveTo, bool giveBack = true)
         {
             if (rope == null || !rope.isServer) return;
             Vector3 dropAt = giveTo != null ? PlayerAttach(giveTo) : rope.endB == null ? rope.anchor : rope.PositionB;
+            // a thrown rope still flying to its coil: the coil IS the rope, so only the line goes (the coil stays a pickup)
+            bool coilStillThere = rope.thrown && rope.endB != null && rope.endB.GetComponent<WorldItem>() != null;
             NetworkServer.Destroy(rope.gameObject);
+            if (!giveBack || coilStillThere) return;
 
             ItemData item = ItemDatabase.Get(ItemId);
             if (item == null) return;
@@ -737,9 +751,117 @@ namespace DonkaPhiPisa.Items
                 float d = Vector3.Distance(me, other == null ? r.anchor : r.PositionOf(other));
                 if (d < bestD) { bestD = d; best = r; }
             }
+            // not tied to anything: a hanging rope whose top or bottom is right next to them (take a climbing rope back down)
+            if (best == null)
+                foreach (PledgeRope r in All)
+                {
+                    if (!r.hanging) continue;
+                    float d = Mathf.Min(Vector3.Distance(me, r.PositionA), Vector3.Distance(me, r.PositionB));
+                    if (d < 2.2f && d < bestD) { bestD = d; best = r; }
+                }
             if (best == null) return false;
             ServerUntie(best, player);
             return true;
+        }
+
+        /// <summary>
+        /// Server: a thrown rope caught. It now hangs from <paramref name="top"/> (a ledge, or the beam it went over) down to
+        /// <paramref name="bottom"/>, tied to nobody, for anyone to climb.
+        /// </summary>
+        [Server]
+        public void ServerLatch(Vector3 top, Vector3 bottom)
+        {
+            hanging = true;
+            anchorA = bottom;
+            endA = null;
+            endB = null;
+            endBWasSet = false;
+            anchor = top;
+            _hasPrev = false;
+            length = PathLength(bottom, top) + 0.3f;
+        }
+
+        // =====================================================================
+        // Along the rope (for climbing): distance s runs from end A (the bottom of a hanging rope) to end B (the top)
+        // =====================================================================
+
+        /// <summary>The point <paramref name="s"/> metres along the rope from end A.</summary>
+        public Vector3 PointAlong(float s)
+        {
+            Vector3 last = PositionA;
+            int n = View.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                Vector3 next = i < n ? BendAt(i) : PositionB;
+                float d = Vector3.Distance(last, next);
+                if (s <= d || i == n) return d > 0.0001f ? Vector3.Lerp(last, next, Mathf.Clamp01(s / d)) : next;
+                s -= d;
+                last = next;
+            }
+            return PositionB;
+        }
+
+        /// <summary>The direction of the rope at <paramref name="s"/> (toward end B).</summary>
+        public Vector3 DirectionAlong(float s)
+        {
+            Vector3 here = PointAlong(s), ahead = PointAlong(s + 0.1f);
+            return (ahead - here).sqrMagnitude > 1e-6f ? (ahead - here).normalized : Vector3.up;
+        }
+
+        /// <summary>How far along the rope (from end A) the point nearest <paramref name="p"/> is.</summary>
+        public float ClosestAlong(Vector3 p)
+        {
+            Vector3 last = PositionA;
+            float walked = 0f, best = 0f, bestD = float.MaxValue;
+            int n = View.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                Vector3 next = i < n ? BendAt(i) : PositionB;
+                float d = Vector3.Distance(last, next);
+                Vector3 c = ClosestOnSegment(last, next, p);
+                float dist = (c - p).sqrMagnitude;
+                if (dist < bestD) { bestD = dist; best = walked + Vector3.Distance(last, c); }
+                walked += d;
+                last = next;
+            }
+            return best;
+        }
+
+        /// <summary>Is the rope within <paramref name="radius"/> of the ray (up to <paramref name="reach"/> along it)? Where along the rope.</summary>
+        public bool RayNear(Ray ray, float reach, float radius, out float along, out float rayDistance)
+        {
+            along = 0f; rayDistance = float.MaxValue;
+            Vector3 last = PositionA;
+            float walked = 0f, bestD = radius * radius;
+            bool found = false;
+            Vector3 rayEnd = ray.origin + ray.direction * reach;
+            int n = View.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                Vector3 next = i < n ? BendAt(i) : PositionB;
+                ClosestBetweenSegments(ray.origin, rayEnd, last, next, out float tRay, out float tRope);
+                Vector3 onRay = Vector3.Lerp(ray.origin, rayEnd, tRay), onRope = Vector3.Lerp(last, next, tRope);
+                float dist = (onRay - onRope).sqrMagnitude;
+                if (dist < bestD) { bestD = dist; found = true; along = walked + Vector3.Distance(last, onRope); rayDistance = tRay * reach; }
+                walked += Vector3.Distance(last, next);
+                last = next;
+            }
+            return found;
+        }
+
+        private static void ClosestBetweenSegments(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2, out float s, out float t)
+        {
+            Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+            float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2), f = Vector3.Dot(d2, r);
+            if (a < 1e-8f && e < 1e-8f) { s = t = 0f; return; }
+            if (a < 1e-8f) { s = 0f; t = Mathf.Clamp01(f / e); return; }
+            float c = Vector3.Dot(d1, r);
+            if (e < 1e-8f) { t = 0f; s = Mathf.Clamp01(-c / a); return; }
+            float b = Vector3.Dot(d1, d2), denom = a * e - b * b;
+            s = denom > 1e-8f ? Mathf.Clamp01((b * f - c * e) / denom) : 0f;
+            t = (b * s + f) / e;
+            if (t < 0f) { t = 0f; s = Mathf.Clamp01(-c / a); }
+            else if (t > 1f) { t = 1f; s = Mathf.Clamp01((b - c) / a); }
         }
 
         // =====================================================================

@@ -241,6 +241,8 @@ namespace DonkaPhiPisa.Inventory
 
             // items that react to being thrown (the TP roll unrolls where it lands)
             foreach (IThrownItem reacts in thrown.GetComponents<IThrownItem>()) reacts.ServerOnThrown(gameObject);
+            // a thrown Pledge Rope pays out from your hand and may catch on a ledge (see PledgeRopeThrow)
+            if (item.itemId == DonkaPhiPisa.Items.PledgeRope.ItemId) DonkaPhiPisa.Items.PledgeRopeThrow.ServerOnThrown(thrown, gameObject);
         }
 
         [Header("Physics drop")]

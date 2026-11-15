@@ -44,6 +44,9 @@ namespace DonkaPhiPisa.Health
 
         public bool CanSprint => !Winded && Stamina > 0f;
 
+        /// <summary>Something else using stamina right now, compared with sprinting (1 = as fast). E.g. climbing a rope. 0 = nothing.</summary>
+        [HideInInspector] public float ExtraDrain;
+
         private FirstPersonController _controller;
         private InventoryHUD _hud;
         private float _lastSprintTime = -100f;
@@ -61,9 +64,10 @@ namespace DonkaPhiPisa.Health
             if (!_controller.isLocalPlayer) return;
             float dt = Time.deltaTime;
 
-            if (_controller.enabled && _controller.IsSprinting) // not while dead (the controller is switched off)
+            bool sprinting = _controller.enabled && _controller.IsSprinting; // not while dead (the controller is switched off)
+            if (sprinting || ExtraDrain > 0f)
             {
-                Stamina = Mathf.Max(0f, Stamina - dt / sprintSeconds);
+                Stamina = Mathf.Max(0f, Stamina - dt / sprintSeconds * (sprinting ? Mathf.Max(1f, ExtraDrain) : ExtraDrain));
                 _lastSprintTime = Time.time;
                 if (Stamina <= 0f && !Winded)
                 {

@@ -18,10 +18,12 @@ namespace DonkaPhiPisa.Items
     ///     A teammate takes half the stretch and you take half (so you drag each other: walk away and you're
     ///     slowed, they're pulled along; pull opposite ways and it's a tug-of-war). Tied to a tree or post,
     ///     you take all of it (a tether you can hang from). Dead or knocked down, the rope drags your ragdoll.
+    ///   - A hanging rope (thrown up with G and caught): press E on it to climb (PlayerRopeTool.Climb.cs).
+    ///     Hold E next to its top or bottom (not looking at it) to take it down.
     /// Nothing here is networked except the tie/untie commands: each player moves only their own body.
     /// </summary>
     [AddComponentMenu("")] // added by PlayerInteractor
-    public class PlayerRopeTool : MonoBehaviour
+    public partial class PlayerRopeTool : MonoBehaviour
     {
         public float reach = 3f;
         [Tooltip("Seconds to hold E to untie.")]
@@ -58,6 +60,7 @@ namespace DonkaPhiPisa.Items
             _me = GetComponentInParent<NetworkIdentity>();
             _root = _me != null ? _me.transform : transform.root;
             _ragdoll = _root.GetComponentInChildren<PlayerRagdoll>(true);
+            _stamina = GetComponent<DonkaPhiPisa.Health.PlayerStamina>();
         }
 
         private bool OnARope
@@ -80,6 +83,7 @@ namespace DonkaPhiPisa.Items
         private void Update()
         {
             if (_interactor == null || !_interactor.isLocalPlayer) return;
+            if (_climbing != null) { UpdateClimb(); return; }
 
             // remember when we got tied, to show the "Hold E  Untie" hint for a few seconds
             bool onRope = OnARope;
@@ -90,8 +94,13 @@ namespace DonkaPhiPisa.Items
             if (_tiePrompt != null && InputAllowed && LeftClick())
                 _interactor.CmdRopeTie(_tieTarget, _tiePoint);
 
-            // hold E to untie (only when E isn't picking something up)
-            bool canUntie = onRope && _interactor.CurrentTarget == null && InputAllowed;
+            // E on a hanging rope: climb it
+            FindClimbTarget();
+            if (_climbTarget != null && InputAllowed && Keybinds.Pressed(GameAction.Interact)) { StartClimb(); return; }
+
+            // hold E to untie (only when E isn't picking something up or grabbing a rope): a rope you're tied to,
+            // or a hanging rope whose top or bottom you're standing next to
+            bool canUntie = (onRope || NearHangingEnd()) && _interactor.CurrentTarget == null && _climbTarget == null && InputAllowed;
             if (canUntie && Keybinds.Held(GameAction.Interact))
             {
                 if (_untieHeld < 0f) _untieHeld = 0f;
@@ -163,6 +172,7 @@ namespace DonkaPhiPisa.Items
         private void LateUpdate()
         {
             if (_interactor == null || !_interactor.isLocalPlayer || _me == null) return;
+            if (_climbing != null) return; // climbing moves the body itself
             if (_ragdoll != null && _ragdoll.IsRagdolled) return; // FixedUpdate drags the body instead
             if (_cc == null || !_cc.enabled || (_fpc != null && _fpc.IsRiding)) return;
 
@@ -217,6 +227,7 @@ namespace DonkaPhiPisa.Items
         {
             if (_interactor == null || !_interactor.isLocalPlayer || PauseMenu.IsOpen) return;
             float s = HudTheme.Scale;
+            if (DrawClimbPrompts(s)) return;
             // under the E prompt if there is one (e.g. looking at an item while holding the rope)
             float y = Screen.height / 2f + (string.IsNullOrEmpty(_interactor.CurrentPrompt) ? 26f : 64f) * s;
 
