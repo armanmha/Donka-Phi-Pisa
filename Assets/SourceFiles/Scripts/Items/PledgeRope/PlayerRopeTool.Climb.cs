@@ -28,10 +28,10 @@ namespace DonkaPhiPisa.Items
         public float climbDownSpeed = 2f;
         [Tooltip("Sliding down with no stamina left (m/s).")]
         public float tiredSlideSpeed = 0.6f;
-        [Tooltip("Stamina use climbing up, compared with sprinting (1 = the same). A full bar climbs about 3 m.")]
-        public float climbStaminaUse = 2.4f;
+        [Tooltip("Stamina use climbing up, compared with sprinting (1 = the same). A full bar climbs about 6 m.")]
+        public float climbStaminaUse = 1.2f;
         [Tooltip("Stamina use just hanging on, compared with sprinting.")]
-        public float hangStaminaUse = 0.5f;
+        public float hangStaminaUse = 0.2f;
         [Tooltip("How much a swinging rope slows you down (per m/s of swing).")]
         public float swingSlowdown = 0.6f;
         [Tooltip("How hard A/D swings the rope (m/s²).")]
@@ -158,7 +158,7 @@ namespace DonkaPhiPisa.Items
             // swinging into a wall
             float slam = _climbing.TakeSlam();
             if (slam > slamKnockOff) { StopClimb(false); return; }
-            if (slam > slamTired && _stamina != null) _stamina.Spend(0.15f);
+            if (slam > slamTired && _stamina != null) _stamina.Spend(0.08f);
 
             // the top: pull yourself up onto the ledge
             if (distance <= 0.35f)
@@ -205,7 +205,7 @@ namespace DonkaPhiPisa.Items
             _mantleFrom = transform.position;
             _mantleTo = floor.point + Vector3.up * 0.02f;
             _cc.enabled = false; // moved by hand for the pull-up (over the edge without catching on it)
-            if (_stamina != null) _stamina.Spend(0.1f);
+            if (_stamina != null) _stamina.Spend(0.05f);
             return true;
         }
 

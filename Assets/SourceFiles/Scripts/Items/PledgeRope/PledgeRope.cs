@@ -282,6 +282,8 @@ namespace DonkaPhiPisa.Items
             if (hanging) { SimulateHang(Time.deltaTime); DrawHanging(); return; }
 
             Vector3 a = PositionA, b = PositionB;
+            _lastFreeA = a;
+            _hasLastFreeA = true;
             Wrap(a, b); // every frame, from what this game sees, so it bends onto a corner the moment it touches it
             float total = PathLength(a, b);
             _slack = Mathf.SmoothDamp(_slack, HangingSlack(Mathf.Max(0f, length - total), View.Count), ref _slackVelocity, 0.25f);
@@ -843,6 +845,9 @@ namespace DonkaPhiPisa.Items
 
         private Vector3 _bob, _bobVelocity;
         private bool _hangInit;
+        private float _freeLength;   // how much of it actually hangs: as far as the ground below the edge (the rest lies on the floor)
+        private Vector3 _lastFreeA;  // where end A was the last frame before it caught (the thrower), so it falls from there
+        private bool _hasLastFreeA;
         private bool _localClimbing;
         private float _localClimbDistance;
         private Vector3 _push;
@@ -861,8 +866,11 @@ namespace DonkaPhiPisa.Items
             }
         }
 
-        /// <summary>hanging: the loose end.</summary>
-        public Vector3 HangEnd => HangPivot + HangDirection * hangLength;
+        /// <summary>hanging: how much of it hangs in the air (down to the ground below the edge; the rest lies on the floor).</summary>
+        public float FreeLength => _freeLength > 0f ? _freeLength : hangLength;
+
+        /// <summary>hanging: the bottom of the part that hangs (on the ground, if the rope reaches it).</summary>
+        public Vector3 HangEnd => HangPivot + HangDirection * FreeLength;
 
         /// <summary>The local climber's hands (the swinging weight) while they're on it.</summary>
         public Vector3 LocalHands => _bob;
@@ -907,9 +915,22 @@ namespace DonkaPhiPisa.Items
             return body.position + Vector3.up * ClimbHandHeight;
         }
 
+        private static Vector3 FlatDir(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.zero;
+        }
+
         private void SimulateHang(float dt)
         {
             Vector3 pivot = HangPivot;
+
+            // it can only hang as far as the ground under the edge; any more rope than that lies on the floor
+            Vector3 sideways = FlatDir(_hangInit ? _bob - pivot : _lastFreeA - pivot);
+            Vector3 probe = pivot + sideways * 0.1f; // just off the edge, so it doesn't find the top of the ledge itself
+            _freeLength = SurfaceBelow(probe, hangLength + 0.5f, out float groundY)
+                ? Mathf.Clamp(probe.y - groundY - 0.05f, 0.3f, hangLength)
+                : hangLength;
 
             // someone else is climbing it: it goes through their hands
             if (climber != null && !_localClimbing)
@@ -921,8 +942,21 @@ namespace DonkaPhiPisa.Items
                 return;
             }
 
-            float lengthNow = _localClimbing ? _localClimbDistance : Mathf.Max(0.3f, hangLength * 0.5f);
-            if (!_hangInit) { _bob = pivot + Vector3.down * lengthNow; _bobVelocity = Vector3.zero; _hangInit = true; }
+            float lengthNow = _localClimbing ? _localClimbDistance : Mathf.Max(0.3f, _freeLength * 0.5f); // with nobody on it, its weight is halfway down
+            if (!_hangInit)
+            {
+                // it just caught: it starts where the rope already was (angled down toward whoever threw it) and swings
+                // down from there under gravity, instead of jumping to hanging straight down
+                Vector3 start = Vector3.down;
+                if (_hasLastFreeA)
+                {
+                    Vector3 toThrower = _lastFreeA - pivot;
+                    if (toThrower.sqrMagnitude > 0.01f) start = toThrower.normalized;
+                }
+                _bob = pivot + start * lengthNow;
+                _bobVelocity = Vector3.zero;
+                _hangInit = true;
+            }
             float damping = _localClimbing ? swingDamping : idleDamping;
 
             int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.01f), 1, 8);
@@ -957,28 +991,98 @@ namespace DonkaPhiPisa.Items
             _push = Vector3.zero;
         }
 
+        // What you see of a hanging rope is a chain of short links (about 25 cm each) hanging from the edge: gravity,
+        // a little drag, links that keep their length, the floor (the end piles up and slides to a stop) and walls (it
+        // drapes against them). It bends and flops like rope instead of moving as one stiff line, and goes through
+        // the climber's hands when someone's on it. The swing that moves the climber is the pendulum above; the chain
+        // is only how it looks, so every game can run its own.
+        private Vector3[] _chain, _chainPrev;
+        private bool _chainInit;
+
         private void DrawHanging()
         {
             _draw.Clear();
             // over the ledge: from where it's tied, through the edge bends (fixed, straight)
             _draw.Add(PositionB);
             for (int i = View.Count - 1; i >= 0; i--) _draw.Add(BendAt(i));
-            Vector3 pivot = HangPivot;
-            if (View.Count == 0) { /* hangs right from where it's tied */ }
 
-            // down from the edge: through the climber's hands if someone's on it, the rest hangs straight down from there
-            bool held = _localClimbing || climber != null;
-            Vector3 hands = _localClimbing ? _bob : climber != null ? ClimberHands(climber) : Vector3.zero;
-            if (held)
-            {
-                AddStraight(pivot, hands);
-                float rest = Mathf.Max(0f, hangLength - Vector3.Distance(pivot, hands));
-                AddStraight(hands, hands + Vector3.down * rest);
-            }
-            else AddStraight(pivot, HangEnd);
+            StepChain(Time.deltaTime);
+            for (int i = 1; i < _chain.Length; i++) _draw.Add(_chain[i]); // [0] is the edge, already added
 
             _line.positionCount = _draw.Count;
             for (int i = 0; i < _draw.Count; i++) _line.SetPosition(i, _draw[i]);
+        }
+
+        private void StepChain(float dt)
+        {
+            Vector3 pivot = HangPivot;
+            int links = Mathf.Clamp(Mathf.RoundToInt(hangLength / 0.25f), 8, 48);
+            float link = hangLength / links;
+
+            if (!_chainInit || _chain == null || _chain.Length != links + 1)
+            {
+                // it just caught: lay it out the way the rope already was (from the edge toward whoever threw it),
+                // then let it fall from there
+                Vector3 dir = Vector3.down;
+                if (_hasLastFreeA && (_lastFreeA - pivot).sqrMagnitude > 0.01f) dir = (_lastFreeA - pivot).normalized;
+                _chain = new Vector3[links + 1];
+                _chainPrev = new Vector3[links + 1];
+                for (int i = 0; i <= links; i++) _chain[i] = _chainPrev[i] = pivot + dir * (link * i);
+                _chainInit = true;
+            }
+
+            dt = Mathf.Min(dt, 1f / 30f); // a hitch in the frame rate shouldn't fling it
+            bool held = _localClimbing || climber != null;
+            Vector3 hands = _localClimbing ? _bob : climber != null ? ClimberHands(climber) : Vector3.zero;
+            int pin = held ? Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(pivot, hands) / link), 1, links) : -1;
+
+            // move: keep going the way it was going (a little slower: air), and fall
+            float keep = Mathf.Clamp01(1f - 1.2f * dt);
+            Vector3 fall = Physics.gravity * (dt * dt);
+            for (int i = 1; i <= links; i++)
+            {
+                Vector3 velocity = (_chain[i] - _chainPrev[i]) * keep;
+                _chainPrev[i] = _chain[i];
+                Vector3 next = _chain[i] + velocity + fall;
+                // don't swing through walls: stop against them
+                if (Blocked(_chain[i], next, 0f, out RaycastHit wall)) next = wall.point + wall.normal * width;
+                _chain[i] = next;
+            }
+
+            // links keep their length; the top is held at the edge, and at the climber's hands
+            for (int iteration = 0; iteration < 10; iteration++)
+            {
+                _chain[0] = pivot;
+                if (pin > 0) _chain[pin] = hands;
+                for (int i = 0; i < links; i++)
+                {
+                    Vector3 delta = _chain[i + 1] - _chain[i];
+                    float d = delta.magnitude;
+                    if (d < 1e-5f) continue;
+                    Vector3 fix = delta * ((d - link) / d);
+                    bool topFixed = i == 0 || i == pin, bottomFixed = i + 1 == pin;
+                    if (topFixed && bottomFixed) continue;
+                    if (topFixed) _chain[i + 1] -= fix;
+                    else if (bottomFixed) _chain[i] += fix;
+                    else { _chain[i] += fix * 0.5f; _chain[i + 1] -= fix * 0.5f; }
+                }
+            }
+            _chain[0] = pivot;
+            if (pin > 0) _chain[pin] = hands;
+
+            // the floor: links that reach it lie on it and slide to a stop
+            for (int i = 1; i <= links; i++)
+            {
+                Vector3 p = _chain[i];
+                if (!SurfaceBelow(p + Vector3.up * 0.6f, 0.6f + width + 0.05f, out float groundY)) continue;
+                float floor = groundY + width * 0.6f;
+                if (p.y >= floor) continue;
+                p.y = floor;
+                _chain[i] = p;
+                // on the floor it stops falling (no bounce), and friction slows it sliding along
+                Vector3 prev = _chainPrev[i];
+                _chainPrev[i] = new Vector3(Mathf.Lerp(prev.x, p.x, 0.25f), p.y, Mathf.Lerp(prev.z, p.z, 0.25f));
+            }
         }
 
         /// <summary>Adds a straight run of rope (after the point already added), lying on the ground where it reaches it.</summary>
@@ -1047,6 +1151,22 @@ namespace DonkaPhiPisa.Items
         public bool RayNear(Ray ray, float reach, float radius, out float along, out float rayDistance)
         {
             along = 0f; rayDistance = float.MaxValue;
+            if (hanging && _chainInit && _chain != null)
+            {
+                // the hanging part, link by link (where it actually is, bent and swinging)
+                Vector3 end = ray.origin + ray.direction * reach;
+                float best = radius * radius, walkedChain = 0f;
+                bool hit = false;
+                for (int i = 0; i < _chain.Length - 1; i++)
+                {
+                    ClosestBetweenSegments(ray.origin, end, _chain[i], _chain[i + 1], out float tRay, out float tRope);
+                    Vector3 onRay = Vector3.Lerp(ray.origin, end, tRay), onRope = Vector3.Lerp(_chain[i], _chain[i + 1], tRope);
+                    float dist = (onRay - onRope).sqrMagnitude;
+                    if (dist < best) { best = dist; hit = true; along = walkedChain; rayDistance = tRay * reach; }
+                    walkedChain += Vector3.Distance(_chain[i], _chain[i + 1]);
+                }
+                return hit;
+            }
             Vector3 last = PositionA;
             float walked = 0f, bestD = radius * radius;
             bool found = false;
