@@ -97,6 +97,12 @@ namespace DonkaPhiPisa.Items
         [Tooltip("A taut rope creaks: NPCs hear it this far away (m). 0 = silent.")]
         public float creakRange = 8f;
 
+        [Header("Hauling in (hold left-click on your rope)")]
+        [Tooltip("How fast a player hauls the rope in or lets it out (m/s).")]
+        public float reelSpeed = 1.2f;
+        [Tooltip("It can't be hauled in shorter than this (m).")]
+        public float minLength = 1.5f;
+
         // ---------------- synced state ----------------
 
         /// <summary>The player who tied it.</summary>
@@ -118,6 +124,11 @@ namespace DonkaPhiPisa.Items
         [SyncVar] public float hangLength;
         /// <summary>hanging: who's climbing it (one at a time), or null.</summary>
         [SyncVar] public NetworkIdentity climber;
+        /// <summary>Who's hauling it in (or letting it out) right now, or null. They brace: the rope doesn't drag them.</summary>
+        [SyncVar] public NetworkIdentity reeler;
+        /// <summary>1 = hauling in (shorter), -1 = letting out (longer, up to the length it was tied with).</summary>
+        [SyncVar] public sbyte reelDirection;
+        private float _fullLength; // server: the length it was tied with (it can be let back out to this)
 
         /// <summary>How far above a climber's feet their hands are on the rope (m).</summary>
         public const float ClimbHandHeight = 1.35f;
@@ -367,6 +378,19 @@ namespace DonkaPhiPisa.Items
             if (!hanging && d > length * breakFactor && d > length + 6f) { ServerUntie(this, endA); return; }
 
             if (hanging) return; // nobody's tied to it: nothing to pull
+
+            // someone hauling it in hand over hand (or letting it out): the rope gets shorter, so the other end comes to them
+            if (reeler != null)
+            {
+                if (!Involves(reeler)) { reeler = null; reelDirection = 0; }
+                else
+                {
+                    if (_fullLength <= 0f) _fullLength = Mathf.Max(length, defaultLength);
+                    float next = length - reelDirection * reelSpeed * Time.fixedDeltaTime;
+                    length = Mathf.Clamp(next, Mathf.Min(minLength, length), Mathf.Max(_fullLength, length));
+                }
+            }
+
             float stretch = PathLength(a, b) - length;
             if (stretch <= 0f) return;
 
@@ -827,6 +851,16 @@ namespace DonkaPhiPisa.Items
             if (bends.Count > 0) over += Vector3.Distance(last, top);
             hangLength = Mathf.Clamp(length - over, 0.5f, 12f);
             _hangInit = false;
+        }
+
+        /// <summary>Server: <paramref name="player"/> starts hauling the rope in (1), letting it out (-1), or stops (0).</summary>
+        [Server]
+        public void ServerReel(NetworkIdentity player, int direction)
+        {
+            if (player == null || !Involves(player)) return;
+            if (direction == 0) { if (reeler == player) { reeler = null; reelDirection = 0; } return; }
+            reeler = player;
+            reelDirection = (sbyte)Mathf.Clamp(direction, -1, 1);
         }
 
         /// <summary>Server: <paramref name="player"/> grabs (<paramref name="on"/>) or lets go of this rope. One climber at a time.</summary>

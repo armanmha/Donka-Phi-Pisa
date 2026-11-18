@@ -123,6 +123,7 @@ namespace DonkaPhiPisa.Items
             _wasOnRope = onRope;
 
             FindTieTarget();
+            UpdateReel(); // hold left-click on your own rope to haul it in (wins over tying a new one)
             if (_tiePrompt != null && InputAllowed && LeftClick())
                 _interactor.CmdRopeTie(_tieTarget, _tiePoint);
 
@@ -253,7 +254,13 @@ namespace DonkaPhiPisa.Items
                 NetworkIdentity other = rope.Other(_me);
                 float amount;
                 bool holdsUs = true; // false while we fall freely (the rope doesn't stop the fall)
-                if (other != null && PledgeRope.IsPlayer(other) && _ropeFalling)
+                if (rope == _reeling && _reelDirection > 0 && !_ropeFalling && rope.ShareFor(_me) < 0.99f)
+                {
+                    // hauling in a teammate or an object: we brace, so the shortening rope brings them to us, not us to
+                    // them (hauling in a rope tied to a tree or a post does pull us to it: that's the normal pull below)
+                    amount = Mathf.Max(0f, stretch - ropeGive) * pullingHoldBack * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
+                }
+                else if (other != null && PledgeRope.IsPlayer(other) && _ropeFalling)
                 {
                     // falling: gravity wins. We keep falling and they get dragged after us (their side does that);
                     // only once it's stretched well past its give does it start holding us up (they're holding on)
@@ -372,6 +379,7 @@ namespace DonkaPhiPisa.Items
             if (_interactor == null || !_interactor.isLocalPlayer || PauseMenu.IsOpen) return;
             float s = HudTheme.Scale;
             if (DrawClimbPrompts(s)) return;
+            if (DrawReelPrompts(s)) return;
             // under the E prompt if there is one (e.g. looking at an item while holding the rope)
             float y = Screen.height / 2f + (string.IsNullOrEmpty(_interactor.CurrentPrompt) ? 26f : 64f) * s;
 
