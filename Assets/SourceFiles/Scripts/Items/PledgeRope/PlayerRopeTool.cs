@@ -31,7 +31,7 @@ namespace DonkaPhiPisa.Items
         [Tooltip("How quickly a teammate's pull catches up (higher = stiffer rope, but more jitter online).")]
         public float pullRate = 22f;
         [Tooltip("Walking away from a teammate you're tied to (pulling them): how fast you still walk, compared with normal (1 = full speed).")]
-        [Range(0.1f, 1f)] public float pullingSpeed = 0.6f;
+        [Range(0.1f, 1f)] public float pullingSpeed = 0.75f;
         [Tooltip("Pulling: how much the rope holds you back once it's stretched past its give (0 = not at all, 1 = can't move).")]
         [Range(0f, 1f)] public float pullingHoldBack = 0.3f;
         [Tooltip("Between two players the rope gives this much (m) before it holds the puller back. Online, your teammate always shows up " +
@@ -39,6 +39,14 @@ namespace DonkaPhiPisa.Items
         public float ropeGive = 0.6f;
         [Tooltip("Not resisting (standing still, or walking toward them) while a teammate pulls: how much you get dragged (1 = right along with them).")]
         [Range(0f, 1f)] public float draggedAlong = 1f;
+        [Tooltip("Being dragged: when the rope snaps tight you get yanked this much further (m), on top of being pulled along.")]
+        public float dragYank = 0.25f;
+        [Tooltip("Being dragged: how hard your view jerks when the rope snaps tight (degrees).")]
+        public float dragYankKick = 7f;
+        [Tooltip("Being dragged: you stumble (a small lurch of the view) about this often (seconds)...")]
+        public float stumbleEvery = 0.5f;
+        [Tooltip("...this hard (degrees).")]
+        public float stumbleKick = 3f;
         [Tooltip("How hard the rope drags your ragdoll (per metre of stretch).")]
         public float ragdollPull = 30f;
 
@@ -56,6 +64,9 @@ namespace DonkaPhiPisa.Items
         private float _untieHeld = -1f;
         private bool _untieUsed;
         private bool _wasOnRope;
+        private float _lastDraggedAt = -100f;
+        private float _nextStumble;
+        private float _stumbleSide = 1f;
         private float _tiedAt = -100f;
 
         private readonly RaycastHit[] _hits = new RaycastHit[16];
@@ -204,7 +215,11 @@ namespace DonkaPhiPisa.Items
                         amount = away * (1f - pullingSpeed) * Time.deltaTime +
                                  Mathf.Max(0f, stretch - ropeGive) * pullingHoldBack * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
                     }
-                    else amount = stretch * draggedAlong; // not resisting: dragged right along
+                    else
+                    {
+                        amount = stretch * draggedAlong; // not resisting: dragged right along
+                        if (amount > 0.005f) amount += BeingDragged(dir);
+                    }
                 }
                 // a fixed point holds you right where the rope ends; anything else eases in
                 else amount = share >= 0.99f ? stretch : stretch * share * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
@@ -229,6 +244,31 @@ namespace DonkaPhiPisa.Items
                 float along = Vector3.Dot(hips.linearVelocity, dir);
                 hips.AddForce(dir * (ragdollPull * stretch - 4f * Mathf.Min(0f, along)), ForceMode.Acceleration);
             }
+        }
+
+        /// <summary>
+        /// Being dragged by a teammate this frame: a yank when the rope snaps tight (and an extra tug toward them), then
+        /// a stumble every so often while it keeps dragging you. Returns the extra distance to be pulled (m).
+        /// </summary>
+        private float BeingDragged(Vector3 dir)
+        {
+            float extra = 0f;
+            float side = Vector3.Dot(dir, transform.right) >= 0f ? 1f : -1f; // the pull comes from the right (+) or left (-)
+            // their position arrives in steps, so it isn't taut every single frame: only a real pause counts as slack
+            if (Time.time - _lastDraggedAt > 0.6f)
+            {
+                extra = dragYank;
+                DonkaPhiPisa.CameraEffects.CameraKick.Kick(new Vector3(dragYankKick, side * dragYankKick, -side * dragYankKick * 0.7f));
+                _nextStumble = Time.time + stumbleEvery;
+            }
+            else if (Time.time >= _nextStumble)
+            {
+                _stumbleSide = -_stumbleSide;
+                DonkaPhiPisa.CameraEffects.CameraKick.Kick(new Vector3(stumbleKick * 0.6f, side * stumbleKick * 0.5f, _stumbleSide * stumbleKick));
+                _nextStumble = Time.time + stumbleEvery * Random.Range(0.8f, 1.25f);
+            }
+            _lastDraggedAt = Time.time;
+            return extra;
         }
 
         /// <summary>
