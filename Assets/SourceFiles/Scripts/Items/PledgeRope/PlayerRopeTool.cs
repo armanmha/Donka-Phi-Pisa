@@ -31,7 +31,7 @@ namespace DonkaPhiPisa.Items
         [Tooltip("How quickly a teammate's pull catches up (higher = stiffer rope, but more jitter online).")]
         public float pullRate = 22f;
         [Tooltip("Walking away from a teammate you're tied to (pulling them): how fast you still walk, compared with normal (1 = full speed).")]
-        [Range(0.1f, 1f)] public float pullingSpeed = 0.75f;
+        [Range(0.1f, 1f)] public float pullingSpeed = 0.9f;
         [Tooltip("Pulling: how much the rope holds you back once it's stretched past its give (0 = not at all, 1 = can't move).")]
         [Range(0f, 1f)] public float pullingHoldBack = 0.3f;
         [Tooltip("Between two players the rope gives this much (m) before it holds the puller back. Online, your teammate always shows up " +
@@ -39,6 +39,8 @@ namespace DonkaPhiPisa.Items
         public float ropeGive = 0.6f;
         [Tooltip("Not resisting (standing still, or walking toward them) while a teammate pulls: how much you get dragged (1 = right along with them).")]
         [Range(0f, 1f)] public float draggedAlong = 1f;
+        [Tooltip("Being dragged: you're also hauled in toward the puller this fast (m/s), on top of keeping up with them, so you get dragged quicker.")]
+        public float dragCatchUp = 0.6f;
         [Tooltip("Being dragged: when the rope snaps tight you get yanked this much further (m), on top of being pulled along.")]
         public float dragYank = 0.25f;
         [Tooltip("Being dragged: how hard your view jerks when the rope snaps tight (degrees).")]
@@ -268,7 +270,7 @@ namespace DonkaPhiPisa.Items
                 _nextStumble = Time.time + stumbleEvery * Random.Range(0.8f, 1.25f);
             }
             _lastDraggedAt = Time.time;
-            return extra;
+            return extra + dragCatchUp * Time.deltaTime; // hauled in a little faster than they walk
         }
 
         /// <summary>
