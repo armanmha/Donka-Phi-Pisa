@@ -31,7 +31,7 @@ namespace DonkaPhiPisa.Items
         [Tooltip("How quickly a teammate's pull catches up (higher = stiffer rope, but more jitter online).")]
         public float pullRate = 22f;
         [Tooltip("Walking away from a teammate you're tied to (pulling them): how fast you still walk, compared with normal (1 = full speed).")]
-        [Range(0.1f, 1f)] public float pullingSpeed = 0.9f;
+        [Range(0.1f, 1f)] public float pullingSpeed = 1f;
         [Tooltip("Pulling: how much the rope holds you back once it's stretched past its give (0 = not at all, 1 = can't move).")]
         [Range(0f, 1f)] public float pullingHoldBack = 0.3f;
         [Tooltip("Between two players the rope gives this much (m) before it holds the puller back. Online, your teammate always shows up " +
@@ -40,7 +40,9 @@ namespace DonkaPhiPisa.Items
         [Tooltip("Not resisting (standing still, or walking toward them) while a teammate pulls: how much you get dragged (1 = right along with them).")]
         [Range(0f, 1f)] public float draggedAlong = 1f;
         [Tooltip("Being dragged: you're also hauled in toward the puller this fast (m/s), on top of keeping up with them, so you get dragged quicker.")]
-        public float dragCatchUp = 0.6f;
+        public float dragCatchUp = 2.5f;
+        [Tooltip("Being dragged: you're hauled in until you're this close behind the puller (m, measured along the rope).")]
+        public float dragHaulTo = 2.5f;
         [Tooltip("Being dragged: when the rope snaps tight you get yanked this much further (m), on top of being pulled along.")]
         public float dragYank = 0.25f;
         [Tooltip("Being dragged: how hard your view jerks when the rope snaps tight (degrees).")]
@@ -67,6 +69,8 @@ namespace DonkaPhiPisa.Items
         private bool _untieUsed;
         private bool _wasOnRope;
         private float _lastDraggedAt = -100f;
+        private float _hauledUntil = -100f; // being hauled in by a teammate who's walking off with us
+        private readonly System.Collections.Generic.Dictionary<PledgeRope, Vector3> _otherWas = new System.Collections.Generic.Dictionary<PledgeRope, Vector3>();
         private float _nextStumble;
         private float _stumbleSide = 1f;
         private float _tiedAt = -100f;
@@ -200,7 +204,34 @@ namespace DonkaPhiPisa.Items
 
             foreach (PledgeRope rope in PledgeRope.All)
             {
-                if (!rope.Involves(_me) || !Stretch(rope, out Vector3 dir, out float stretch)) continue;
+                if (!rope.Involves(_me)) continue;
+                bool taut = Stretch(rope, out Vector3 dir, out float stretch);
+
+                // how fast the other end is moving away from us (their position, frame to frame)
+                NetworkIdentity otherEnd = rope.Other(_me);
+                float leaving = 0f;
+                if (otherEnd != null && PledgeRope.IsPlayer(otherEnd))
+                {
+                    Vector3 now = rope.PositionOf(otherEnd);
+                    if (_otherWas.TryGetValue(rope, out Vector3 was) && Time.deltaTime > 0f)
+                        leaving = Mathf.Max(0f, Vector3.Dot((now - was) / Time.deltaTime, dir));
+                    _otherWas[rope] = now;
+                }
+
+                if (!taut)
+                {
+                    // slack, but a teammate is dragging us off: keep hauling us in, faster than they walk, until we're
+                    // close behind them. It lasts while they keep walking away (and stops if we walk off ourselves)
+                    if (leaving > 0.5f && Time.time < _hauledUntil) _hauledUntil = Time.time + 0.3f;
+                    if (dir != Vector3.zero && Time.time < _hauledUntil && PullingSpeed(dir) <= 0f)
+                    {
+                        // still far behind: reeled in fast; close behind them: just kept up with
+                        float speed = rope.length + stretch > dragHaulTo ? leaving + dragCatchUp : leaving;
+                        _cc.Move(dir * (speed * Time.deltaTime));
+                        _lastDraggedAt = Time.time; // still being dragged: no fresh yank when it goes taut again
+                    }
+                    continue;
+                }
 
                 float share = rope.ShareFor(_me);
                 // tied to a teammate: whoever is walking away from the rope is the one pulling. The rope only holds them
@@ -270,7 +301,8 @@ namespace DonkaPhiPisa.Items
                 _nextStumble = Time.time + stumbleEvery * Random.Range(0.8f, 1.25f);
             }
             _lastDraggedAt = Time.time;
-            return extra + dragCatchUp * Time.deltaTime; // hauled in a little faster than they walk
+            _hauledUntil = Time.time + 0.3f; // and keeps hauling us in while they walk off (see LateUpdate)
+            return extra + dragCatchUp * Time.deltaTime; // hauled in faster than they walk
         }
 
         /// <summary>
@@ -301,7 +333,7 @@ namespace DonkaPhiPisa.Items
             Vector3 delta = rope.NeighborOf(_me) - mine;
             float d = delta.magnitude;
             stretch = rope.Stretch;
-            dir = d > 0.0001f ? delta / d : Vector3.zero;
+            dir = d > 0.0001f ? delta / d : Vector3.zero; // given even when it's slack (for the haul-in)
             return stretch > 0f && d > 0.0001f;
         }
 
