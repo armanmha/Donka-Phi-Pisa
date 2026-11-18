@@ -40,7 +40,7 @@ namespace DonkaPhiPisa.Items
         [Tooltip("Not resisting (standing still, or walking toward them) while a teammate pulls: how much you get dragged (1 = right along with them).")]
         [Range(0f, 1f)] public float draggedAlong = 1f;
         [Tooltip("Being dragged: you're also hauled in toward the puller this fast (m/s), on top of keeping up with them, so you get dragged quicker.")]
-        public float dragCatchUp = 2.5f;
+        public float dragCatchUp = 1.5f;
         [Tooltip("Being dragged: you're hauled in until you're this close behind the puller (m, measured along the rope).")]
         public float dragHaulTo = 2.5f;
         [Tooltip("Being dragged: when the rope snaps tight you get yanked this much further (m), on top of being pulled along.")]
@@ -250,8 +250,13 @@ namespace DonkaPhiPisa.Items
                     }
                     else
                     {
-                        amount = stretch * draggedAlong; // not resisting: dragged right along
-                        if (amount > 0.005f) amount += BeingDragged(dir);
+                        // not resisting: dragged right along, and reeled in faster than they walk until we're close behind
+                        amount = stretch * draggedAlong;
+                        if (amount > 0.005f)
+                        {
+                            float reel = rope.length + stretch > dragHaulTo ? leaving + dragCatchUp : leaving;
+                            amount = Mathf.Max(amount, reel * Time.deltaTime) + BeingDragged(dir);
+                        }
                     }
                 }
                 // a fixed point holds you right where the rope ends; anything else eases in
@@ -302,7 +307,7 @@ namespace DonkaPhiPisa.Items
             }
             _lastDraggedAt = Time.time;
             _hauledUntil = Time.time + 0.3f; // and keeps hauling us in while they walk off (see LateUpdate)
-            return extra + dragCatchUp * Time.deltaTime; // hauled in faster than they walk
+            return extra;
         }
 
         /// <summary>
