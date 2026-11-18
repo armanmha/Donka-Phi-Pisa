@@ -39,6 +39,11 @@ namespace DonkaPhiPisa.Items
         public float ropeGive = 0.6f;
         [Tooltip("Not resisting (standing still, or walking toward them) while a teammate pulls: how much you get dragged (1 = right along with them).")]
         [Range(0f, 1f)] public float draggedAlong = 1f;
+        [Tooltip("Falling off something while tied to a teammate: the rope stretches this much (m) before it starts holding you up. " +
+                 "Your weight drags them toward the edge (and over it, unless they walk away from it and hold on).")]
+        public float fallGive = 1.5f;
+        [Tooltip("Falling: once past that give, how much the rope holds you up (0 = not at all, 1 = you just hang).")]
+        [Range(0f, 1f)] public float fallHoldBack = 0.35f;
         [Tooltip("Being dragged: you're also hauled in toward the puller this fast (m/s), on top of keeping up with them, so you get dragged quicker.")]
         public float dragCatchUp = 0f;
         [Tooltip("Being dragged: you're hauled in until you're this close behind the puller (m, measured along the rope).")]
@@ -69,6 +74,7 @@ namespace DonkaPhiPisa.Items
         private bool _untieUsed;
         private bool _wasOnRope;
         private float _lastDraggedAt = -100f;
+        private bool _ropeFalling; // fell off something while tied to a teammate (until we land)
         private float _hauledUntil = -100f; // being hauled in by a teammate who's walking off with us
         private readonly System.Collections.Generic.Dictionary<PledgeRope, Vector3> _otherWas = new System.Collections.Generic.Dictionary<PledgeRope, Vector3>();
         private float _nextStumble;
@@ -202,6 +208,13 @@ namespace DonkaPhiPisa.Items
             if (_ragdoll != null && _ragdoll.IsRagdolled) return; // FixedUpdate drags the body instead
             if (_cc == null || !_cc.enabled || (_fpc != null && _fpc.IsRiding)) return;
 
+            // falling (off a ledge, off the map): our weight drags whoever we're tied to, until we land
+            if (_fpc != null)
+            {
+                if (_fpc.Grounded) _ropeFalling = false;
+                else if (_fpc.VerticalVelocity < -3f) _ropeFalling = true;
+            }
+
             foreach (PledgeRope rope in PledgeRope.All)
             {
                 if (!rope.Involves(_me)) continue;
@@ -239,7 +252,15 @@ namespace DonkaPhiPisa.Items
                 // Both pulling away from each other: both are held back the same, a tug-of-war that crawls
                 NetworkIdentity other = rope.Other(_me);
                 float amount;
-                if (other != null && PledgeRope.IsPlayer(other))
+                bool holdsUs = true; // false while we fall freely (the rope doesn't stop the fall)
+                if (other != null && PledgeRope.IsPlayer(other) && _ropeFalling)
+                {
+                    // falling: gravity wins. We keep falling and they get dragged after us (their side does that);
+                    // only once it's stretched well past its give does it start holding us up (they're holding on)
+                    holdsUs = stretch > fallGive;
+                    amount = holdsUs ? (stretch - fallGive) * fallHoldBack * (1f - Mathf.Exp(-pullRate * Time.deltaTime)) : 0f;
+                }
+                else if (other != null && PledgeRope.IsPlayer(other))
                 {
                     float away = PullingSpeed(dir);
                     if (away > 0f)
@@ -264,8 +285,8 @@ namespace DonkaPhiPisa.Items
                 Vector3 move = dir * amount;
                 _cc.Move(move);
 
-                // hanging from the rope: stop the fall from building up speed
-                if (move.y > 0.0005f && _fpc != null && _fpc.VerticalVelocity < -1f) _fpc.VerticalVelocity = -1f;
+                // hanging from the rope: stop the fall from building up speed (not while it's letting us fall)
+                if (holdsUs && move.y > 0.0005f && _fpc != null && _fpc.VerticalVelocity < -1f) _fpc.VerticalVelocity = -1f;
             }
         }
 
