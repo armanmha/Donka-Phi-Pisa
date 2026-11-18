@@ -30,6 +30,15 @@ namespace DonkaPhiPisa.Items
         public float untieHold = 0.6f;
         [Tooltip("How quickly a teammate's pull catches up (higher = stiffer rope, but more jitter online).")]
         public float pullRate = 22f;
+        [Tooltip("Walking away from a teammate you're tied to (pulling them): how fast you still walk, compared with normal (1 = full speed).")]
+        [Range(0.1f, 1f)] public float pullingSpeed = 0.6f;
+        [Tooltip("Pulling: how much the rope holds you back once it's stretched past its give (0 = not at all, 1 = can't move).")]
+        [Range(0f, 1f)] public float pullingHoldBack = 0.3f;
+        [Tooltip("Between two players the rope gives this much (m) before it holds the puller back. Online, your teammate always shows up " +
+                 "a moment behind where they really are, so without this the rope looks stretched and stops you even while they follow.")]
+        public float ropeGive = 0.6f;
+        [Tooltip("Not resisting (standing still, or walking toward them) while a teammate pulls: how much you get dragged (1 = right along with them).")]
+        [Range(0f, 1f)] public float draggedAlong = 1f;
         [Tooltip("How hard the rope drags your ragdoll (per metre of stretch).")]
         public float ragdollPull = 30f;
 
@@ -181,9 +190,24 @@ namespace DonkaPhiPisa.Items
                 if (!rope.Involves(_me) || !Stretch(rope, out Vector3 dir, out float stretch)) continue;
 
                 float share = rope.ShareFor(_me);
-                // a fixed point holds you right where the rope ends; a teammate's pull eases in (their position
-                // reaches us a moment late, so a hard correction would jitter)
-                float amount = share >= 0.99f ? stretch : stretch * share * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
+                // tied to a teammate: whoever is walking away from the rope is the one pulling. The rope only holds them
+                // back a little (they keep walking, slower), and someone who isn't resisting gets dragged right along.
+                // Both pulling away from each other: both are held back the same, a tug-of-war that crawls
+                NetworkIdentity other = rope.Other(_me);
+                float amount;
+                if (other != null && PledgeRope.IsPlayer(other))
+                {
+                    float away = PullingSpeed(dir);
+                    if (away > 0f)
+                    {
+                        // pulling: you walk slower (dragging their weight), and past the rope's give it holds you back a bit
+                        amount = away * (1f - pullingSpeed) * Time.deltaTime +
+                                 Mathf.Max(0f, stretch - ropeGive) * pullingHoldBack * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
+                    }
+                    else amount = stretch * draggedAlong; // not resisting: dragged right along
+                }
+                // a fixed point holds you right where the rope ends; anything else eases in
+                else amount = share >= 0.99f ? stretch : stretch * share * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
                 Vector3 move = dir * amount;
                 _cc.Move(move);
 
@@ -205,6 +229,26 @@ namespace DonkaPhiPisa.Items
                 float along = Vector3.Dot(hips.linearVelocity, dir);
                 hips.AddForce(dir * (ragdollPull * stretch - 4f * Mathf.Min(0f, along)), ForceMode.Acceleration);
             }
+        }
+
+        /// <summary>
+        /// How fast the local player is walking away from the way the rope pulls (<paramref name="ropeDir"/>), i.e. pulling
+        /// on it (m/s). 0 if they aren't (standing still, walking toward the other end, or mostly sideways).
+        /// From the keys they hold and their walking speed (the controller's own velocity only shows the last nudge).
+        /// </summary>
+        private float PullingSpeed(Vector3 ropeDir)
+        {
+            if (!InputAllowed || _fpc == null) return 0f;
+            float forward = (Keybinds.Held(GameAction.MoveForward) ? 1f : 0f) - (Keybinds.Held(GameAction.MoveBack) ? 1f : 0f);
+            float sideways = (Keybinds.Held(GameAction.MoveRight) ? 1f : 0f) - (Keybinds.Held(GameAction.MoveLeft) ? 1f : 0f);
+            Vector3 wish = transform.forward * forward + transform.right * sideways;
+            wish.y = 0f;
+            Vector3 toward = new Vector3(ropeDir.x, 0f, ropeDir.z);
+            if (wish.sqrMagnitude < 0.01f || toward.sqrMagnitude < 0.0001f) return 0f;
+            float along = -Vector3.Dot(wish.normalized, toward.normalized);
+            if (along < 0.3f) return 0f;
+            float speed = (_fpc.IsSprinting ? _fpc.SprintSpeed : _fpc.IsCrouching ? _fpc.CrouchSpeed : _fpc.MoveSpeed) * _fpc.SpeedMultiplier;
+            return speed * along;
         }
 
         /// <summary>Is <paramref name="rope"/> pulling us? The direction toward the next point along it and how far past its length it is.</summary>
