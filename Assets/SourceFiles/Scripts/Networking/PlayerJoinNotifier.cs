@@ -12,7 +12,7 @@ namespace DonkaPhiPisa.Networking
     }
 
     /// <summary>
-    /// "A player joined! (3 in lobby)" for everyone already in the game when someone new joins (Moustafa's join
+    /// A "player joined" pop-up (in the title menu's style, see LobbyNotificationHUD) for everyone already in the game when someone new joins (Moustafa's join
     /// notification). It creates itself when the game starts and needs no setup in any scene, so it works with
     /// whichever NetworkManager is running (the title screen's, or a level's when that scene is played directly)
     /// and survives Title Screen > Set Up Networking re-copying the NetworkManager.
@@ -31,7 +31,7 @@ namespace DonkaPhiPisa.Networking
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
-            if (FindFirstObjectByType<PlayerJoinNotifier>() != null) return;
+            if (FindAnyObjectByType<PlayerJoinNotifier>() != null) return;
             var go = new GameObject("Player Join Notifier");
             DontDestroyOnLoad(go);
             go.AddComponent<PlayerJoinNotifier>();
@@ -91,7 +91,7 @@ namespace DonkaPhiPisa.Networking
         private void OnPlayerJoinedMessage(PlayerJoinedMessage msg)
         {
             Debug.Log($"[Client] Join message received. Players: {msg.playerCount}");
-            _hud.ShowNotification($"A player joined! ({msg.playerCount} in lobby)");
+            _hud.ShowNotification("A player joined", $"{msg.playerCount} {(msg.playerCount == 1 ? "player" : "players")} in the lobby");
         }
     }
 }
