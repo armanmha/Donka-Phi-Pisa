@@ -267,7 +267,7 @@ namespace DonkaPhiPisa.UI
             new[] { "1 - 4", "Pick item  (or scroll)" },
             new[] { K(GameAction.Flashlight), "Flashlight  /  hold to drink" },
             new[] { K(GameAction.Reload), "Swap in a battery" },
-            new[] { K(GameAction.PledgeCard), "Look at your pledge card (hold)" },
+            new[] { K(GameAction.PledgeCard), "Pledge card, objectives and players (hold)" },
             new[] { K(GameAction.Chat), "Text chat, once you die  (Enter sends)" },
             new[] { K(GameAction.PushToTalk), "Push to talk  (if it's on in Settings)" },
             new[] { "Esc", "Pause menu" },
