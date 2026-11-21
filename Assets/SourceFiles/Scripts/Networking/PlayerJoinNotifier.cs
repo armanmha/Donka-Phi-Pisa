@@ -11,15 +11,22 @@ namespace DonkaPhiPisa.Networking
         public int playerCount;
     }
 
+    // Sent from the server to everyone still in the game when a player leaves
+    public struct PlayerLeftMessage : NetworkMessage
+    {
+        public int playerCount;
+    }
+
     /// <summary>
-    /// "A player joined! (3 in lobby)" for everyone already in the game when someone new joins (Moustafa's join
-    /// notification). It creates itself when the game starts and needs no setup in any scene, so it works with
+    /// "Player joined" / "Player left" notices (see LobbyNotificationHUD) for everyone
+    /// else in the game (Moustafa's join notification). It creates itself when the game starts and needs no setup in any scene, so it works with
     /// whichever NetworkManager is running (the title screen's, or a level's when that scene is played directly)
     /// and survives Title Screen > Set Up Networking re-copying the NetworkManager.
     ///
     /// The server announces a player once their character has spawned, to every other ready player (the host
     /// included). It watches the connections instead of overriding NetworkManager.OnServerConnect, so it doesn't
-    /// need a NetworkManager subclass. Moving between levels doesn't announce anyone again.
+    /// need a NetworkManager subclass. Moving between levels doesn't announce anyone again. When a player who was
+    /// announced (or was there from the start) disconnects, everyone still in the game is told.
     /// </summary>
     public class PlayerJoinNotifier : MonoBehaviour
     {
@@ -31,7 +38,7 @@ namespace DonkaPhiPisa.Networking
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
-            if (FindFirstObjectByType<PlayerJoinNotifier>() != null) return;
+            if (FindAnyObjectByType<PlayerJoinNotifier>() != null) return;
             var go = new GameObject("Player Join Notifier");
             DontDestroyOnLoad(go);
             go.AddComponent<PlayerJoinNotifier>();
@@ -45,6 +52,7 @@ namespace DonkaPhiPisa.Networking
             if (NetworkClient.active && !_clientHooked)
             {
                 NetworkClient.ReplaceHandler<PlayerJoinedMessage>(OnPlayerJoinedMessage);
+                NetworkClient.ReplaceHandler<PlayerLeftMessage>(OnPlayerLeftMessage);
                 _clientHooked = true;
             }
             else if (!NetworkClient.active) _clientHooked = false;
@@ -81,17 +89,33 @@ namespace DonkaPhiPisa.Networking
                     if (other != conn && other.isReady) other.Send(msg);
             }
 
-            // forget players who left, so the set doesn't grow forever
+            // players who left: tell everyone still here, and forget them so the set doesn't grow forever
             _gone.Clear();
             foreach (int id in _announced)
                 if (!NetworkServer.connections.ContainsKey(id)) _gone.Add(id);
-            foreach (int id in _gone) _announced.Remove(id);
+            foreach (int id in _gone)
+            {
+                _announced.Remove(id);
+                int count = NetworkServer.connections.Count;
+                Debug.Log($"[Server] Player left. ID: {id}, total: {count}");
+                var msg = new PlayerLeftMessage { playerCount = count };
+                foreach (NetworkConnectionToClient other in NetworkServer.connections.Values)
+                    if (other.isReady) other.Send(msg);
+            }
         }
 
         private void OnPlayerJoinedMessage(PlayerJoinedMessage msg)
         {
             Debug.Log($"[Client] Join message received. Players: {msg.playerCount}");
-            _hud.ShowNotification($"A player joined! ({msg.playerCount} in lobby)");
+            _hud.ShowNotification("Player joined", InLobby(msg.playerCount));
         }
+
+        private void OnPlayerLeftMessage(PlayerLeftMessage msg)
+        {
+            Debug.Log($"[Client] Leave message received. Players: {msg.playerCount}");
+            _hud.ShowNotification("Player left", InLobby(msg.playerCount));
+        }
+
+        public static string InLobby(int count) => $"{count} in lobby";
     }
 }
