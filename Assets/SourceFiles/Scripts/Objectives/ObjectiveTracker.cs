@@ -19,6 +19,8 @@ namespace DonkaPhiPisa.Objectives
         /// <summary>When set, the HUD shows how far the local player is from <see cref="target"/>.</summary>
         public bool hasTarget;
         public Vector3 target;
+        /// <summary>The gameplay event that counts toward it (server uses it; synced so the HUD could show it).</summary>
+        public string completeOn;
     }
 
     /// <summary>An objective set up in the Inspector for this level.</summary>
@@ -33,13 +35,33 @@ namespace DonkaPhiPisa.Objectives
         [Min(0)] public int goal = 1;
         [Tooltip("Optional orders don't need finishing to leave, and don't get a tally mark.")]
         public bool optional;
-        [Tooltip("Optional: the HUD shows the distance to this (e.g. the drop-off point).")]
+        [Tooltip("Gameplay event that counts toward this, e.g. \"consume:fermented_donkey_juice\". Systems report events " +
+                 "with ObjectiveTracker.ServerReport(key); they never need to know which objectives exist.")]
+        public string completeOn;
+        [Tooltip("Optional: the HUD shows the distance to this (e.g. the drop-off point). In an ObjectivePool asset " +
+                 "this can't be set (it's a scene object): put an ObjectiveTarget in the scene with the same id instead.")]
         public Transform target;
+
+        public ObjectiveDefinition Clone() => (ObjectiveDefinition)MemberwiseClone();
+    }
+
+    /// <summary>How a level picks its orders.</summary>
+    public enum ObjectiveSelection
+    {
+        /// <summary>Exactly the Starting Objectives list (e.g. the tutorial: drink the Fermented Donkey Juice).</summary>
+        Fixed,
+        /// <summary>A random set from an ObjectivePool, never the same objective twice (e.g. the forest maps).</summary>
+        RandomFromPool,
     }
 
     /// <summary>
     /// Tonight's orders for this level. One per scene (with a NetworkIdentity). The server owns the list;
     /// every client gets it synced and ObjectivesHUD draws it.
+    ///
+    /// Each level picks its orders one of two ways (Selection): Fixed (the tutorial: drink the Fermented Donkey Juice)
+    /// or Random From Pool (the forest: a few random objectives from an ObjectivePool asset, never repeating).
+    /// Objectives count up when gameplay reports an event that matches their Complete On key:
+    ///   ObjectiveTracker.ServerReport("consume:fermented_donkey_juice");
     ///
     /// Other scripts update it on the server, by id:
     ///   ObjectiveTracker.Instance.ServerAddProgress("list");   // found another scavenger item
@@ -58,8 +80,24 @@ namespace DonkaPhiPisa.Objectives
         /// <summary>Server: fired whenever an order is finished -> its id.</summary>
         public static event Action<string> ServerObjectiveCompleted;
 
-        [Tooltip("The orders the level starts with.")]
+        [Header("Which orders")]
+        [Tooltip("Fixed = exactly the Starting Objectives (tutorial). Random From Pool = a random set from the pool (forest).")]
+        public ObjectiveSelection selection = ObjectiveSelection.Fixed;
+
+        [Tooltip("Fixed: the orders the level starts with. Random: these are always added too, on top of the random ones.")]
         public ObjectiveDefinition[] startingObjectives = Array.Empty<ObjectiveDefinition>();
+
+        [Tooltip("Random From Pool: the objectives to pick from.")]
+        public ObjectivePool pool;
+        [Tooltip("Random From Pool: how many required orders to pick (never the same one twice).")]
+        [Min(0)] public int randomCount = 3;
+        [Tooltip("Random From Pool: how many optional (side) orders to pick on top.")]
+        [Min(0)] public int optionalCount = 1;
+        [Tooltip("Random From Pool: prefer objectives that weren't picked last time this pool was used (this session).")]
+        public bool avoidLastPicks = true;
+
+        // per pool: what was picked last time, so the next level/night mixes it up
+        private static readonly Dictionary<ObjectivePool, HashSet<string>> LastPicks = new Dictionary<ObjectivePool, HashSet<string>>();
 
         public readonly SyncList<ObjectiveState> objectives = new SyncList<ObjectiveState>();
 
@@ -93,7 +131,93 @@ namespace DonkaPhiPisa.Objectives
         public override void OnStartServer()
         {
             foreach (ObjectiveDefinition d in startingObjectives)
-                if (d != null) ServerAdd(d.id, d.title, d.goal, d.optional, d.target);
+                if (d != null) ServerAdd(d);
+            if (selection == ObjectiveSelection.RandomFromPool) ServerAddRandomFromPool();
+        }
+
+        /// <summary>Server: adds <see cref="randomCount"/> required + <see cref="optionalCount"/> optional orders from the pool,
+        /// all different (and different from anything already on the list).</summary>
+        [Server]
+        public void ServerAddRandomFromPool()
+        {
+            if (pool == null || pool.objectives == null || pool.objectives.Length == 0)
+            {
+                Debug.LogWarning("[Objectives] Random From Pool is set but there's no pool (or it's empty).");
+                return;
+            }
+            LastPicks.TryGetValue(pool, out HashSet<string> last);
+            var picked = new HashSet<string>();
+            PickFrom(pool.objectives, false, randomCount, last, picked);
+            PickFrom(pool.objectives, true, optionalCount, last, picked);
+            LastPicks[pool] = picked;
+        }
+
+        private void PickFrom(ObjectiveDefinition[] all, bool optional, int count, HashSet<string> last, HashSet<string> picked)
+        {
+            if (count <= 0) return;
+            var fresh = new List<ObjectiveDefinition>();
+            var repeats = new List<ObjectiveDefinition>();
+            var seen = new HashSet<string>();
+            foreach (ObjectiveDefinition d in all)
+            {
+                if (d == null || string.IsNullOrEmpty(d.id) || d.optional != optional) continue;
+                if (!seen.Add(d.id) || IndexOf(d.id) >= 0) continue; // never the same objective twice
+                if (avoidLastPicks && last != null && last.Contains(d.id)) repeats.Add(d); else fresh.Add(d);
+            }
+            Shuffle(fresh);
+            Shuffle(repeats);
+            fresh.AddRange(repeats); // last time's picks only if we run out of new ones
+            if (fresh.Count < count)
+                Debug.LogWarning($"[Objectives] The pool only has {fresh.Count} {(optional ? "optional" : "required")} objectives, asked for {count}.");
+            for (int i = 0; i < fresh.Count && i < count; i++)
+            {
+                ServerAdd(fresh[i]);
+                picked.Add(fresh[i].id);
+            }
+        }
+
+        private static void Shuffle<T>(List<T> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+        }
+
+        /// <summary>Server: add an order from a definition (its target comes from an ObjectiveTarget in the scene if it has none).</summary>
+        [Server]
+        public void ServerAdd(ObjectiveDefinition d)
+        {
+            if (d == null) return;
+            Transform target = d.target != null ? d.target : ObjectiveTarget.Find(d.id);
+            ServerAdd(d.id, d.title, d.goal, d.optional, target);
+            int i = IndexOf(d.id);
+            if (i >= 0 && !string.IsNullOrEmpty(d.completeOn))
+            {
+                ObjectiveState o = objectives[i];
+                o.completeOn = d.completeOn;
+                objectives[i] = o;
+            }
+        }
+
+        // =====================================================================
+        // Gameplay events (how systems count toward objectives without knowing them)
+        // =====================================================================
+
+        /// <summary>
+        /// Server: something happened in the game, e.g. <c>ServerReport("consume:fermented_donkey_juice")</c>.
+        /// Every unfinished order on the list whose Complete On matches gets <paramref name="amount"/> progress.
+        /// Safe to call when the level has no tracker or no matching order.
+        /// </summary>
+        public static void ServerReport(string eventKey, int amount = 1)
+        {
+            ObjectiveTracker t = Instance;
+            if (t == null || !t.isServer || string.IsNullOrEmpty(eventKey)) return;
+            var matches = new List<string>();
+            foreach (ObjectiveState o in t.objectives)
+                if (!o.done && o.completeOn == eventKey) matches.Add(o.id);
+            foreach (string id in matches) t.ServerAddProgress(id, amount);
         }
 
         // =====================================================================
@@ -212,6 +336,9 @@ namespace DonkaPhiPisa.Objectives
                 objectives[i] = o;
             }
         }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => LastPicks.Clear();
 
         // ---------------- testing (play mode, host) ----------------
 

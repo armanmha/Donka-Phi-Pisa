@@ -160,6 +160,7 @@ namespace DonkaPhiPisa.Consumables
             TargetConsumed(item.itemId);
             if (!string.IsNullOrEmpty(item.consumeMessage)) _inventory.TargetShowMessage(item.consumeMessage);
             itemsConsumed++;
+            Objectives.ObjectiveTracker.ServerReport(Objectives.ObjectiveEvents.Consume(item.itemId)); // e.g. the tutorial's "drink it" order
             if (item.intoxication > 0f) ServerRegisterDrink();
         }
 
@@ -227,6 +228,7 @@ namespace DonkaPhiPisa.Consumables
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || Suppressed) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.consumable) return;

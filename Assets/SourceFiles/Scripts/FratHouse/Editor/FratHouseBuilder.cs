@@ -23,22 +23,17 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     ///  UPSTAIRS (y 3.2)   chapter room landing, two big bedrooms, bathroom
     ///
     /// Tutorial route: spawn in the living room (move/look/sprint) -> foyer table (pick up/drop) ->
-    /// crouch under the beam into the kitchen (Fermented Donkey Juice) -> stairwell (flashlight) -> basement,
-    /// where the frat brother welcomes each pledge with a jump scare and a chug.
+    /// crouch under the beam into the kitchen (grab TP, TP the donkey head) -> stairwell (flashlight) -> basement,
+    /// where the frat brother welcomes each pledge with a jump scare and a chug. He also catches you in the
+    /// laundry room / pantry for push-ups. He never roams the house on his own (scriptedOnly).
     ///
     /// Everything is generated from simple shapes; change the numbers here and run "Rebuild" to iterate.
     /// Real models can replace the pieces later.
     /// </summary>
     public static partial class FratHouseBuilder
     {
-        private const string SourceScene = "Assets/Scenes/GetStarted_Scene.unity";
-        private const string ScenePath = "Assets/Scenes/FratHouse_Tutorial.unity";
         private const string RootName = "FratHouse";
         private const string Menu = "Tools/Donka Phi Pisa/Frat House/";
-
-        // level geometry from the test scene that the house replaces
-        private static readonly string[] OldLevelRoots =
-            { "Ground", "01_Box_Yellow", "02_Box_Orange", "03_Box_Orange", "04_Box_Red", "Collectibles", "Test Damage Zone", "Tutorial", "Items", "Consumables" };
 
         // footprint + heights (house-local metres)
         private const float W = 20f, D = 18f;
@@ -56,38 +51,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Menu
         // =====================================================================
 
-        [MenuItem(Menu + "Create Frat House Tutorial Scene", priority = 0)]
-        public static void CreateScene()
-        {
-            if (Application.isPlaying) { Debug.LogWarning("[FratHouse] Leave Play mode first."); return; }
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
-            {
-                if (!EditorUtility.DisplayDialog("Frat House", $"{ScenePath} already exists. Replace it with a fresh copy?\n\n" +
-                        "(To keep your edits and just regenerate the house, use 'Rebuild House In Open Scene' instead.)", "Replace", "Cancel"))
-                    return;
-                AssetDatabase.DeleteAsset(ScenePath);
-            }
-
-            // start from the test scene so the NetworkManager, lighting, post-processing, revive point etc. come along
-            if (!AssetDatabase.CopyAsset(SourceScene, ScenePath)) { Debug.LogError($"[FratHouse] Couldn't copy {SourceScene}"); return; }
-            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-
-            foreach (GameObject root in scene.GetRootGameObjects())
-            {
-                bool oldLevel = OldLevelRoots.Contains(root.name) || root.GetComponentInChildren<FratBrotherNPC>(true) != null;
-                if (oldLevel) Object.DestroyImmediate(root);
-            }
-
-            Build(scene);
-            AddToBuildSettings();
-            EditorSceneManager.SaveScene(scene);
-            Debug.Log($"[FratHouse] Created {ScenePath}. Press Play and Host to walk around. " +
-                      "Change FratHouseBuilder.cs and use 'Rebuild House In Open Scene' to iterate.");
-        }
-
-        [MenuItem(Menu + "Rebuild House In Open Scene", priority = 1)]
+        [MenuItem(Menu + "Rebuild House In Open Scene", priority = 0)]
         public static void Rebuild()
         {
             if (Application.isPlaying) { Debug.LogWarning("[FratHouse] Leave Play mode first."); return; }
@@ -97,14 +61,6 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Build(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             Debug.Log("[FratHouse] Rebuilt. Save the scene (Cmd/Ctrl+S).");
-        }
-
-        private static void AddToBuildSettings()
-        {
-            var scenes = EditorBuildSettings.scenes.ToList();
-            if (scenes.Any(s => s.path == ScenePath)) return;
-            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         // =====================================================================
@@ -117,6 +73,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             ConsumableSetupMenu.CreateItemAndPrefab(); // make sure Fermented Donkey Juice exists
             BasketballSetupMenu.CreateItemAndPrefab();
             PingPongBallSetupMenu.RegisterWithNetworkManager(); // creates it too
+            TPRollSetupMenu.SetUp(); // TP roll, its pack and the kitchen TP targets
+            BasementKeySetupMenu.SetUp(); // the basement key (upstairs, behind the bar)
 
             // house-local (0,0,0) = front-left corner; centred on the world origin
             var rootGo = new GameObject(RootName);
@@ -146,8 +104,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             MarkStatic(structure);
             MarkStatic(furniture);
 
-            // tonight's orders + their HUD: kept outside the house root, so a Rebuild keeps them (and their orders)
-            DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.EnsureTracker(scene);
+            // tonight's orders + their HUD (outside the house root): the tutorial always has the one order below
+            DonkaPhiPisa.Objectives.EditorTools.ObjectivesSetupMenu.UseTutorialObjectives(scene); // grab TP, TP the donkey head (+ bonus)
 
             Selection.activeGameObject = rootGo;
         }
@@ -245,14 +203,16 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(door, "Frame side", new Vector3(-0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
             Box(door, "Frame side", new Vector3(0.65f, DoorHeight * 0.5f, 0f), new Vector3(0.1f, DoorHeight, ExtT + 0.04f), "Trim", false);
 
-            // the stairwell door stays shut until you've chugged a Fermented Donkey Juice (TutorialGate)
+            // the stairwell (basement) door stays locked until someone brings the key from behind the upstairs bar
             Transform gate = Group(g, "Stairwell door (tutorial gate)", new Vector3(3f, G, 12f));
             Transform hinge = Group(gate, "Hinge", Vector3.zero);
             Box(hinge, "Door", new Vector3(0.6f, DoorHeight * 0.5f, 0f), new Vector3(1.18f, DoorHeight, 0.05f), "DarkWood");
             Ball(hinge, "Knob", new Vector3(1.05f, 1.0f, -0.05f), 0.07f, "Metal");
             Ball(hinge, "Knob", new Vector3(1.05f, 1.0f, 0.05f), 0.07f, "Metal");
             Box(hinge, "Padlock", new Vector3(1.0f, 1.25f, -0.06f), new Vector3(0.08f, 0.1f, 0.04f), "Metal", false);
-            gate.gameObject.AddComponent<TutorialGate>().hinge = hinge;
+            TutorialGate tutorialGate = gate.gameObject.AddComponent<TutorialGate>();
+            tutorialGate.hinge = hinge;
+            BasementKeySetupMenu.SetUpBasementDoor(tutorialGate);
 
             // interior
             WallZ(g, "Living | foyer", 7f, 0f, 12f, G, Ceil, IntT, "WallPaint", null, 0, Arch(3f, 7f));
@@ -489,11 +449,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
             // the hazing room (x 10-20, z 0-12)
             Transform hz = Group(g, "Hazing room", Vector3.zero);
-            Box(hz, "Chair seat", new Vector3(16f, B + 0.45f, 6f), new Vector3(0.5f, 0.06f, 0.5f), "Wood");
-            Box(hz, "Chair back", new Vector3(16.23f, B + 0.8f, 6f), new Vector3(0.05f, 0.7f, 0.5f), "Wood");
-            foreach (Vector2 o in new[] { new Vector2(-0.2f, -0.2f), new Vector2(0.2f, -0.2f), new Vector2(-0.2f, 0.2f), new Vector2(0.2f, 0.2f) })
-                Box(hz, "Chair leg", new Vector3(16f + o.x, B + 0.21f, 6f + o.y), new Vector3(0.04f, 0.42f, 0.04f), "Wood", false);
-            Box(hz, "Rope", new Vector3(16f, B + 0.48f, 6f), new Vector3(0.52f, 0.05f, 0.05f), "Cardboard", false);
+            // the chairs: InitiationChairsMenu (one per pledge, sit to end the tutorial)
             // paddles on the wall
             for (int i = 0; i < 3; i++)
             {
@@ -974,27 +930,26 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 s.gameObject.AddComponent<NetworkStartPosition>();
             }
 
-            // signs along the route
-            Sign(p, "Sign: movement", new Vector3(6.9f, G + 1.6f, 9.6f), Vector3.left, 1.5f, 1.0f,
-                "WELCOME, PLEDGES\n\nWASD  move\nMouse  look\nShift  sprint\nSpace  jump");
-            Sign(p, "Sign: items", new Vector3(7.1f, G + 1.65f, 9.5f), Vector3.right, 1.3f, 0.9f,
-                "E  pick up\nG  drop\n1-4 / scroll  switch item");
-            Sign(p, "Sign: crouch", new Vector3(12.84f, G + 2.05f, 2f), Vector3.left, 1.2f, 0.45f, "Hold C to crouch");
-            Sign(p, "Sign: fermented donkey juice", new Vector3(17.6f, G + 1.7f, 11.9f), Vector3.back, 1.5f, 0.9f,
-                "FERMENTED DONKEY JUICE\n\nHold F to chug");
-            Sign(p, "Sign: flashlight", new Vector3(4.9f, G + 1.6f, 15.8f), Vector3.left, 1.3f, 1.0f,
-                "TOO DARK?\n\nF  flashlight\nR  new battery\n\nBASEMENT: down the stairs");
-            Sign(p, "Sign: basement", new Vector3(3.6f, G + 2.55f, 11.92f), Vector3.back, 1.5f, 0.55f, "PLEDGES ONLY\nChug your Fermented Donkey Juice first");
+            // no instruction signs: players learn from their objectives (Tab)
 
             // items: batteries + a flare on the foyer table, Fermented Donkey Juice on the kitchen island
-            Item(p, "Battery", new Vector3(7.45f, G + 0.8f, 9.1f), 2);
+            // (batteries are in the basement storage now: BasementKeySetupMenu.PlaceStorageBatteries)
             Item(p, "Flare", new Vector3(7.45f, G + 0.8f, 9.8f));
             Item(p, "Basketball", new Vector3(5.9f, G, 9.6f)); // by the beer pong table, no use yet
             foreach (float z in new[] { 5.2f, 5.75f, 6.3f, 6.85f }) // one per pledge (up to 4)
                 Item(p, "Fermented Donkey Juice", new Vector3(16.5f, G + 0.95f, z));
             Item(p, PingPongBallSetupMenu.ItemName, new Vector3(16.95f, G + 0.95f, 6.55f)); // on the island, beside the cups
 
-            // the frat brother waits in the hazing room and welcomes each pledge at the bottom of the stairs
+            // the TP pack, the mounted donkey head and the bonus targets (ceiling fan, composite) in the kitchen
+            TPRollSetupMenu.PlaceInFratHouse(p);
+
+            // the basement key, hidden on the floor behind the upstairs bar
+            BasementKeySetupMenu.PlaceInFratHouse(p);
+            BasementKeySetupMenu.PlaceStorageBatteries(p); // the only batteries in the house: dark basement storage
+            InitiationChairsMenu.PlaceChairs(p);           // sit in one (after new batteries) -> the forest
+
+            // the frat brother doesn't roam the house: he waits in the hazing room and only shows up at set moments
+            // (bottom of the basement stairs: a welcome chug; the laundry room / pantry: push-ups, see below)
             GameObject brotherPrefab = FratBrotherSetupMenu.CreatePrefab();
             var brother = (GameObject)PrefabUtility.InstantiatePrefab(brotherPrefab, scene);
             brother.transform.SetParent(p, false);
@@ -1005,7 +960,9 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             var trigger = intro.gameObject.AddComponent<FratBrotherIntroTrigger>();
             trigger.size = new Vector3(6f, 2.4f, 3.6f);
             trigger.outcome = 1; // a welcome chug
+            trigger.unlocksFlashlight = true; // pledges start without a flashlight and get it here
             trigger.brother = brother.GetComponent<FratBrotherNPC>();
+            FratBrotherScriptedMenu.UseScriptedBrother(p);
 
             // preferred hiding spots for him
             Transform spots = Group(p, "Hiding spots", Vector3.zero);

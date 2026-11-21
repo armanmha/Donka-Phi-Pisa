@@ -97,6 +97,15 @@ namespace DonkaPhiPisa.Revive
             LieDownAt(from, yaw);
         }
 
+        /// <summary>Puts the paddle on the ground at a point (snapped to the floor), even if someone is carrying it.</summary>
+        [Server]
+        public void ServerPlaceAt(Vector3 point, float yaw)
+        {
+            carrier = null;
+            _wasCarried = false;
+            LieDownAt(point, yaw);
+        }
+
         /// <summary>A player died or left: anything they were carrying falls where they stand.</summary>
         public static void ServerDropAllCarriedBy(NetworkIdentity player)
         {
@@ -241,6 +250,7 @@ namespace DonkaPhiPisa.Revive
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (CarriedByLocalPlayer != this) return;
 
             // a board just above the hotbar: what you're carrying, where to take it, how to drop it
