@@ -210,7 +210,12 @@ namespace DonkaPhiPisa.Health
                 : player.transform;
         }
 
-        private static string NameOf(PlayerHealth player) => $"Player {OrderedPlayers().IndexOf(player) + 1}";
+        private static string NameOf(PlayerHealth player)
+        {
+            // their real name from the roster; "Player 2" only if the list hasn't arrived yet
+            if (Networking.PlayerRoster.TryGet(player.netId, out Networking.RosterEntry entry)) return entry.name;
+            return $"Player {OrderedPlayers().IndexOf(player) + 1}";
+        }
 
         // ---------------- HUD ----------------
 
