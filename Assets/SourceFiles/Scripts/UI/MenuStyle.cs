@@ -21,8 +21,6 @@ namespace DonkaPhiPisa.UI
         public TMP_FontAsset textFont;
         [Tooltip("The camcorder REC dot.")]
         public Sprite dot;
-        [Tooltip("Played when a notification pops up.")]
-        public AudioClip notifySound;
 
         private static MenuStyle _instance;
         private static bool _loaded;

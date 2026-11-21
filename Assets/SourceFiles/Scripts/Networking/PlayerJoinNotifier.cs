@@ -18,7 +18,7 @@ namespace DonkaPhiPisa.Networking
     }
 
     /// <summary>
-    /// "A player joined" / "A player left" pop-ups (in the title menu's style, see LobbyNotificationHUD) for everyone
+    /// "Player joined" / "Player left" notices (see LobbyNotificationHUD) for everyone
     /// else in the game (Moustafa's join notification). It creates itself when the game starts and needs no setup in any scene, so it works with
     /// whichever NetworkManager is running (the title screen's, or a level's when that scene is played directly)
     /// and survives Title Screen > Set Up Networking re-copying the NetworkManager.
@@ -107,15 +107,15 @@ namespace DonkaPhiPisa.Networking
         private void OnPlayerJoinedMessage(PlayerJoinedMessage msg)
         {
             Debug.Log($"[Client] Join message received. Players: {msg.playerCount}");
-            _hud.ShowNotification("A player joined", InLobby(msg.playerCount));
+            _hud.ShowNotification("Player joined", InLobby(msg.playerCount));
         }
 
         private void OnPlayerLeftMessage(PlayerLeftMessage msg)
         {
             Debug.Log($"[Client] Leave message received. Players: {msg.playerCount}");
-            _hud.ShowNotification("A player left", InLobby(msg.playerCount));
+            _hud.ShowNotification("Player left", InLobby(msg.playerCount));
         }
 
-        public static string InLobby(int count) => $"{count} {(count == 1 ? "player" : "players")} in the lobby";
+        public static string InLobby(int count) => $"{count} in lobby";
     }
 }
