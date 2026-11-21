@@ -210,7 +210,12 @@ namespace DonkaPhiPisa.Health
                 : player.transform;
         }
 
-        private static string NameOf(PlayerHealth player) => $"Player {OrderedPlayers().IndexOf(player) + 1}";
+        private static string NameOf(PlayerHealth player)
+        {
+            // their real name from the roster; "Player 2" only if the list hasn't arrived yet
+            if (Networking.PlayerRoster.TryGet(player.netId, out Networking.RosterEntry entry)) return entry.name;
+            return $"Player {OrderedPlayers().IndexOf(player) + 1}";
+        }
 
         // ---------------- HUD ----------------
 
@@ -271,6 +276,7 @@ namespace DonkaPhiPisa.Health
 
         private static bool NextPressed()
         {
+            if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false; // clicks go to the player list's Mute buttons
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 #else
@@ -280,6 +286,7 @@ namespace DonkaPhiPisa.Health
 
         private static bool PreviousPressed()
         {
+            if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false;
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
 #else

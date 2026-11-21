@@ -70,6 +70,7 @@ namespace DonkaPhiPisa.Revive
         public void ServerInit(NetworkIdentity deadPlayer, Vector3 position, Quaternion rotation)
         {
             owner = deadPlayer;
+            ownerName = Networking.PlayerRoster.NameOf(deadPlayer);
             _restPosition = _deathPosition = position;
             _restRotation = _deathRotation = rotation;
             transform.SetPositionAndRotation(position, rotation);
