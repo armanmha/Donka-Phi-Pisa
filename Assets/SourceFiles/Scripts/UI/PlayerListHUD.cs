@@ -1,10 +1,15 @@
 using System.Collections.Generic;
 using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Networking;
+using DonkaPhiPisa.Voice;
 using Mirror;
+using StarterAssets;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace DonkaPhiPisa.UI
 {
@@ -12,13 +17,18 @@ namespace DonkaPhiPisa.UI
     /// Hold Tab (the Pledge Card key) to see everyone in the game, next to the objectives list: a framed dark panel
     /// in the title menu's style, top left, with each player's name, whether they're alive or dead, and their ping.
     /// Names and pings come from PlayerRoster; alive/dead from each player's PlayerHealth.
+    ///
+    /// Mute: while the list is up, right-click to free the mouse (looking around pauses; you can still walk),
+    /// then click Mute next to a player to stop hearing their voice (VoiceMutes). Letting go of Tab locks the
+    /// mouse again.
     /// Creates itself when the game starts; no scene setup.
     /// </summary>
     public class PlayerListHUD : MonoBehaviour
     {
         // laid out on a 1920 x 1080 canvas, like the menus
-        protected const float Left = 24f, Top = 70f, Width = 520f, Pad = 22f;
-        protected const float HeadingH = 54f, RowH = 40f, NameW = 250f, StatusW = 110f;
+        protected const float Left = 24f, Top = 70f, Width = 560f, Pad = 22f;
+        protected const float HeadingH = 54f, RowH = 40f, NameW = 230f, StatusW = 90f, PingW = 90f, MuteW = 90f;
+        // columns inside a row (Width - 2 Pad = 516): name 0-230, status 235-325, ping 330-420, mute 426-516
         private const float RefreshSeconds = 0.25f;
 
         /// <summary>True while the list is on screen.</summary>
@@ -29,13 +39,17 @@ namespace DonkaPhiPisa.UI
             public RectTransform root;
             public TMP_Text name, status, ping;
             public RosterEntry entry;
+            public Button mute;
+            public TMP_Text muteLabel;
         }
 
         protected readonly List<Row> Rows = new List<Row>();
         protected RectTransform Panel;
         protected TMP_FontAsset TitleFont, TextFont;
         private Canvas _canvas;
-        private TMP_Text _heading;
+        private TMP_Text _heading, _hint;
+        private bool _cursorFree;
+        private StarterAssetsInputs _inputs;
         private float _nextRefresh;
         private bool _dirty = true;
 
@@ -76,6 +90,8 @@ namespace DonkaPhiPisa.UI
             _heading = Text("Heading", Panel, TitleFont, 32f, MenuStyle.Red, TextAlignmentOptions.Left);
             Place(_heading.rectTransform, Pad, -10f, Width - Pad * 2f, HeadingH);
 
+            _hint = Text("Hint", Panel, TextFont, 22f, WithAlpha(MenuStyle.Bone, 0.6f), TextAlignmentOptions.Left);
+
             PlayerRoster.Changed += MarkDirty;
             _canvas.enabled = false;
         }
@@ -96,6 +112,8 @@ namespace DonkaPhiPisa.UI
             }
             if (!show) return;
 
+            if (!_cursorFree && RightClicked() && PlayerRoster.Entries.Count > 1) FreeCursor();
+
             if (_dirty || Time.unscaledTime >= _nextRefresh)
             {
                 _dirty = false;
@@ -112,7 +130,49 @@ namespace DonkaPhiPisa.UI
         }
 
         /// <summary>Called when the list opens or closes.</summary>
-        protected virtual void OnShowChanged(bool showing) { }
+        protected virtual void OnShowChanged(bool showing)
+        {
+            if (!showing && _cursorFree) RestoreCursor();
+        }
+
+        private static bool RightClicked()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+#else
+            return Input.GetMouseButtonDown(1);
+#endif
+        }
+
+        // like the pause menu: stop looking around and show the mouse (walking still works)
+        private void FreeCursor()
+        {
+            _cursorFree = true;
+            _dirty = true;
+            TitleScreen.TitlePauseMenu.EnsureEventSystem();
+            _inputs = NetworkClient.localPlayer != null ? NetworkClient.localPlayer.GetComponentInChildren<StarterAssetsInputs>() : null;
+            if (_inputs != null)
+            {
+                _inputs.cursorLocked = false;
+                _inputs.cursorInputForLook = false;
+                _inputs.look = Vector2.zero;
+            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void RestoreCursor()
+        {
+            _cursorFree = false;
+            if (PauseMenu.IsOpen) return; // the pause menu took over the mouse; it locks it again when it closes
+            if (_inputs != null)
+            {
+                _inputs.cursorLocked = true;
+                _inputs.cursorInputForLook = true;
+            }
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
 
         private void Refresh()
         {
@@ -142,14 +202,30 @@ namespace DonkaPhiPisa.UI
                 row.ping.color = e.isHost ? MenuStyle.Bone : PingColor(e.pingMs);
                 RefreshRow(row, isMe);
             }
-            Panel.sizeDelta = new Vector2(Width, HeadingH + 4f + entries.Count * RowH + ExtraHeight + 14f);
+            float rowsBottom = HeadingH + 4f + entries.Count * RowH;
+            bool hint = ExtraHeight > 0f;
+            _hint.gameObject.SetActive(hint);
+            if (hint)
+            {
+                Place(_hint.rectTransform, Pad, -(rowsBottom + 4f), Width - Pad * 2f, 30f);
+                _hint.text = _cursorFree ? "Click Mute to stop hearing someone's voice" : "Right-click to use the mouse (mute)";
+            }
+            Panel.sizeDelta = new Vector2(Width, rowsBottom + ExtraHeight + 14f);
         }
 
         /// <summary>Room below the rows for anything extra.</summary>
-        protected virtual float ExtraHeight => 0f;
+        protected virtual float ExtraHeight => PlayerRoster.Entries.Count > 1 ? 34f : 0f;
 
         /// <summary>Per-row extras, after the name, status and ping are filled in.</summary>
-        protected virtual void RefreshRow(Row row, bool isMe) { }
+        protected virtual void RefreshRow(Row row, bool isMe)
+        {
+            // you can't mute yourself
+            row.mute.gameObject.SetActive(!isMe && row.entry.netId != 0);
+            bool muted = VoiceMutes.IsMuted(row.entry.connectionId);
+            row.muteLabel.text = muted ? "Muted" : "Mute";
+            row.muteLabel.color = muted ? MenuStyle.Red : WithAlpha(MenuStyle.Bone, _cursorFree ? 0.9f : 0.45f);
+            row.mute.interactable = _cursorFree;
+        }
 
         private static (string, Color) StatusOf(RosterEntry e)
         {
@@ -174,11 +250,29 @@ namespace DonkaPhiPisa.UI
             row.name.richText = true;
             row.name.overflowMode = TextOverflowModes.Ellipsis;
 
-            row.status = Text("Status", row.root, TextFont, 26f, MenuStyle.Bone, TextAlignmentOptions.Left);
-            Place(row.status.rectTransform, NameW + 10f, 0f, StatusW, RowH);
+            row.status = Text("Status", row.root, TextFont, 24f, MenuStyle.Bone, TextAlignmentOptions.Left);
+            Place(row.status.rectTransform, NameW + 5f, 0f, StatusW, RowH);
 
             row.ping = Text("Ping", row.root, TextFont, 26f, MenuStyle.Bone, TextAlignmentOptions.Right);
-            Place(row.ping.rectTransform, NameW + StatusW + 20f, 0f, 90f, RowH);
+            Place(row.ping.rectTransform, NameW + StatusW + 10f, 0f, PingW, RowH);
+
+            RectTransform box = NewUI("Mute", row.root);
+            Place(box, Width - Pad * 2f - MuteW, 0f, MuteW, RowH);
+            var hitArea = box.gameObject.AddComponent<Image>();
+            hitArea.color = new Color(0f, 0f, 0f, 0f); // invisible, just catches the mouse
+            row.mute = box.gameObject.AddComponent<Button>();
+            row.mute.targetGraphic = hitArea;
+            row.mute.transition = Selectable.Transition.None;
+            row.mute.navigation = new Navigation { mode = Navigation.Mode.None };
+            row.muteLabel = Text("Label", box, TextFont, 26f, MenuStyle.Bone, TextAlignmentOptions.Right);
+            row.muteLabel.rectTransform.anchorMin = Vector2.zero;
+            row.muteLabel.rectTransform.anchorMax = Vector2.one;
+            row.muteLabel.rectTransform.offsetMin = row.muteLabel.rectTransform.offsetMax = Vector2.zero;
+            row.mute.onClick.AddListener(() =>
+            {
+                VoiceMutes.Toggle(row.entry.connectionId);
+                _dirty = true;
+            });
             return row;
         }
 

@@ -49,7 +49,7 @@ namespace DonkaPhiPisa.TitleScreen
         }
 
         /// <summary>The game scenes have no EventSystem (the menu needs one for the keyboard and mouse).</summary>
-        private static void EnsureEventSystem()
+        public static void EnsureEventSystem()
         {
             if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
             var go = new GameObject("EventSystem", typeof(EventSystem)); // in the game scene, so it goes with it

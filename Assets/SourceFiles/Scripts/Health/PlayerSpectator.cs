@@ -276,6 +276,7 @@ namespace DonkaPhiPisa.Health
 
         private static bool NextPressed()
         {
+            if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false; // clicks go to the player list's Mute buttons
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 #else
@@ -285,6 +286,7 @@ namespace DonkaPhiPisa.Health
 
         private static bool PreviousPressed()
         {
+            if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false;
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
 #else
