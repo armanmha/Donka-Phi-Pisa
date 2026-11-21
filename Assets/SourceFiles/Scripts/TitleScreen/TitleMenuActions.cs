@@ -167,6 +167,7 @@ namespace DonkaPhiPisa.TitleScreen
             GameSettings.Brightness = GameSettings.DefaultBrightness;
             GameSettings.HeadBobStrength = GameSettings.DefaultHeadBob;
             GameSettings.Fullscreen = true;
+            GameSettings.ShowStats = GameSettings.DefaultShowStats;
             ApplyAndSave();
         }
 
