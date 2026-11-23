@@ -228,6 +228,7 @@ namespace DonkaPhiPisa.Consumables
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || Suppressed) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.consumable) return;

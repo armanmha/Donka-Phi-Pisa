@@ -15,6 +15,10 @@ namespace DonkaPhiPisa.Objectives
     /// Normally only a row of hand-carved tally marks shows: one per required order, bright when it's done,
     /// faint when it isn't. Hold Tab and the full list slides out from the right edge (Tab also shows your
     /// strike card at the bottom). A new order glows with a small NEW tag for a few seconds.
+    ///
+    /// When an order is finished, every player hears a chime (Complete Sound, or Resources/Sounds/ObjectiveComplete
+    /// if that's empty). It listens to the synced list, so it works on the host and on clients with no extra
+    /// network messages, and players who join late don't hear chimes for orders that were already done.
     /// </summary>
     [AddComponentMenu("Donka Phi Pisa/Objectives HUD")]
     public class ObjectivesHUD : MonoBehaviour
@@ -35,6 +39,11 @@ namespace DonkaPhiPisa.Objectives
         [Tooltip("Show \"You can leave.\" / \"You can't leave yet.\" under the list. Off in the frat house tutorial.")]
         public bool showLeaveLine = true;
 
+        [Header("Sound")]
+        [Tooltip("Played for every player when an order is finished. Empty = Resources/Sounds/ObjectiveComplete.")]
+        public AudioClip completeSound;
+        [Range(0f, 1f)] public float completeVolume = 0.5f;
+
         /// <summary>Where the full list sits when it's out (screen pixels), so other HUD pieces can line up under it
         /// (the strike card does). Bottom is -1 when there's no list on screen.</summary>
         public static float LocalPanelBottom { get; private set; } = -1f;
@@ -53,6 +62,11 @@ namespace DonkaPhiPisa.Objectives
         private readonly Dictionary<string, float> _firstSeen = new Dictionary<string, float>();
         private FirstPersonController _localFpc;
 
+        private const string DefaultCompleteSound = "Sounds/ObjectiveComplete";
+        private ObjectiveTracker _listening;
+        private AudioSource _audio;
+        private int _lastChimeFrame = -1;
+
         private void Awake()
         {
             _tracker = GetComponent<ObjectiveTracker>();
@@ -62,6 +76,7 @@ namespace DonkaPhiPisa.Objectives
         private void Update()
         {
             if (_tracker == null) _tracker = ObjectiveTracker.Instance;
+            Listen(_tracker);
             FindLocalPlayer();
 
             bool busy = PauseMenu.IsOpen || (_localFpc != null && _localFpc.InputLocked);
@@ -74,6 +89,51 @@ namespace DonkaPhiPisa.Objectives
                 foreach (ObjectiveState o in _tracker.objectives)
                     if (!_firstSeen.ContainsKey(o.id))
                         _firstSeen[o.id] = Time.time - _startTime < 2f ? -100f : Time.time;
+        }
+
+        // =====================================================================
+        // Completion chime
+        // =====================================================================
+
+        private void OnDestroy() => Listen(null);
+
+        private void Listen(ObjectiveTracker tracker)
+        {
+            if (tracker == _listening) return;
+            if (_listening != null) _listening.objectives.OnSet -= OnObjectiveSet;
+            _listening = tracker;
+            if (_listening != null) _listening.objectives.OnSet += OnObjectiveSet;
+        }
+
+        /// <summary>True when this change is the moment an order got finished.</summary>
+        public static bool JustFinished(ObjectiveState before, ObjectiveState after) => !before.done && after.done;
+
+        // Mirror calls this on the host when the server changes an order, and on clients when the change arrives.
+        private void OnObjectiveSet(int index, ObjectiveState before)
+        {
+            if (_listening == null || index < 0 || index >= _listening.objectives.Count) return;
+            if (JustFinished(before, _listening.objectives[index])) PlayCompleteSound();
+        }
+
+        private void PlayCompleteSound()
+        {
+            if (!NetworkClient.active) return;                // a dedicated server has nobody to hear it
+            if (Time.frameCount == _lastChimeFrame) return;   // two orders finished at once: one chime
+            _lastChimeFrame = Time.frameCount;
+
+            if (completeSound == null) completeSound = Resources.Load<AudioClip>(DefaultCompleteSound);
+            if (completeSound == null)
+            {
+                Debug.LogWarning($"[Objectives] No completion sound: set Complete Sound or add Resources/{DefaultCompleteSound}.");
+                return;
+            }
+            if (_audio == null)
+            {
+                _audio = gameObject.AddComponent<AudioSource>();
+                _audio.playOnAwake = false;
+                _audio.spatialBlend = 0f; // a HUD sound: same volume wherever you are
+            }
+            _audio.PlayOneShot(completeSound, completeVolume);
         }
 
         private void FindLocalPlayer()
@@ -98,6 +158,7 @@ namespace DonkaPhiPisa.Objectives
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_tracker == null || _visible <= 0.001f) { LocalPanelBottom = -1f; return; }
             float s = HudTheme.Scale;
             LocalPanelWidth = PanelWidth(s);

@@ -173,6 +173,7 @@ namespace DonkaPhiPisa.NPC
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || !pantsDown || Busy) return;
             float s = HudTheme.Scale;
             float y = Screen.height * 0.7f;

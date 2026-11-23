@@ -12,3 +12,4 @@ Assets/ObjectiveEnvironment_Assets/Realistic[[:space:]]Terrain[[:space:]]Texture
 Assets/Mirror/Transports/EOSTransport/EOSSDK/*.dll filter=lfs diff=lfs merge=lfs -text
 Assets/Mirror/Transports/EOSTransport/EOSSDK/*.dylib filter=lfs diff=lfs merge=lfs -text
 Assets/Mirror/Transports/EOSTransport/EOSSDK/*.so filter=lfs diff=lfs merge=lfs -text
+Assets/SourceFiles/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
