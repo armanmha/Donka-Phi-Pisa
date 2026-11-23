@@ -180,15 +180,26 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Transform candles = altar.Find("Candles");
             if (candles != null) foreach (Transform c in candles) Settle(c, -0.03f, 12f);
 
+            // each ring stone half sunk into the ground; the lift comes from the stone's own size, so fitting the
+            // altar again (the host does it, then every player's game) always gives the same result
             Transform ring = altar.Find("StoneRing");
             if (ring != null)
                 foreach (Transform stone in ring)
-                    Settle(stone, stone.localPosition.y, 25f); // keeps each stone half sunk, as built
+                {
+                    float lift = stone.TryGetComponent(out MeshFilter mf) && mf.sharedMesh != null
+                        ? mf.sharedMesh.bounds.extents.y * 0.5f : 0.02f;
+                    Settle(stone, lift, 25f);
+                }
 
+            // the moss clumps on the ground around the base (not the ones on the plinth or the slab)
             Transform moss = altar.Find("Altar/Moss");
             if (moss != null)
                 foreach (Transform m in moss)
-                    if (m.localPosition.y < 0.05f) Settle(m, -0.01f, 30f); // only the clumps on the ground
+                {
+                    Vector3 local = altar.InverseTransformPoint(m.position);
+                    bool offTheBase = Mathf.Abs(local.x) > PlinthSize.x * 0.5f || Mathf.Abs(local.z) > PlinthSize.z * 0.5f;
+                    if (offTheBase) Settle(m, -0.01f, 30f);
+                }
         }
 
         public static float GroundUnder(Vector3 p, Transform ignore)
