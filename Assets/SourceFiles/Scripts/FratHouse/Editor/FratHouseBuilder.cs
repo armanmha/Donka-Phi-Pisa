@@ -32,14 +32,8 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     /// </summary>
     public static partial class FratHouseBuilder
     {
-        private const string SourceScene = "Assets/Scenes/GetStarted_Scene.unity";
-        private const string ScenePath = "Assets/Scenes/FratHouse_Tutorial.unity";
         private const string RootName = "FratHouse";
         private const string Menu = "Tools/Donka Phi Pisa/Frat House/";
-
-        // level geometry from the test scene that the house replaces
-        private static readonly string[] OldLevelRoots =
-            { "Ground", "01_Box_Yellow", "02_Box_Orange", "03_Box_Orange", "04_Box_Red", "Collectibles", "Test Damage Zone", "Tutorial", "Items", "Consumables" };
 
         // footprint + heights (house-local metres)
         private const float W = 20f, D = 18f;
@@ -57,38 +51,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Menu
         // =====================================================================
 
-        [MenuItem(Menu + "Create Frat House Tutorial Scene", priority = 0)]
-        public static void CreateScene()
-        {
-            if (Application.isPlaying) { Debug.LogWarning("[FratHouse] Leave Play mode first."); return; }
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
-            {
-                if (!EditorUtility.DisplayDialog("Frat House", $"{ScenePath} already exists. Replace it with a fresh copy?\n\n" +
-                        "(To keep your edits and just regenerate the house, use 'Rebuild House In Open Scene' instead.)", "Replace", "Cancel"))
-                    return;
-                AssetDatabase.DeleteAsset(ScenePath);
-            }
-
-            // start from the test scene so the NetworkManager, lighting, post-processing, revive point etc. come along
-            if (!AssetDatabase.CopyAsset(SourceScene, ScenePath)) { Debug.LogError($"[FratHouse] Couldn't copy {SourceScene}"); return; }
-            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-
-            foreach (GameObject root in scene.GetRootGameObjects())
-            {
-                bool oldLevel = OldLevelRoots.Contains(root.name) || root.GetComponentInChildren<FratBrotherNPC>(true) != null;
-                if (oldLevel) Object.DestroyImmediate(root);
-            }
-
-            Build(scene);
-            AddToBuildSettings();
-            EditorSceneManager.SaveScene(scene);
-            Debug.Log($"[FratHouse] Created {ScenePath}. Press Play and Host to walk around. " +
-                      "Change FratHouseBuilder.cs and use 'Rebuild House In Open Scene' to iterate.");
-        }
-
-        [MenuItem(Menu + "Rebuild House In Open Scene", priority = 1)]
+        [MenuItem(Menu + "Rebuild House In Open Scene", priority = 0)]
         public static void Rebuild()
         {
             if (Application.isPlaying) { Debug.LogWarning("[FratHouse] Leave Play mode first."); return; }
@@ -98,14 +61,6 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Build(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             Debug.Log("[FratHouse] Rebuilt. Save the scene (Cmd/Ctrl+S).");
-        }
-
-        private static void AddToBuildSettings()
-        {
-            var scenes = EditorBuildSettings.scenes.ToList();
-            if (scenes.Any(s => s.path == ScenePath)) return;
-            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         // =====================================================================

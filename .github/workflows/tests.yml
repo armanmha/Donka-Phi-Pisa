@@ -1,0 +1,75 @@
+# Runs the Unity Edit Mode tests (Assets/Tests) on every pull request into main and every push to main.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions), from a Unity account that has a
+# Personal license activated:
+#   UNITY_LICENSE   the contents of the .ulf license file (see https://game.ci/docs/github/activation)
+#   UNITY_EMAIL     that account's email
+#   UNITY_PASSWORD  that account's password
+# Until they're added, the job skips with a warning instead of failing.
+
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editmode:
+    name: Edit Mode tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: write # lets the test runner post results on the pull request
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Check for a Unity license
+        id: license
+        run: |
+          if [ -z "$UNITY_LICENSE" ] || [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::warning::Unity license secrets aren't set, so tests were skipped. See the top of .github/workflows/tests.yml."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Git LFS is off on purpose: the tests only need code and text assets, and pulling ~500 MB of models,
+      # textures and audio on every run would use up the repository's free LFS bandwidth in a few days.
+      - uses: actions/checkout@v4
+        if: steps.license.outputs.ok == 'true'
+        with:
+          lfs: false
+
+      - uses: actions/cache@v4
+        if: steps.license.outputs.ok == 'true'
+        with:
+          path: Library
+          key: Library-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('Assets/**/*.cs') }}
+          restore-keys: |
+            Library-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
+            Library-
+
+      - uses: game-ci/unity-test-runner@v4
+        if: steps.license.outputs.ok == 'true'
+        id: tests
+        with:
+          testMode: editmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Edit Mode test results
+          artifactsPath: test-results
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.license.outputs.ok == 'true'
+        with:
+          name: test-results
+          path: ${{ steps.tests.outputs.artifactsPath }}

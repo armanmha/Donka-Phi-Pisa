@@ -178,7 +178,7 @@ namespace DonkaPhiPisa.Networking
         }
 
         /// <summary>One line, no markup or control characters, at most MaxLength.</summary>
-        private static string Clean(string text)
+        public static string Clean(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
             var sb = new System.Text.StringBuilder(Mathf.Min(text.Length, MaxLength));
@@ -197,6 +197,7 @@ namespace DonkaPhiPisa.Networking
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!CanChat) return; // hidden while you're alive
             GUI.depth = -50; // over the HUD, under the pause and settings menus
 

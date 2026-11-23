@@ -786,6 +786,7 @@ namespace DonkaPhiPisa.NPC
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!showDebug || !Debug.isDebugBuild) return;
             Camera cam = Camera.main;
             if (cam == null) return;

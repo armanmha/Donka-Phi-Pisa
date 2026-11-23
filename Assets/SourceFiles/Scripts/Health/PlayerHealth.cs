@@ -123,6 +123,37 @@ namespace DonkaPhiPisa.Health
             health = Mathf.Min(maxHealth, health + amount);
         }
 
+        /// <summary>
+        /// Kills the player instantly (used by KillZone, e.g. falling into the ravine).
+        /// If paddleSpawn is set, their paddle (and any paddle they were carrying) appears there
+        /// instead of where they died, so teammates can actually reach it.
+        /// </summary>
+        [Server]
+        public void Kill(Transform paddleSpawn = null)
+        {
+            if (isDead) return;
+
+            if (paddleSpawn != null)
+            {
+                // a paddle we were carrying goes to the spawn spot too, nudged so they don't overlap
+                Vector3 offset = paddleSpawn.right * 0.5f;
+                foreach (RevivePaddle carried in new List<RevivePaddle>(RevivePaddle.ServerPaddles))
+                    if (carried != null && carried.carrier == netIdentity)
+                    {
+                        carried.ServerPlaceAt(paddleSpawn.position + offset, paddleSpawn.eulerAngles.y);
+                        offset += paddleSpawn.right * 0.5f;
+                    }
+            }
+
+            _paddleSpawnOverride = paddleSpawn;
+            health = 0;
+            Die();
+            _paddleSpawnOverride = null;
+        }
+
+        // set by Kill() so DropPaddle() spawns the paddle somewhere other than where we died
+        private Transform _paddleSpawnOverride;
+
         [Server]
         private void Die()
         {
@@ -153,7 +184,8 @@ namespace DonkaPhiPisa.Health
             }
 
             RevivePaddle paddle = Instantiate(revivePaddlePrefab);
-            paddle.ServerInit(netIdentity, transform.position + Vector3.up * 0.03f, Quaternion.Euler(90f, transform.eulerAngles.y, 0f));
+            Transform spot = _paddleSpawnOverride != null ? _paddleSpawnOverride : transform;
+            paddle.ServerInit(netIdentity, spot.position + Vector3.up * 0.03f, Quaternion.Euler(90f, spot.eulerAngles.y, 0f));
             NetworkServer.Spawn(paddle.gameObject);
         }
 

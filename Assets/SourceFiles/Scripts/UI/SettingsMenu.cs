@@ -15,7 +15,7 @@ namespace DonkaPhiPisa.UI
     ///   Audio &amp; Voice - volumes, a left/right speaker test, which microphone, mic volume, push-to-talk or voice activation (with a live mic
     ///                     meter and a "hear myself" test while you're in a game)  (issue #122)
     ///   Controls      - mouse, and every rebindable key: click one, then press the new key  (Keybinds)
-    ///   Video         - field of view, brightness, head bob, fullscreen
+    ///   Video         - field of view, brightness, head bob, fullscreen, ping / FPS readout
     /// Changes apply straight away, and are saved on this computer when you leave the menu (Back or Esc).
     /// (The list of controls is in the pause menu, behind its "?" button.)
     ///
@@ -223,7 +223,7 @@ namespace DonkaPhiPisa.UI
             GUILayout.EndHorizontal();
         }
 
-        private static void PlaySpeakerTest()
+        public static void PlaySpeakerTest()
         {
             if (_testSource == null)
             {
@@ -371,6 +371,18 @@ namespace DonkaPhiPisa.UI
             Slider("Head Bob", ref GameSettings.HeadBobStrength, 0f, 1f,
                 GameSettings.HeadBobStrength <= 0.001f ? "Off" : Percent(GameSettings.HeadBobStrength));
             Toggle(Application.isEditor ? "Fullscreen (builds only)" : "Fullscreen", ref GameSettings.Fullscreen);
+            Toggle("Show Ping / FPS", ref GameSettings.ShowStats);
+
+            Section("ACCESSIBILITY");
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Colorblind Mode", MenuTheme.Label(16), GUILayout.Width(170));
+            if (GUILayout.Button($"<  {GameSettings.Colorblind}  >", MenuTheme.Label(16), GUILayout.Width(240)))
+            {
+                int count = System.Enum.GetValues(typeof(ColorblindMode)).Length;
+                GameSettings.Colorblind = (ColorblindMode)(((int)GameSettings.Colorblind + 1) % count);
+            }
+            GUILayout.EndHorizontal();
+            Toggle("Reduce Flashing", ref GameSettings.ReduceFlashing);
         }
 
         // ---------------- widgets ----------------
