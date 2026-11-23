@@ -50,7 +50,7 @@ MonoBehaviour:
     completeOn: rock:painted
     target: {fileID: 0}
   - id: paddle
-    title: Find the pieces of the old paddle
+    title: Find the broken paddle pieces
     goal: 4
     optional: 0
     completeOn: paddle_piece:found

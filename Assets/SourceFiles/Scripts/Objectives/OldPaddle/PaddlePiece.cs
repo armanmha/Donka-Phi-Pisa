@@ -8,12 +8,12 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     /// and the altar use to tell the pieces apart.
     ///
     /// The paddle is the same picture as the death/revive paddle, cut into: the handle, then the blade split
-    /// between the three letters (Delta, Phi, Pi). The break lines are jagged and shared between neighbours,
+    /// between the three letters: Donka (the Delta), Phi and Pisa (the Pi). The break lines are jagged and shared between neighbours,
     /// so the pieces fit back together on the altar.
     /// </summary>
     public class PaddlePiece : MonoBehaviour
     {
-        public enum Part { Handle = 0, Delta = 1, Phi = 2, Pi = 3 }
+        public enum Part { Handle = 0, Donka = 1, Phi = 2, Pisa = 3 }
 
         public const int PieceCount = 4;
 
@@ -21,18 +21,18 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public static readonly string[] ItemIds =
         {
             "paddle_piece_handle",
-            "paddle_piece_delta",
+            "paddle_piece_donka",
             "paddle_piece_phi",
-            "paddle_piece_pi",
+            "paddle_piece_pisa",
         };
 
         /// <summary>Display names, indexed by Part.</summary>
         public static readonly string[] DisplayNames =
         {
             "Paddle Handle",
-            "Delta Piece",
+            "Donka Piece",
             "Phi Piece",
-            "Pi Piece",
+            "Pisa Piece",
         };
 
         [Tooltip("Which piece of the paddle this is.")]

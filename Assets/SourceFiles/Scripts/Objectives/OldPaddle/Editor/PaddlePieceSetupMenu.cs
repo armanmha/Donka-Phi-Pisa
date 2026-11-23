@@ -9,11 +9,11 @@ using UnityEngine;
 namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
 {
     /// <summary>
-    /// Tools > Donka Phi Pisa > Objectives > Old Paddle
+    /// Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces
     ///
     /// Builds the four pieces of the old paddle from the same picture the death/revive paddle uses
     /// (Resources/HUD/Paddle_Stage0_Full_Clean.png), so they match it exactly:
-    ///   Handle | Delta | Phi | Pi
+    ///   Handle | Donka (the Delta) | Phi | Pisa (the Pi)
     /// Each piece is a thin slab (letters on both faces, dark edges, raw light wood on the jagged break lines).
     /// The break lines are shared between neighbours, so the pieces fit back together on the altar.
     ///
@@ -22,7 +22,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
     /// </summary>
     public static class PaddlePieceSetupMenu
     {
-        private const string Menu = "Tools/Donka Phi Pisa/Objectives/Old Paddle/";
+        private const string Menu = "Tools/Donka Phi Pisa/Objectives/Broken Paddle Pieces/";
         private const string ItemsFolder = "Assets/SourceFiles/Resources/Items";
         private const string PrefabFolder = "Assets/Prefabs/Items";
         private const string ModelFolder = "Assets/Prefabs/Items/Models";
@@ -43,6 +43,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         private const float BladeCutDepth = 10f;
         private const float ToothSpacing = 12f; // pixels between a peak and the next dip of the jagged edge
         private const float RowStep = 2f;
+        private const float GlowIntensity = 0.03f;
+        private const float GlowRange = 0.6f;
 
         // spots on the picture used to colour the slab's outer edges
         private static readonly Vector2 BladeEdgePixel = new Vector2(207f, 120f); // the dark outline
@@ -75,6 +77,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             EnsureFolder(ItemsFolder);
             EnsureFolder(PrefabFolder);
             EnsureFolder(ModelFolder);
+            RenameOldPieces();
 
             var created = new List<GameObject>();
             for (int i = 0; i < PaddlePiece.PieceCount; i++)
@@ -90,7 +93,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
 
             RegisterWithNetworkManager(created);
             AssetDatabase.SaveAssets();
-            Debug.Log("[OldPaddle] The 4 paddle pieces are set up (Handle, Delta, Phi, Pi) in Resources/Items and Prefabs/Items.");
+            Debug.Log("[OldPaddle] The 4 paddle pieces are set up (Handle, Donka, Phi, Pisa) in Resources/Items and Prefabs/Items.");
             return true;
         }
 
@@ -167,7 +170,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
                         case PaddlePiece.Part.Handle:
                             cutRight = Jagged(HandleCut, HandleCutDepth, y, 1);
                             break;
-                        case PaddlePiece.Part.Delta:
+                        case PaddlePiece.Part.Donka:
                             if (row >= handleTop && row <= handleBottom) cutLeft = Jagged(HandleCut, HandleCutDepth, y, 1);
                             cutRight = Jagged(DeltaPhiCut, BladeCutDepth, y, 2);
                             break;
@@ -175,7 +178,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
                             cutLeft = Jagged(DeltaPhiCut, BladeCutDepth, y, 2);
                             cutRight = Jagged(PhiPiCut, BladeCutDepth, y, 3);
                             break;
-                        case PaddlePiece.Part.Pi:
+                        case PaddlePiece.Part.Pisa:
                             cutLeft = Jagged(PhiPiCut, BladeCutDepth, y, 3);
                             break;
                     }
@@ -421,13 +424,13 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
                 {
                     glowT = new GameObject("Glow").transform;
                     glowT.SetParent(root.transform, false);
-                    Light light = glowT.gameObject.AddComponent<Light>();
-                    light.type = LightType.Point;
-                    light.color = new Color(1f, 0.6f, 0.35f);
-                    light.range = 1.2f;
-                    light.intensity = 0.4f;
-                    light.shadows = LightShadows.None;
                 }
+                if (!glowT.TryGetComponent(out Light light)) light = glowT.gameObject.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = new Color(1f, 0.6f, 0.35f);
+                light.range = GlowRange;
+                light.intensity = GlowIntensity;
+                light.shadows = LightShadows.None;
                 glowT.localPosition = new Vector3(0f, 0f, -0.15f);
 
                 if (!root.TryGetComponent(out WorldItem worldItem)) worldItem = root.AddComponent<WorldItem>(); // adds NetworkIdentity
@@ -523,6 +526,41 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             Selection.activeGameObject = last;
             Debug.Log("[OldPaddle] Added the 4 paddle pieces in front of the spawn point (preview). " +
                       "Delete them before saving if you don't want them in this scene.");
+        }
+
+        // =====================================================================
+        // Testing in Play mode (as the host)
+        // =====================================================================
+
+        [MenuItem(Menu + "Play Mode: Force Broken Paddle Pieces + Respawn", priority = 40)]
+        public static void ForceObjective()
+        {
+            if (!Application.isPlaying || !NetworkServer.active)
+            {
+                Debug.LogWarning("[OldPaddle] Enter Play mode and host a game on a forest map first.");
+                return;
+            }
+            PaddlePieceSpawner.ServerForceObjective();
+        }
+
+        /// <summary>The Delta and Pi pieces were renamed Donka and Pisa: rename their old files (keeps every reference).</summary>
+        private static void RenameOldPieces()
+        {
+            (string from, string to)[] names = { ("Delta Piece", "Donka Piece"), ("Pi Piece", "Pisa Piece") };
+            foreach (var (from, to) in names)
+            {
+                Rename($"{ItemsFolder}/{from}.asset", to);
+                Rename($"{PrefabFolder}/{from}_Dropped.prefab", $"{to}_Dropped");
+            }
+            Rename($"{ModelFolder}/PaddlePiece_Delta.asset", "PaddlePiece_Donka");
+            Rename($"{ModelFolder}/PaddlePiece_Pi.asset", "PaddlePiece_Pisa");
+        }
+
+        private static void Rename(string path, string newName)
+        {
+            if (AssetDatabase.LoadMainAssetAtPath(path) == null) return;
+            string error = AssetDatabase.RenameAsset(path, newName);
+            if (!string.IsNullOrEmpty(error)) Debug.LogWarning($"[OldPaddle] Couldn't rename {path}: {error}");
         }
 
         private static void EnsureFolder(string path)

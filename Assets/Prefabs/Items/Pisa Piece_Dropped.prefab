@@ -43,8 +43,8 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 1, g: 0.6, b: 0.35, a: 1}
-  m_Intensity: 0.4
-  m_Range: 1.2
+  m_Intensity: 0.03
+  m_Range: 0.6
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.802082
   m_CookieSize2D: {x: 0.5, y: 0.5}
@@ -97,7 +97,7 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &4274451353495798154
+--- !u!1 &8279302213541313520
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -105,9 +105,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 810921005366291784}
-  - component: {fileID: 1554270277037548028}
-  - component: {fileID: 1102190036949370803}
+  - component: {fileID: 6277220414557358354}
+  - component: {fileID: 2834608287741559193}
+  - component: {fileID: 1927557308416247931}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -115,13 +115,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &810921005366291784
+--- !u!4 &6277220414557358354
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4274451353495798154}
+  m_GameObject: {fileID: 8279302213541313520}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -130,21 +130,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8675105904981645606}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &1554270277037548028
+--- !u!33 &2834608287741559193
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4274451353495798154}
+  m_GameObject: {fileID: 8279302213541313520}
   m_Mesh: {fileID: 4300000, guid: 159f2a1776c854cc7ab54dbf0919a467, type: 2}
---- !u!23 &1102190036949370803
+--- !u!23 &1927557308416247931
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4274451353495798154}
+  m_GameObject: {fileID: 8279302213541313520}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -206,7 +206,7 @@ GameObject:
   - component: {fileID: 5118081391263120242}
   - component: {fileID: 5506284072471690626}
   m_Layer: 0
-  m_Name: Pi Piece_Dropped
+  m_Name: Pisa Piece_Dropped
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -226,7 +226,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1374907644157454223}
-  - {fileID: 810921005366291784}
+  - {fileID: 6277220414557358354}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &717721126240164843

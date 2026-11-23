@@ -10,14 +10,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0eaccdc78a7cbe4992d1e23c73a8e91, type: 3}
-  m_Name: Delta Piece
+  m_Name: Pisa Piece
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemData
-  itemId: paddle_piece_delta
-  displayName: Delta Piece
+  itemId: paddle_piece_pisa
+  displayName: Pisa Piece
   icon: {fileID: 0}
   maxStack: 1
   description: A piece of the old Donka Phi Pisa paddle. Bring it to the stone altar.
-  worldPrefab: {fileID: 6716162721871085199, guid: cb1f559cf44d24c809998b7ddfb5e244, type: 3}
+  worldPrefab: {fileID: 8772433328473170552, guid: e51b004de910946f79c0b0bea826d4b5, type: 3}
   weight: 0.4
   throwable: 0
   minThrowSpeed: 4

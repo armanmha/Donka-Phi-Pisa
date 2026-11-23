@@ -20,12 +20,12 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     ///   - far enough from the spawn point, the exit and the other pieces
     /// If a map is too tight for those distances they are relaxed step by step, so all 4 always spawn.
     ///
-    /// Picking up each piece for the first time counts toward "Find the pieces of the old paddle".
+    /// Picking up each piece for the first time counts toward "Find the broken paddle pieces".
     /// </summary>
     public class PaddlePieceSpawner : MonoBehaviour
     {
         public const string ObjectiveId = "paddle";
-        public const string ObjectiveTitle = "Find the pieces of the old paddle";
+        public const string ObjectiveTitle = "Find the broken paddle pieces";
 
         // distances, in metres (relaxed step by step if a map can't fit them)
         private const float MinFromSpawn = 25f;
@@ -147,7 +147,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 if (item == null || item.worldPrefab == null)
                 {
                     Debug.LogWarning("[OldPaddle] The paddle piece items are missing. Run Tools > Donka Phi Pisa > Objectives > " +
-                                     "Old Paddle > Set Up Paddle Pieces.");
+                                     "Broken Paddle Pieces > Set Up Paddle Pieces.");
                     return;
                 }
 
