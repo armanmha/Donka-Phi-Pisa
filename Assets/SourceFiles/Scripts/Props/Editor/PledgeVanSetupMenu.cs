@@ -542,12 +542,21 @@ namespace DonkaPhiPisa.Props.EditorTools
                 beam.transform.localRotation = Quaternion.Euler(5f, side * 5f, 0f); // forward, a little down and out
                 Light l = beam.AddComponent<Light>();
                 l.type = LightType.Spot;
-                l.range = 35f;
-                l.spotAngle = 62f;
-                l.innerSpotAngle = 30f;
-                l.intensity = 9f;
+                l.range = 60f;
+                l.spotAngle = 70f;
+                l.innerSpotAngle = 36f;
+                l.intensity = 28f;
                 l.color = new Color(1f, 0.93f, 0.78f);
                 l.shadows = LightShadows.Soft;
+                var glow = new GameObject("Glow");
+                glow.transform.SetParent(on.transform, false);
+                glow.transform.localPosition = new Vector3(0f, 0f, 0.3f);
+                Light gl = glow.AddComponent<Light>();
+                gl.type = LightType.Point;
+                gl.range = 5f;
+                gl.intensity = 2.5f;
+                gl.color = new Color(1f, 0.93f, 0.78f);
+                gl.shadows = LightShadows.None;
                 onWhenArrived.Add(on);
             }
         }
@@ -595,8 +604,8 @@ namespace DonkaPhiPisa.Props.EditorTools
                 lg.transform.localPosition = new Vector3(0f, 0f, -0.2f);
                 Light l = lg.AddComponent<Light>();
                 l.type = LightType.Point;
-                l.range = 4f;
-                l.intensity = 0.8f;
+                l.range = 8f;
+                l.intensity = 3f;
                 l.color = new Color(1f, 0.1f, 0.08f);
                 l.shadows = LightShadows.None;
                 onWhenArrived.Add(on);
@@ -728,8 +737,8 @@ namespace DonkaPhiPisa.Props.EditorTools
             dash.transform.localPosition = new Vector3(0f, 1.42f, 1.42f);
             Light dl = dash.AddComponent<Light>();
             dl.type = LightType.Point;
-            dl.range = 2.2f;
-            dl.intensity = 1.1f;
+            dl.range = 2.6f;
+            dl.intensity = 1.8f;
             dl.color = new Color(1f, 0.15f, 0.1f);
             dl.shadows = LightShadows.None;
             onWhenArrived.Add(dash);
@@ -773,9 +782,9 @@ namespace DonkaPhiPisa.Props.EditorTools
                 Plate = Lit("Van_Plate", new Color(0.82f, 0.8f, 0.68f), 0.2f, 0.4f),
                 Amber = Lit("Van_Amber", new Color(0.75f, 0.42f, 0.05f), 0f, 0.85f),
                 LensOff = Lit("Van_LensOff", new Color(0.55f, 0.55f, 0.5f), 0f, 0.92f),
-                LensOn = Emissive("Van_LensOn", new Color(1f, 0.97f, 0.88f), new Color(6f, 5.6f, 4.6f)),
+                LensOn = Emissive("Van_LensOn", new Color(1f, 0.97f, 0.88f), new Color(16f, 15f, 12.5f)),
                 TailOff = Lit("Van_TailOff", new Color(0.28f, 0.02f, 0.02f), 0f, 0.8f),
-                TailOn = Emissive("Van_TailOn", new Color(0.9f, 0.05f, 0.04f), new Color(4f, 0.2f, 0.15f)),
+                TailOn = Emissive("Van_TailOn", new Color(0.9f, 0.05f, 0.04f), new Color(12f, 0.6f, 0.45f)),
                 Spray = Spray(),
             };
             return m;
