@@ -543,6 +543,18 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             PaddlePieceSpawner.ServerForceObjective();
         }
 
+        private const string MarkersMenu = Menu + "Show Test Markers";
+
+        [MenuItem(MarkersMenu, priority = 41)]
+        private static void ToggleMarkers() => PaddlePiece.ShowTestMarkers = !PaddlePiece.ShowTestMarkers;
+
+        [MenuItem(MarkersMenu, true)]
+        private static bool ToggleMarkersCheck()
+        {
+            UnityEditor.Menu.SetChecked(MarkersMenu, PaddlePiece.ShowTestMarkers);
+            return true;
+        }
+
         /// <summary>The Delta and Pi pieces were renamed Donka and Pisa: rename their old files (keeps every reference).</summary>
         private static void RenameOldPieces()
         {
