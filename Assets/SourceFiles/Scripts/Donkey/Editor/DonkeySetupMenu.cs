@@ -10,7 +10,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
 {
     /// <summary>
     /// One-click setup under  Tools > Donka Phi Pisa > Donkey.
-    /// Open the game scene to set up (FratHouse_Tutorial or Forest1) first, and don't be in Play mode. Safe to run more than once.
+    /// Open GetStarted_Scene first, and don't be in Play mode. Safe to run more than once.
     /// Model: "Donkey" by Quaternius (CC0, poly.pizza), in Models/Donkey/Donkey.glb.
     /// </summary>
     public static class DonkeySetupMenu

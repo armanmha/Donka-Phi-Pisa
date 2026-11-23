@@ -11,9 +11,6 @@ using UnityEngine.InputSystem;
 
 namespace DonkaPhiPisa.UI
 {
-    /// <summary>Which HUD palette to use (issue #152). Protanopia and Deuteranopia share the red-green-safe one.</summary>
-    public enum ColorblindMode { Off, Protanopia, Deuteranopia, Tritanopia }
-
     /// <summary>
     /// Player settings (issue #51), saved on this computer with PlayerPrefs so they stick between sessions.
     /// Change a value, then call Apply() (SettingsMenu does both). Other scripts read the values directly,
@@ -33,9 +30,6 @@ namespace DonkaPhiPisa.UI
         public const float DefaultFieldOfView = 60f;
         public const float DefaultBrightness = 0f;
         public const float DefaultHeadBob = 1f;
-        public const ColorblindMode DefaultColorblind = ColorblindMode.Off;
-        public const bool DefaultReduceFlashing = false;
-        public const bool DefaultShowStats = false;
 
         // ---------------- values ----------------
 
@@ -71,16 +65,6 @@ namespace DonkaPhiPisa.UI
 
         public static bool Fullscreen = true;
 
-        /// <summary>Swaps the HUD's good / warning / bad colours for ones this kind of colour blindness can tell apart.</summary>
-        public static ColorblindMode Colorblind = DefaultColorblind;
-
-        /// <summary>Photosensitivity: steady lights instead of flickering ones, no beat-pulsing party lights, no white
-        /// jump-scare flash, and a softer damage flash and low-health heartbeat.</summary>
-        public static bool ReduceFlashing = DefaultReduceFlashing;
-
-        /// <summary>Shows a small ping / FPS readout in the top-left corner (PerformanceOverlay).</summary>
-        public static bool ShowStats = DefaultShowStats;
-
         // ---------------- save / load ----------------
 
         private const string Prefix = "settings.";
@@ -104,10 +88,6 @@ namespace DonkaPhiPisa.UI
             FieldOfView = PlayerPrefs.GetFloat(Prefix + "fieldOfView", DefaultFieldOfView);
             Brightness = PlayerPrefs.GetFloat(Prefix + "brightness", DefaultBrightness);
             HeadBobStrength = PlayerPrefs.GetFloat(Prefix + "headBob", DefaultHeadBob);
-            int colorblind = PlayerPrefs.GetInt(Prefix + "colorblind", (int)DefaultColorblind);
-            Colorblind = System.Enum.IsDefined(typeof(ColorblindMode), colorblind) ? (ColorblindMode)colorblind : DefaultColorblind;
-            ReduceFlashing = PlayerPrefs.GetInt(Prefix + "reduceFlashing", DefaultReduceFlashing ? 1 : 0) == 1;
-            ShowStats = PlayerPrefs.GetInt(Prefix + "showStats", DefaultShowStats ? 1 : 0) == 1;
             Fullscreen = Screen.fullScreenMode != FullScreenMode.Windowed;
         }
 
@@ -123,9 +103,6 @@ namespace DonkaPhiPisa.UI
             PlayerPrefs.SetFloat(Prefix + "fieldOfView", FieldOfView);
             PlayerPrefs.SetFloat(Prefix + "brightness", Brightness);
             PlayerPrefs.SetFloat(Prefix + "headBob", HeadBobStrength);
-            PlayerPrefs.SetInt(Prefix + "colorblind", (int)Colorblind);
-            PlayerPrefs.SetInt(Prefix + "reduceFlashing", ReduceFlashing ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "showStats", ShowStats ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -141,9 +118,6 @@ namespace DonkaPhiPisa.UI
             FieldOfView = DefaultFieldOfView;
             Brightness = DefaultBrightness;
             HeadBobStrength = DefaultHeadBob;
-            Colorblind = DefaultColorblind;
-            ReduceFlashing = DefaultReduceFlashing;
-            ShowStats = DefaultShowStats;
         }
 
         // ---------------- applying ----------------
@@ -159,12 +133,7 @@ namespace DonkaPhiPisa.UI
             ApplyKeybinds();
 
             if (!Application.isEditor && (Screen.fullScreenMode != FullScreenMode.Windowed) != Fullscreen)
-            {
-                // fullscreen at the monitor's own resolution (just switching the mode keeps the window's size,
-                // which letterboxes a 4:3 window on a wide screen)
-                if (Fullscreen) Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
-                else Screen.fullScreenMode = FullScreenMode.Windowed;
-            }
+                Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
         }
 
         /// <summary>Sets the local player's camera FOV. Called again whenever a new local player spawns.</summary>

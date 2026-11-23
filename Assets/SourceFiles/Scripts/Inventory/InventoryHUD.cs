@@ -47,7 +47,6 @@ namespace DonkaPhiPisa.Inventory
 
         private void OnGUI()
         {
-            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_interactor == null || !_interactor.isLocalPlayer) return;
 
             DrawCrosshair();

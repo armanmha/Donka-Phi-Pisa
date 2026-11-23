@@ -9,7 +9,7 @@ namespace DonkaPhiPisa.Sound.EditorTools
 {
     /// <summary>
     /// One-click setup under  Tools > Donka Phi Pisa > Sound.
-    /// Open the game scene to set up (FratHouse_Tutorial or Forest1) first, and don't be in Play mode. Safe to run more than once.
+    /// Open GetStarted_Scene first, and don't be in Play mode. Safe to run more than once.
     /// </summary>
     public static class SoundSetupMenu
     {

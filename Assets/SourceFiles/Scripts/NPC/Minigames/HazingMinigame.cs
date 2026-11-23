@@ -136,7 +136,6 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         private void OnGUI()
         {
-            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             float s = S;
 
             // his command, big and glowing, with what he's yelling underneath
