@@ -21,14 +21,44 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         // ---------------- candles ----------------
 
         [Header("Candles")]
-        [Tooltip("Only let the candles be lit once all four paddle pieces are on the altar. Off until placing pieces exists.")]
-        public bool candlesNeedWholePaddle;
+        [Tooltip("Only let the candles be lit once all four paddle pieces are on the altar (the story's order). " +
+                 "Turn off to test the candles on their own.")]
+        public bool candlesNeedWholePaddle = true;
 
         /// <summary>One bit per candle: lit or not. Synced; everyone's flames follow it.</summary>
         [SyncVar(hook = nameof(OnCandlesChanged))] public byte candlesLit;
 
-        /// <summary>Set by the paddle placing (coming next): all four pieces are on the altar.</summary>
-        [SyncVar] public bool paddleWhole;
+        /// <summary>All four pieces are on the altar.</summary>
+        public bool paddleWhole => piecesPlaced == (1 << PaddlePiece.PieceCount) - 1;
+
+        // ---------------- paddle pieces ----------------
+
+        [Header("Placed paddle")]
+        [Tooltip("Warm glow of the placed pieces with one piece in, and with the whole paddle.")]
+        public Vector2 paddleGlow = new Vector2(0.35f, 1.6f);
+        public Color paddleGlowColor = new Color(1f, 0.55f, 0.3f);
+
+        /// <summary>One bit per piece (PaddlePiece.Part): placed in its slot or not. Synced.</summary>
+        [SyncVar(hook = nameof(OnPiecesChanged))] public byte piecesPlaced;
+
+        private readonly Dictionary<int, GameObject> _placedVisuals = new Dictionary<int, GameObject>();
+        private readonly List<Material> _placedMaterials = new List<Material>();
+        private Light _paddleLight;
+        private static AudioClip _placeSound;
+        private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+
+        public bool IsPiecePlaced(int part) => (piecesPlaced & (1 << part)) != 0;
+        public int PlacedCount { get { int n = 0; for (int i = 0; i < PaddlePiece.PieceCount; i++) if (IsPiecePlaced(i)) n++; return n; } }
+
+        public static bool HoldingPiece(PlayerInteractor player, out int part)
+        {
+            part = -1;
+            if (player == null || !player.TryGetComponent(out PlayerInventory inventory)) return false;
+            ItemData held = inventory.SelectedItem;
+            if (held == null) return false;
+            part = PaddlePiece.IndexOf(held.itemId);
+            return part >= 0;
+        }
 
         private readonly List<Transform> _candles = new List<Transform>();
         private static AudioClip _igniteSound;
@@ -45,9 +75,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return held != null && held.itemId == PaddlePieceSpawner.LighterItemId;
         }
 
-        // the altar itself has no prompt (yet): the candles show "Light candle"
-        public string GetPrompt(PlayerInteractor player) => null;
-        public bool CanInteract(PlayerInteractor player) => false;
+        // looking at the altar with a paddle piece in hand: put it in its slot (the candles show their own prompt)
+        public string GetPrompt(PlayerInteractor player) =>
+            HoldingPiece(player, out int part) ? "Place " + PaddlePiece.DisplayNames[part] : null;
+
+        public bool CanInteract(PlayerInteractor player) => HoldingPiece(player, out int part) && !IsPiecePlaced(part);
 
         /// <summary>
         /// Server: a player pressed E on one of the candles (the server only learns it was this altar), so light the
@@ -55,7 +87,13 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         /// </summary>
         public void ServerInteract(PlayerInteractor player)
         {
-            if (!isServer || !HoldingLighter(player) || !CandlesCanBeLit) return;
+            if (!isServer) return;
+            if (HoldingPiece(player, out int part))
+            {
+                ServerPlacePiece(player, part);
+                return;
+            }
+            if (!HoldingLighter(player) || !CandlesCanBeLit) return;
             int best = -1;
             float bestDist = 3.5f; // within reach of a candle
             for (int i = 0; i < _candles.Count; i++)
@@ -77,6 +115,149 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         [Server]
         public void ServerSnuffCandles() => candlesLit = 0;
+
+        /// <summary>Server: takes the piece out of the player's hand and sets it in its slot.</summary>
+        [Server]
+        public void ServerPlacePiece(PlayerInteractor player, int part)
+        {
+            if (part < 0 || part >= PaddlePiece.PieceCount || IsPiecePlaced(part)) return;
+            if (!player.TryGetComponent(out PlayerInventory inventory)) return;
+            if (!inventory.TryRemoveFromSlot(inventory.selectedSlot, 1)) return;
+            piecesPlaced = (byte)(piecesPlaced | (1 << part));
+            if (paddleWhole) Debug.Log("[OldPaddle] The paddle is whole: the candles can be lit.");
+        }
+
+        private void OnPiecesChanged(byte before, byte after) => ApplyPieces(before, after, playSound: true);
+
+        /// <summary>Every player: shows each placed piece in its slot (a local copy of the piece's model).</summary>
+        private void ApplyPieces(byte before, byte after, bool playSound)
+        {
+            for (int part = 0; part < PaddlePiece.PieceCount; part++)
+            {
+                bool placed = (after & (1 << part)) != 0;
+                if (placed && !_placedVisuals.ContainsKey(part))
+                {
+                    GameObject visual = MakePlacedPiece(part);
+                    if (visual != null)
+                    {
+                        _placedVisuals[part] = visual;
+                        if (playSound && (before & (1 << part)) == 0) PlayPlace(visual.transform.position);
+                    }
+                }
+                else if (!placed && _placedVisuals.TryGetValue(part, out GameObject old))
+                {
+                    if (old != null) Destroy(old);
+                    _placedVisuals.Remove(part);
+                }
+            }
+            if (_paddleLight != null) _paddleLight.enabled = PlacedCount > 0;
+        }
+
+        private GameObject MakePlacedPiece(int part)
+        {
+            Transform socket = transform.Find("Altar/Sockets/Socket_" + (PaddlePiece.Part)part);
+            ItemData item = ItemDatabase.Get(PaddlePiece.ItemIds[part]);
+            Transform model = item != null && item.worldPrefab != null ? item.worldPrefab.transform.Find("Model") : null;
+            if (socket == null || model == null) return null;
+
+            GameObject visual = Instantiate(model.gameObject, socket, false);
+            visual.name = "Placed_" + (PaddlePiece.Part)part;
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = model.localScale;
+            foreach (Collider c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
+
+            // glowing copies of its materials (the paddle picture lights up from inside)
+            foreach (Renderer r in visual.GetComponentsInChildren<Renderer>())
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    var m = new Material(mats[i]);
+                    m.EnableKeyword("_EMISSION");
+                    if (m.HasProperty(BaseMap) && m.GetTexture(BaseMap) != null) m.SetTexture("_EmissionMap", m.GetTexture(BaseMap));
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    _placedMaterials.Add(m);
+                    mats[i] = m;
+                }
+                r.sharedMaterials = mats;
+            }
+            return visual;
+        }
+
+        private void SetUpPaddleGlow()
+        {
+            Transform slab = transform.Find("Altar");
+            var go = new GameObject("PaddleGlow");
+            go.transform.SetParent(slab != null ? slab : transform, false);
+            go.transform.localPosition = new Vector3(0f, 1.25f, 0f);
+            _paddleLight = go.AddComponent<Light>();
+            _paddleLight.type = LightType.Point;
+            _paddleLight.color = paddleGlowColor;
+            _paddleLight.range = 3.5f;
+            _paddleLight.intensity = 0f;
+            _paddleLight.shadows = LightShadows.None;
+            _paddleLight.enabled = false;
+        }
+
+        /// <summary>How strongly the placed pieces glow right now: more with every piece, most when it's whole.</summary>
+        private float PaddleGlowNow(float level)
+        {
+            int n = PlacedCount;
+            if (n == 0) return 0f;
+            float t = (n - 1) / (float)(PaddlePiece.PieceCount - 1);
+            float glow = Mathf.Lerp(paddleGlow.x, paddleGlow.y, t * t);
+            return glow * level;
+        }
+
+        private static void PlayPlace(Vector3 at)
+        {
+            _placeSound ??= MakePlaceSound();
+            var go = new GameObject("PiecePlaced");
+            go.transform.position = at;
+            AudioSource src = go.AddComponent<AudioSource>();
+            src.clip = _placeSound;
+            src.spatialBlend = 1f;
+            src.minDistance = 1.5f;
+            src.maxDistance = 20f;
+            src.rolloffMode = AudioRolloffMode.Linear;
+            src.volume = 0.9f;
+            src.Play();
+            Destroy(go, _placeSound.length + 0.1f);
+        }
+
+        /// <summary>Wood set down on stone, then a low hum that swells and fades (made in code: no sound file).</summary>
+        private static AudioClip MakePlaceSound()
+        {
+            const int rate = 44100;
+            const float length = 1.6f;
+            int n = (int)(rate * length);
+            var data = new float[n];
+            var rng = new System.Random(11);
+            float low = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                low += (white - low) * 0.12f;
+                // knock: a short thud of filtered noise plus a low body
+                float knock = (low * 1.6f + Mathf.Sin(t * 2f * Mathf.PI * 95f) * 0.8f) * Mathf.Exp(-t * 38f);
+                // hum: two low tones beating together, swelling in then fading
+                float env = Mathf.Clamp01((t - 0.05f) / 0.35f) * Mathf.Exp(-Mathf.Max(0f, t - 0.4f) * 2.6f);
+                float hum = (Mathf.Sin(t * 2f * Mathf.PI * 110f) + Mathf.Sin(t * 2f * Mathf.PI * 113.5f) * 0.8f +
+                             Mathf.Sin(t * 2f * Mathf.PI * 220f) * 0.25f) * 0.22f * env;
+                data[i] = Mathf.Clamp(knock + hum, -1f, 1f);
+            }
+            AudioClip clip = AudioClip.Create("PiecePlaced", n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Material m in _placedMaterials) if (m != null) Destroy(m);
+        }
 
         private void SetUpCandles()
         {
@@ -225,6 +406,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             _seed = Random.value * 100f;
             SetUpCandles();
+            SetUpPaddleGlow();
+            ApplyPieces(0, piecesPlaced, playSound: false);
             Transform letterLight = transform.Find("Altar/LetterLight");
             if (letterLight != null && letterLight.TryGetComponent(out _letterLight)) _letterLightBase = _letterLight.intensity;
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
@@ -355,6 +538,19 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             float level = Mathf.Max(0f, 1f + pulseAmount * (breath + flicker));
 
             if (_letterLight != null) _letterLight.intensity = _letterLightBase * level;
+
+            // the placed pieces glow, stronger with every piece, breathing with the altar
+            float paddle = PaddleGlowNow(level);
+            if (_paddleLight != null && _paddleLight.enabled)
+            {
+                _paddleLight.intensity = paddle * 0.9f;
+                _paddleLight.color = paddleGlowColor;
+            }
+            if (_placedMaterials.Count > 0)
+            {
+                Color e = paddleGlowColor * paddle;
+                foreach (Material m in _placedMaterials) if (m != null) m.SetColor(EmissionColor, e);
+            }
 
             if (_glow != null)
             {
