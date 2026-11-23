@@ -85,6 +85,30 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return best;
         }
 
+        /// <summary>The nearest invisible wall: its direction (flat, normalised) and the closest point on it.</summary>
+        public bool NearestWall(Vector3 point, out Vector3 direction, out Vector3 closest)
+        {
+            direction = Vector3.forward;
+            closest = point;
+            var p = new Vector2(point.x, point.z);
+            float best = float.PositiveInfinity;
+            foreach ((Vector2 a, Vector2 b) in _walls)
+            {
+                Vector2 ab = b - a;
+                if (ab.sqrMagnitude < 1e-6f) continue;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+                Vector2 c = a + ab * t;
+                float d = Vector2.Distance(p, c);
+                if (d < best)
+                {
+                    best = d;
+                    direction = new Vector3(ab.x, 0f, ab.y).normalized;
+                    closest = new Vector3(c.x, point.y, c.y);
+                }
+            }
+            return !float.IsPositiveInfinity(best);
+        }
+
         private bool Crosses(Vector2 p, Vector2 q)
         {
             foreach ((Vector2 a, Vector2 b) in _walls)

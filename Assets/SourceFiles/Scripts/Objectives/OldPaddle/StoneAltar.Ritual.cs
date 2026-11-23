@@ -88,6 +88,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             {
                 _chaseStarted = true;
                 foreach (WereDonkey d in FindObjectsByType<WereDonkey>(FindObjectsSortMode.None)) d.ServerStartChase();
+                // and the brothers' van shows up at the edge of the map: headlights, horn, door open
+                DonkaPhiPisa.Props.PledgeVan.ServerArriveAll();
             }
         }
 

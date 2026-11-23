@@ -51,6 +51,17 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             altar.ServerDebugCompleteAltar();
         }
 
+        [MenuItem("Tools/Donka Phi Pisa/Props/Play Mode: Make The Pledge Van Arrive", priority = 40)]
+        public static void VanArrive()
+        {
+            if (!Application.isPlaying || !NetworkServer.active)
+            {
+                Debug.LogWarning("[Van] Enter Play mode and host a game first.");
+                return;
+            }
+            DonkaPhiPisa.Props.PledgeVan.ServerArriveAll();
+        }
+
         private static void MakeWereDonkey()
         {
             var models = new GameObject[4];

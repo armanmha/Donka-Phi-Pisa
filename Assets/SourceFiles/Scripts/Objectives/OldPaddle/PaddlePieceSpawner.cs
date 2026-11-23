@@ -96,6 +96,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(StoneAltar.PrefabResource));
             Register(manager, Resources.Load<GameObject>(WereDonkey.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId };
             foreach (string id in ids)
             {
@@ -151,6 +152,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
             // the frat cooler at the team's spawn, with the tools the objectives need on its lid
             if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
+
+            // the way out: the brothers' van waits, dark, at one of the map's exit points (after the altar is placed,
+            // so it can be a good run from it)
+            DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
         }
 
         // =====================================================================
@@ -449,6 +454,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             FoundThisMap.Clear();
             ServerSpawnPieces();
             DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(new[] { LighterItemId });
+            DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
         }
     }
 
