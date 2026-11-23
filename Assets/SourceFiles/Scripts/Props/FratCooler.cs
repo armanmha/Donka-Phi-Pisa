@@ -19,8 +19,8 @@ namespace DonkaPhiPisa.Props
         [Tooltip("Every so often the lantern dims for a moment, like its batteries are low.")]
         public float dipEvery = 9f;
 
-        private Light _lantern;
-        private float _base, _nextDip, _dipUntil, _dipDepth;
+        private class Lamp { public Light light; public float baseIntensity, nextDip, dipUntil, dipDepth; }
+        private readonly System.Collections.Generic.List<Lamp> _lamps = new System.Collections.Generic.List<Lamp>();
 
         private void Start()
         {
@@ -28,23 +28,34 @@ namespace DonkaPhiPisa.Props
             foreach (Transform t in transform)
                 if (t.name.StartsWith("Lantern") || t.name.StartsWith("Can")) SettleOnGround(t);
 
-            Transform l = transform.Find("Lantern/Light");
-            if (l != null && l.TryGetComponent(out _lantern)) _base = _lantern.intensity;
-            _nextDip = Time.time + Random.Range(dipEvery * 0.5f, dipEvery * 1.5f);
+            // every lantern dims on its own schedule
+            foreach (Transform t in transform)
+            {
+                if (!t.name.StartsWith("Lantern")) continue;
+                Transform l = t.Find("Light");
+                if (l == null || !l.TryGetComponent(out Light light)) continue;
+                _lamps.Add(new Lamp { light = light, baseIntensity = light.intensity,
+                    nextDip = Time.time + Random.Range(dipEvery * 0.3f, dipEvery * 1.5f) });
+            }
         }
 
         private void Update()
         {
-            if (_lantern == null) return;
-            if (DonkaPhiPisa.UI.GameSettings.ReduceFlashing) { _lantern.intensity = _base; return; }
-            if (Time.time >= _nextDip)
+            foreach (Lamp lamp in _lamps)
             {
-                _dipUntil = Time.time + Random.Range(0.08f, 0.5f);
-                _dipDepth = Random.Range(0.35f, 0.75f);
-                _nextDip = _dipUntil + Random.Range(dipEvery * 0.4f, dipEvery * 1.6f);
+                if (lamp.light == null) continue;
+                if (DonkaPhiPisa.UI.GameSettings.ReduceFlashing) { lamp.light.intensity = lamp.baseIntensity; continue; }
+                if (Time.time >= lamp.nextDip)
+                {
+                    lamp.dipUntil = Time.time + Random.Range(0.08f, 0.5f);
+                    lamp.dipDepth = Random.Range(0.35f, 0.75f);
+                    lamp.nextDip = lamp.dipUntil + Random.Range(dipEvery * 0.4f, dipEvery * 1.6f);
+                }
+                float k = Time.time < lamp.dipUntil
+                    ? 1f - lamp.dipDepth * (0.7f + 0.3f * Mathf.PerlinNoise(Time.time * 30f, lamp.baseIntensity))
+                    : 1f;
+                lamp.light.intensity = lamp.baseIntensity * k;
             }
-            float k = Time.time < _dipUntil ? 1f - _dipDepth * (0.7f + 0.3f * Mathf.PerlinNoise(Time.time * 30f, 0f)) : 1f;
-            _lantern.intensity = _base * k;
         }
 
         private void SettleOnGround(Transform t)

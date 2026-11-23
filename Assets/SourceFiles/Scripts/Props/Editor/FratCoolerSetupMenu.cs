@@ -62,7 +62,8 @@ namespace DonkaPhiPisa.Props.EditorTools
                     root.AddComponent<NetworkIdentity>();
                     FratCooler cooler = root.AddComponent<FratCooler>();
                     BuildCooler(root.transform, red, white, grey, dark, marker, tape, cooler);
-                    BuildLantern(root.transform, grey, dark, metal);
+                    BuildLantern(root.transform, "Lantern", new Vector3(-BodyW * 0.5f - 0.24f, 0f, -0.08f), 23f, 20f, grey, dark, metal);
+                    BuildLantern(root.transform, "Lantern2", new Vector3(BodyW * 0.5f + 0.24f, 0f, 0.22f), -40f, -15f, grey, dark, metal);
                     BuildCans(root.transform, metal);
 
                     BoxCollider box = root.AddComponent<BoxCollider>();
@@ -206,7 +207,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         // The lantern and the cans
         // =====================================================================
 
-        private static void BuildLantern(Transform root, Material grey, Material dark, Material metal)
+        private static void BuildLantern(Transform root, string name, Vector3 at, float yaw, float handleTilt,
+            Material grey, Material dark, Material metal)
         {
             Material green = Lit("Lantern_Green", new Color(0.13f, 0.25f, 0.16f), 0f, 0.45f);
             Material glow = Lit("Lantern_Globe", new Color(1f, 0.95f, 0.85f), 0f, 0.8f);
@@ -215,10 +217,10 @@ namespace DonkaPhiPisa.Props.EditorTools
             glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             EditorUtility.SetDirty(glow);
 
-            var lantern = new GameObject("Lantern").transform;
+            var lantern = new GameObject(name).transform;
             lantern.SetParent(root, false);
-            lantern.localPosition = new Vector3(-BodyW * 0.5f - 0.24f, 0f, -0.08f);
-            lantern.localRotation = Quaternion.Euler(0f, 23f, 0f);
+            lantern.localPosition = at;
+            lantern.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
             Part(lantern, "Base", Lathe("Lantern_Base", new[]
             {
@@ -241,14 +243,22 @@ namespace DonkaPhiPisa.Props.EditorTools
             {
                 new Vector2(0f, 0f), new Vector2(0.066f, 0f), new Vector2(0.07f, 0.012f), new Vector2(0.05f, 0.03f), new Vector2(0f, 0.034f),
             }, 24, null), green, new Vector3(0f, 0.2f, 0f));
-            // wire handle: a thin arch over the top
+            // wire handle: an arch over the top, hooked into a lug on each side of the cap and tipped over a little
+            // (turned about the line between the two lugs, so its ends stay in them)
+            const float lugY = 0.222f, lugX = 0.056f;
+            Mesh lug = Cylinder("Lantern_Lug", 0.007f, 0.01f, 10);
+            Part(lantern, "LugLeft", lug, green, new Vector3(-lugX, lugY, 0f), Quaternion.Euler(0f, 0f, 90f));
+            Part(lantern, "LugRight", lug, green, new Vector3(lugX, lugY, 0f), Quaternion.Euler(0f, 0f, 90f));
             var arch = new List<Vector3>();
-            for (int i = 0; i <= 16; i++)
+            var pivot = new Vector3(0f, lugY, 0f);
+            Quaternion tip = Quaternion.Euler(handleTilt, 0f, 0f);
+            for (int i = 0; i <= 20; i++)
             {
-                float a = Mathf.PI * i / 16f;
-                arch.Add(new Vector3(Mathf.Cos(a) * 0.06f, 0.232f + Mathf.Sin(a) * 0.06f, 0f));
+                float a = Mathf.PI * i / 20f;
+                var p = new Vector3(Mathf.Cos(a) * (lugX + 0.004f), lugY + Mathf.Sin(a) * 0.065f, 0f);
+                arch.Add(pivot + tip * (p - pivot));
             }
-            Part(lantern, "Handle", Tube("Lantern_Handle", arch, 0.003f, 6), metal, Vector3.zero, Quaternion.Euler(0f, 0f, -25f));
+            Part(lantern, "Handle", Tube("Lantern_Handle_" + name, arch, 0.0028f, 6), metal, Vector3.zero);
 
             var lightGo = new GameObject("Light");
             lightGo.transform.SetParent(lantern, false);
