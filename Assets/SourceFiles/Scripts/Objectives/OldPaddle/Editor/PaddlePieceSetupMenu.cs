@@ -543,6 +543,18 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             PaddlePieceSpawner.ServerForceObjective();
         }
 
+        private const string AlwaysMenu = Menu + "Always Include This Objective (while it's the only one that works)";
+
+        [MenuItem(AlwaysMenu, priority = 42)]
+        private static void ToggleAlways() => PaddlePieceSpawner.AlwaysIncludeObjective = !PaddlePieceSpawner.AlwaysIncludeObjective;
+
+        [MenuItem(AlwaysMenu, true)]
+        private static bool ToggleAlwaysCheck()
+        {
+            UnityEditor.Menu.SetChecked(AlwaysMenu, PaddlePieceSpawner.AlwaysIncludeObjective);
+            return true;
+        }
+
         private const string MarkersMenu = Menu + "Show Test Markers";
 
         [MenuItem(MarkersMenu, priority = 41)]

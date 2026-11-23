@@ -27,6 +27,13 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public const string ObjectiveId = "paddle";
         public const string ObjectiveTitle = "Find the broken paddle pieces";
 
+        /// <summary>
+        /// For now every forest map gets this objective even if it didn't roll: it's the only objective that works yet.
+        /// Turn off (Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Always Include This Objective) once
+        /// other objectives are playable, so it only shows up when it rolls.
+        /// </summary>
+        public static bool AlwaysIncludeObjective = true;
+
         /// <summary>The lighter that lights the altar's candles: one is dropped at a random spot with the pieces.</summary>
         public const string LighterItemId = "lighter";
         private const int LighterCount = 1;
@@ -42,7 +49,6 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         private const float MaxSlope = 30f;       // degrees
         private const float MaxAboveTerrain = 1.2f; // a building floor is fine, a roof or a boulder top isn't
         private const int TriesPerPiece = 300;
-        private const float WaitForObjectives = 15f;
 
         private static PaddlePieceSpawner _instance;
         private static readonly HashSet<PaddlePiece.Part> FoundThisMap = new HashSet<PaddlePiece.Part>();
@@ -115,22 +121,32 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         /// <summary>Server: waits for the map's objectives to be rolled, then spawns the pieces if the paddle is one of them.</summary>
         private IEnumerator SpawnWhenReady(int sceneLoad)
         {
-            float waited = 0f;
-            while (waited < WaitForObjectives)
-            {
-                if (NetworkServer.active && ObjectiveTracker.Instance != null && ObjectiveTracker.Instance.isServer &&
-                    ObjectiveTracker.Instance.objectives.Count > 0)
-                    break;
-                waited += Time.unscaledDeltaTime;
+            // wait for hosting to start and the map's objectives to be rolled, however long that takes (you can press
+            // Play and only click Host a while later); a new map load stops this and starts a fresh one
+            while (!(NetworkServer.active && ObjectiveTracker.Instance != null && ObjectiveTracker.Instance.isServer &&
+                     ObjectiveTracker.Instance.objectives.Count > 0))
                 yield return null;
-            }
             yield return null; // let the rest of the scene's networked objects spawn first
 
-            if (!NetworkServer.active || ObjectiveTracker.Instance == null) yield break;
-            if (ObjectiveTracker.Instance.IndexOf(ObjectiveId) < 0) yield break;
             if (_spawnedForScene == sceneLoad) yield break;
             _spawnedForScene = sceneLoad;
-            ServerSpawnPieces();
+            ObjectiveTracker tracker = ObjectiveTracker.Instance;
+
+            // the forest maps (they roll random objectives) always get the altar, whatever objectives rolled
+            bool forestMap = tracker.selection == ObjectiveSelection.RandomFromPool;
+            if (forestMap && AlwaysIncludeObjective && tracker.IndexOf(ObjectiveId) < 0)
+            {
+                tracker.ServerAdd(new ObjectiveDefinition
+                {
+                    id = ObjectiveId,
+                    title = ObjectiveTitle,
+                    goal = PaddlePiece.PieceCount,
+                    completeOn = ObjectiveEvents.PaddlePieceFound,
+                });
+            }
+            if (forestMap) ServerEnsureAltar();
+
+            if (tracker.IndexOf(ObjectiveId) >= 0) ServerSpawnPieces();
         }
 
         // =====================================================================
