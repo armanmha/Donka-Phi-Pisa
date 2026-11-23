@@ -45,6 +45,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         /// <summary>Server: the positions the pieces were put at on this map (for debugging / gizmos).</summary>
         public static readonly List<Vector3> LastSpawned = new List<Vector3>();
 
+        private int _sceneLoads;
         private int _spawnedForScene = -1;
 
         // =====================================================================
@@ -75,7 +76,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             FoundThisMap.Clear();
             LastSpawned.Clear();
             StopAllCoroutines();
-            StartCoroutine(SpawnWhenReady(scene.handle));
+            StartCoroutine(SpawnWhenReady(++_sceneLoads));
         }
 
         /// <summary>Every game (host and clients) must know the piece prefabs to spawn them over the network.</summary>
@@ -95,7 +96,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         }
 
         /// <summary>Server: waits for the map's objectives to be rolled, then spawns the pieces if the paddle is one of them.</summary>
-        private IEnumerator SpawnWhenReady(int sceneHandle)
+        private IEnumerator SpawnWhenReady(int sceneLoad)
         {
             float waited = 0f;
             while (waited < WaitForObjectives)
@@ -110,8 +111,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
             if (!NetworkServer.active || ObjectiveTracker.Instance == null) yield break;
             if (ObjectiveTracker.Instance.IndexOf(ObjectiveId) < 0) yield break;
-            if (_spawnedForScene == sceneHandle) yield break;
-            _spawnedForScene = sceneHandle;
+            if (_spawnedForScene == sceneLoad) yield break;
+            _spawnedForScene = sceneLoad;
             ServerSpawnPieces();
         }
 
