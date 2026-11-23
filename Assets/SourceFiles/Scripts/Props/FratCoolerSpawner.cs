@@ -63,9 +63,8 @@ namespace DonkaPhiPisa.Props
                 if (Ground(p, out Vector3 g) && Clear(g, forward)) { spot = g; break; }
             }
 
-            // front facing the team, turned a little at random, tilted with the ground
+            // front facing the team, turned a little at random; kept level (a tilted lid sends things rolling off)
             Quaternion rot = Quaternion.LookRotation(forward) * Quaternion.Euler(0f, Random.Range(-18f, 18f), 0f);
-            rot = Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, Normal(spot)), 8f) * rot;
             GameObject cooler = Object.Instantiate(prefab, spot, rot);
             NetworkServer.Spawn(cooler);
             Spawned.Add(cooler);
@@ -81,20 +80,52 @@ namespace DonkaPhiPisa.Props
                 pool.RemoveAt(k);
             }
             Transform[] slots = cooler.TryGetComponent(out FratCooler fc) ? fc.lidSlots : new Transform[0];
-            for (int i = 0; i < ids.Count && i < slots.Length; i++)
+            Physics.SyncTransforms();
+            int slot = 0;
+            foreach (string id in ids)
             {
-                ItemData item = ItemDatabase.Get(ids[i]);
-                if (item == null || item.worldPrefab == null || slots[i] == null) continue;
-                GameObject go = Object.Instantiate(item.worldPrefab, slots[i].position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                ItemData item = ItemDatabase.Get(id);
+                if (item == null || item.worldPrefab == null) continue;
+                Quaternion yaw = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+
+                // where it goes: the ball in a cup holder, the basketball on the ground against the cooler,
+                // everything else on the lid, lying down if it would tip over standing up
+                Vector3 at;
+                Quaternion turn = yaw;
+                if (id == "ping_pong_ball") at = cooler.transform.TransformPoint(new Vector3(0.27f, 0.6f, -0.13f));
+                else if (id == "basketball") at = cooler.transform.TransformPoint(new Vector3(-0.12f, 0.6f, -0.48f));
+                else
+                {
+                    if (slot >= slots.Length || slots[slot] == null) continue;
+                    at = slots[slot++].position + Vector3.up * 0.3f;
+                    if (id == PaddleLighterId) turn = yaw * Quaternion.Euler(0f, 0f, 90f); // a lighter lies on its side
+                }
+
+                GameObject go = Object.Instantiate(item.worldPrefab, at, turn);
                 if (go.TryGetComponent(out WorldItem w))
                 {
                     w.item = item;
                     w.amount = 1;
                 }
+                // set it down on whatever is under it (the lid, or the ground), asleep so it stays there
+                float surface = SurfaceUnder(at, go);
+                ItemPhysics.PlaceResting(go, surface);
                 NetworkServer.Spawn(go);
                 Spawned.Add(go);
             }
             Debug.Log($"[Cooler] Frat cooler at {spot} with: {string.Join(", ", ids)}.");
+        }
+
+        private const string PaddleLighterId = "lighter";
+
+        /// <summary>The top of whatever is below a point (ignoring the item itself and triggers).</summary>
+        private static float SurfaceUnder(Vector3 p, GameObject ignore)
+        {
+            float best = float.NegativeInfinity;
+            foreach (RaycastHit hit in Physics.RaycastAll(p + Vector3.up * 0.5f, Vector3.down, 5f, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.transform.IsChildOf(ignore.transform) && hit.point.y > best) best = hit.point.y;
+            if (!float.IsNegativeInfinity(best)) return best;
+            return Ground(p, out Vector3 g) ? g.y : p.y;
         }
 
         /// <summary>Server: takes away the cooler and whatever of its items is still lying around.</summary>

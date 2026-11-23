@@ -209,6 +209,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     worldItem.item = item;
                     worldItem.amount = 1;
                 }
+                ItemPhysics.PlaceResting(go, spot.y); // lying right on the ground, asleep: it stays put
                 NetworkServer.Spawn(go);
             }
             Debug.Log("[OldPaddle] Paddle pieces spawned at: " + string.Join(", ", LastSpawned));
