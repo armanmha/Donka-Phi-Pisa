@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DonkaPhiPisa.Inventory;
 using Mirror;
 using UnityEngine;
 
@@ -15,8 +16,154 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     ///   - Play mode: "Stone Altar" and its distance on screen, through walls, pinned to the screen edge when off-screen
     ///   - Scene view (editing too): a tall beam and a ring so it can be spotted from far away
     /// </summary>
-    public class StoneAltar : NetworkBehaviour
+    public class StoneAltar : NetworkBehaviour, IInteractable
     {
+        // ---------------- candles ----------------
+
+        [Header("Candles")]
+        [Tooltip("Only let the candles be lit once all four paddle pieces are on the altar. Off until placing pieces exists.")]
+        public bool candlesNeedWholePaddle;
+
+        /// <summary>One bit per candle: lit or not. Synced; everyone's flames follow it.</summary>
+        [SyncVar(hook = nameof(OnCandlesChanged))] public byte candlesLit;
+
+        /// <summary>Set by the paddle placing (coming next): all four pieces are on the altar.</summary>
+        [SyncVar] public bool paddleWhole;
+
+        private readonly List<Transform> _candles = new List<Transform>();
+        private static AudioClip _igniteSound;
+
+        public bool IsCandleLit(int i) => (candlesLit & (1 << i)) != 0;
+        public bool CandlesCanBeLit => !candlesNeedWholePaddle || paddleWhole;
+        public int CandleCount => _candles.Count;
+        public int LitCount { get { int n = 0; for (int i = 0; i < _candles.Count; i++) if (IsCandleLit(i)) n++; return n; } }
+
+        public static bool HoldingLighter(PlayerInteractor player)
+        {
+            if (player == null || !player.TryGetComponent(out PlayerInventory inventory)) return false;
+            ItemData held = inventory.SelectedItem;
+            return held != null && held.itemId == PaddlePieceSpawner.LighterItemId;
+        }
+
+        // the altar itself has no prompt (yet): the candles show "Light candle"
+        public string GetPrompt(PlayerInteractor player) => null;
+        public bool CanInteract(PlayerInteractor player) => false;
+
+        /// <summary>
+        /// Server: a player pressed E on one of the candles (the server only learns it was this altar), so light the
+        /// unlit candle closest to them, if they're holding the Lighter.
+        /// </summary>
+        public void ServerInteract(PlayerInteractor player)
+        {
+            if (!isServer || !HoldingLighter(player) || !CandlesCanBeLit) return;
+            int best = -1;
+            float bestDist = 3.5f; // within reach of a candle
+            for (int i = 0; i < _candles.Count; i++)
+            {
+                if (IsCandleLit(i) || _candles[i] == null) continue;
+                Vector3 a = _candles[i].position, b = player.transform.position;
+                float d = new Vector2(a.x - b.x, a.z - b.z).magnitude;
+                if (d < bestDist) { bestDist = d; best = i; }
+            }
+            if (best >= 0) ServerLightCandle(best);
+        }
+
+        [Server]
+        public void ServerLightCandle(int i)
+        {
+            if (i < 0 || i >= 8 || IsCandleLit(i)) return;
+            candlesLit = (byte)(candlesLit | (1 << i));
+        }
+
+        [Server]
+        public void ServerSnuffCandles() => candlesLit = 0;
+
+        private void SetUpCandles()
+        {
+            _candles.Clear();
+            Transform root = transform.Find("Candles");
+            if (root == null) return;
+            foreach (Transform c in root)
+            {
+                if (!c.TryGetComponent(out AltarCandle candle)) candle = c.gameObject.AddComponent<AltarCandle>();
+                candle.altar = this;
+                candle.index = _candles.Count;
+                _candles.Add(c);
+
+                Transform flame = c.Find("Flame");
+                if (flame == null) continue;
+                Transform mesh = flame.Find("FlameMesh");
+                if (mesh != null && mesh.GetComponent<CandleFlame>() == null) mesh.gameObject.AddComponent<CandleFlame>();
+                Light light = flame.GetComponentInChildren<Light>(true);
+                if (light != null && light.GetComponent<TorchFlicker>() == null)
+                {
+                    TorchFlicker f = light.gameObject.AddComponent<TorchFlicker>();
+                    f.flicker = 0.3f;
+                    f.speed = 8f;
+                    f.wobble = 0.01f;
+                }
+            }
+            ApplyCandles(0, candlesLit, playSound: false);
+        }
+
+        private void OnCandlesChanged(byte before, byte after) => ApplyCandles(before, after, playSound: true);
+
+        private void ApplyCandles(byte before, byte after, bool playSound)
+        {
+            for (int i = 0; i < _candles.Count; i++)
+            {
+                bool lit = (after & (1 << i)) != 0;
+                Transform flame = _candles[i] != null ? _candles[i].Find("Flame") : null;
+                if (flame == null) continue;
+                bool wasLit = flame.gameObject.activeSelf;
+                flame.gameObject.SetActive(lit);
+                if (lit && !wasLit && playSound && (before & (1 << i)) == 0) PlayIgnite(flame.position);
+            }
+        }
+
+        private static void PlayIgnite(Vector3 at)
+        {
+            _igniteSound ??= MakeIgniteSound();
+            var go = new GameObject("CandleIgnite");
+            go.transform.position = at;
+            AudioSource src = go.AddComponent<AudioSource>();
+            src.clip = _igniteSound;
+            src.spatialBlend = 1f;
+            src.minDistance = 1.2f;
+            src.maxDistance = 18f;
+            src.rolloffMode = AudioRolloffMode.Linear;
+            src.volume = 0.8f;
+            src.Play();
+            Destroy(go, _igniteSound.length + 0.1f);
+        }
+
+        /// <summary>A lighter's spark click, then the soft whoosh of a wick catching (made in code: no sound file).</summary>
+        private static AudioClip MakeIgniteSound()
+        {
+            const int rate = 44100;
+            const float length = 0.75f;
+            int n = (int)(rate * length);
+            var data = new float[n];
+            var rng = new System.Random(7);
+            float low = 0f, prev = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                // click: a very short bright burst of noise
+                float click = t < 0.025f ? (white - prev) * Mathf.Exp(-t * 260f) * 0.9f : 0f;
+                // the flame: soft low noise that swells and fades
+                low += (white - low) * 0.06f;
+                float env = t < 0.04f ? 0f : Mathf.Clamp01((t - 0.04f) / 0.08f) * Mathf.Exp(-(t - 0.12f) * 4.5f);
+                float whoosh = low * env * 1.6f;
+                data[i] = Mathf.Clamp(click + whoosh, -1f, 1f);
+                prev = white;
+            }
+            AudioClip clip = AudioClip.Create("CandleIgnite", n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         /// <summary>One pillar around the altar: where (in the altar's own space) and which of the pillar models.</summary>
         public struct PillarSpot
         {
@@ -77,6 +224,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         private void Start()
         {
             _seed = Random.value * 100f;
+            SetUpCandles();
             Transform letterLight = transform.Find("Altar/LetterLight");
             if (letterLight != null && letterLight.TryGetComponent(out _letterLight)) _letterLightBase = _letterLight.intensity;
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
