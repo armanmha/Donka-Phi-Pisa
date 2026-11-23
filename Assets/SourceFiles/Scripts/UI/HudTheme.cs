@@ -24,63 +24,14 @@ namespace DonkaPhiPisa.UI
         /// <summary>Bone: the main text colour.</summary>
         public static readonly Color White = new Color(0.93f, 0.89f, 0.78f);
         public static readonly Color WhiteDim = new Color(0.93f, 0.89f, 0.78f, 0.62f);
-        /// <summary>Moss: good, selected, passed. Sky blue in the red-green colorblind palette.</summary>
-        public static Color Green => Current.good;
+        /// <summary>Moss: good, selected, passed.</summary>
+        public static readonly Color Green = new Color(0.55f, 0.7f, 0.37f);
         /// <summary>Amber: warnings, the beer in the cup, a dimming battery.</summary>
-        public static Color Yellow => Current.warning;
+        public static readonly Color Yellow = new Color(0.92f, 0.68f, 0.28f);
         /// <summary>Burnt orange: the frat brother's commands.</summary>
-        public static Color Orange => Current.command;
+        public static readonly Color Orange = new Color(0.9f, 0.48f, 0.2f);
         /// <summary>Rust: danger, failed, critical.</summary>
-        public static Color Red => Current.bad;
-
-        // Green / Yellow / Orange / Red carry meaning (passed vs failed, last strike, low battery), so they follow
-        // GameSettings.Colorblind. The colorblind palettes were picked by simulating each kind of colour blindness
-        // (Machado et al. 2009) and keeping every pair at least ~19 CIELAB units apart; the standard palette drops
-        // to 11 (warning vs command) and 16-18 (good vs bad) for red-green colour blindness.
-        private struct Palette
-        {
-            public Color good, warning, command, bad;
-        }
-
-        private static readonly Palette Standard = new Palette
-        {
-            good = new Color(0.55f, 0.7f, 0.37f),
-            warning = new Color(0.92f, 0.68f, 0.28f),
-            command = new Color(0.9f, 0.48f, 0.2f),
-            bad = new Color(0.82f, 0.25f, 0.18f),
-        };
-
-        /// <summary>Protanopia / deuteranopia: blue for good, so good and bad never rely on red vs green.</summary>
-        private static readonly Palette RedGreenSafe = new Palette
-        {
-            good = new Color(0.3f, 0.62f, 0.95f),
-            warning = new Color(0.96f, 0.9f, 0.35f),
-            command = new Color(0.95f, 0.55f, 0.15f),
-            bad = new Color(0.8f, 0.3f, 0.05f),
-        };
-
-        /// <summary>Tritanopia: teal for good and a deeper red for bad, away from the yellows.</summary>
-        private static readonly Palette BlueYellowSafe = new Palette
-        {
-            good = new Color(0.25f, 0.75f, 0.7f),
-            warning = new Color(0.98f, 0.7f, 0.4f),
-            command = new Color(0.95f, 0.55f, 0.15f),
-            bad = new Color(0.86f, 0.16f, 0.2f),
-        };
-
-        private static Palette Current
-        {
-            get
-            {
-                switch (GameSettings.Colorblind)
-                {
-                    case ColorblindMode.Protanopia:
-                    case ColorblindMode.Deuteranopia: return RedGreenSafe;
-                    case ColorblindMode.Tritanopia: return BlueYellowSafe;
-                    default: return Standard;
-                }
-            }
-        }
+        public static readonly Color Red = new Color(0.82f, 0.25f, 0.18f);
         /// <summary>Dark bark: board colour.</summary>
         public static readonly Color PanelColor = new Color(0.19f, 0.14f, 0.1f, 0.9f);
         public static readonly Color Outline = new Color(0f, 0f, 0f, 0.8f);

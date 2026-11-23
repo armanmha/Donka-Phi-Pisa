@@ -127,7 +127,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
             NetworkManager manager = Object.FindFirstObjectByType<NetworkManager>();
             if (manager == null)
             {
-                Debug.LogWarning("[Consumables] No NetworkManager in the open scene. Open FratHouse_Tutorial (it holds the game's NetworkManager) and run this again, then run Title Screen > Set Up Networking.");
+                Debug.LogWarning("[Consumables] No NetworkManager in the open scene. Open GetStarted_Scene and run this again.");
                 return;
             }
             if (manager.spawnPrefabs.Contains(item.worldPrefab))

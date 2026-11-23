@@ -1,4 +1,3 @@
-using DonkaPhiPisa.UI;
 using UnityEngine;
 
 namespace DonkaPhiPisa.FratHouse
@@ -89,8 +88,7 @@ namespace DonkaPhiPisa.FratHouse
                     float phase = beat + hueOffset;
                     hit = 1f - (phase - Mathf.Floor(phase)); // 1 right on the beat, fading to 0
                 }
-                float p = GameSettings.ReduceFlashing ? 0f : pulse; // no beat strobing for photosensitive players
-                _light.intensity = _baseIntensity * energy * (1f - p + p * hit * hit);
+                _light.intensity = _baseIntensity * energy * (1f - pulse + pulse * hit * hit);
             }
 
             if (tint != null)

@@ -414,9 +414,7 @@ namespace DonkaPhiPisa.NPC
 
         private void OnGUI()
         {
-            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || _flash <= 0.001f) return;
-            if (DonkaPhiPisa.UI.GameSettings.ReduceFlashing) return; // no white flash for photosensitive players
             if (_white == null)
             {
                 _white = new Texture2D(1, 1);
