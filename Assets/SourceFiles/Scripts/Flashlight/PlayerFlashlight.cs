@@ -179,6 +179,12 @@ namespace DonkaPhiPisa.Flashlight
         /// <summary>0 = lowered out of view, 1 = fully raised. Used by FlashlightHandIK.</summary>
         public float RaiseAmount => _raise;
 
+        /// <summary>Where this player is looking (their camera on the owner, the synced pitch on everyone else). Used by FlashlightHandIK.</summary>
+        public Quaternion Aim => AimRotation();
+
+        /// <summary>The player's eye point (camera root), or null before Start. Used by FlashlightHandIK.</summary>
+        public Transform Eyes => _eyes;
+
         public bool IsDead => _health != null && _health.isDead;
 
         /// <summary>Shows a short message on this player's screen (server only).</summary>
