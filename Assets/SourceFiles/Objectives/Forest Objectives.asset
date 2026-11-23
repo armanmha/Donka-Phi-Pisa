@@ -51,7 +51,7 @@ MonoBehaviour:
     target: {fileID: 0}
   - id: paddle
     title: Find the pieces of the old paddle
-    goal: 3
+    goal: 4
     optional: 0
     completeOn: paddle_piece:found
     target: {fileID: 0}

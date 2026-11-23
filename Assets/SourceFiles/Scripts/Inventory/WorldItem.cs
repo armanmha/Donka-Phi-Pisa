@@ -38,6 +38,8 @@ namespace DonkaPhiPisa.Inventory
 
             int leftover = inventory.TryAdd(item, amount);
             if (leftover < amount) ObjectiveTracker.ServerReport(ObjectiveEvents.PickUp(item.itemId), amount - leftover); // e.g. "find the key"
+            if (leftover < amount && TryGetComponent(out DonkaPhiPisa.Objectives.OldPaddle.PaddlePiece piece))
+                DonkaPhiPisa.Objectives.OldPaddle.PaddlePieceSpawner.ServerPiecePickedUp(piece); // "find the pieces of the old paddle"
 
             if (leftover == amount)
             {
