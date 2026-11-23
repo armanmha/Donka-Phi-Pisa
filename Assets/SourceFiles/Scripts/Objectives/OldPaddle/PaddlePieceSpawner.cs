@@ -89,6 +89,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             NetworkManager manager = NetworkManager.singleton != null ? NetworkManager.singleton : FindFirstObjectByType<NetworkManager>();
             Register(manager, Resources.Load<GameObject>(StoneAltar.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(WereDonkey.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId };
             foreach (string id in ids)
             {

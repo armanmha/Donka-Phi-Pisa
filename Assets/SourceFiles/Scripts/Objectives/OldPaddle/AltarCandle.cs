@@ -31,6 +31,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     /// <summary>A lit candle's flame: it flares up when lit, then sways and flickers.</summary>
     public class CandleFlame : MonoBehaviour
     {
+        /// <summary>Extra height for the flame (the altar's ritual makes them flare up).</summary>
+        [HideInInspector] public float boost = 1f;
+
         private Vector3 _base;
         private float _seed, _litAt;
 
@@ -45,8 +48,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         private void Update()
         {
             float grow = Mathf.SmoothStep(0.15f, 1f, (Time.time - _litAt) / 0.35f);
-            float flare = 1f + Mathf.Max(0f, 0.6f - (Time.time - _litAt)) * 0.8f; // a bigger flame for a moment
-            if (DonkaPhiPisa.UI.GameSettings.ReduceFlashing) { transform.localScale = _base * grow; return; }
+            float flare = (1f + Mathf.Max(0f, 0.6f - (Time.time - _litAt)) * 0.8f) * boost; // a bigger flame for a moment
+            if (DonkaPhiPisa.UI.GameSettings.ReduceFlashing) { transform.localScale = new Vector3(_base.x, _base.y * boost, _base.z) * grow; return; }
             float t = Time.time * 7f + _seed;
             float w = 1f + (Mathf.PerlinNoise(t, _seed) - 0.5f) * 0.25f;
             float h = 1f + (Mathf.PerlinNoise(_seed, t * 1.3f) - 0.5f) * 0.45f;

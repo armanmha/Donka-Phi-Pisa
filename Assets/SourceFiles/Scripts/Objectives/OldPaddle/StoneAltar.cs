@@ -16,7 +16,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     ///   - Play mode: "Stone Altar" and its distance on screen, through walls, pinned to the screen edge when off-screen
     ///   - Scene view (editing too): a tall beam and a ring so it can be spotted from far away
     /// </summary>
-    public class StoneAltar : NetworkBehaviour, IInteractable
+    public partial class StoneAltar : NetworkBehaviour, IInteractable
     {
         // ---------------- candles ----------------
 
@@ -111,6 +111,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             if (i < 0 || i >= 8 || IsCandleLit(i)) return;
             candlesLit = (byte)(candlesLit | (1 << i));
+            ServerCheckRitual();
         }
 
         [Server]
@@ -135,7 +136,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             for (int part = 0; part < PaddlePiece.PieceCount; part++)
             {
                 bool placed = (after & (1 << part)) != 0;
-                if (placed && !_placedVisuals.ContainsKey(part))
+                if (placed && !_placedVisuals.ContainsKey(part) && !RitualPaddleGone)
                 {
                     GameObject visual = MakePlacedPiece(part);
                     if (visual != null)
@@ -536,11 +537,14 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             float breath = Mathf.Sin(t * pulseSpeed * Mathf.PI * 2f);
             float flicker = (Mathf.PerlinNoise(t * 2.3f, _seed) - 0.5f) * 0.3f;
             float level = Mathf.Max(0f, 1f + pulseAmount * (breath + flicker));
+            RitualTick();
+            float paddleLevel = level * _paddleGlowMul;
+            level *= _altarGlowMul;
 
             if (_letterLight != null) _letterLight.intensity = _letterLightBase * level;
 
             // the placed pieces glow, stronger with every piece, breathing with the altar
-            float paddle = PaddleGlowNow(level);
+            float paddle = PaddleGlowNow(paddleLevel);
             if (_paddleLight != null && _paddleLight.enabled)
             {
                 _paddleLight.intensity = paddle * 0.9f;
@@ -572,6 +576,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private void OnGUI()
         {
+            DrawRitualOverlay();
             if (!PaddlePiece.ShowTestMarkers || !Debug.isDebugBuild) return;
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return;
             Camera cam = Camera.main;
