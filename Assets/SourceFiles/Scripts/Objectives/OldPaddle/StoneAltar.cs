@@ -93,7 +93,14 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 ServerPlacePiece(player, part);
                 return;
             }
-            if (!HoldingLighter(player) || !CandlesCanBeLit) return;
+            if (!HoldingLighter(player)) return;
+            if (!CandlesCanBeLit)
+            {
+                // tried to light a candle too early: tell them what's missing
+                if (player.TryGetComponent(out PlayerInventory inventory))
+                    inventory.TargetShowMessage($"Assemble the paddle on the altar first ({PlacedCount}/{PaddlePiece.PieceCount} pieces placed)");
+                return;
+            }
             int best = -1;
             float bestDist = 3.5f; // within reach of a candle
             for (int i = 0; i < _candles.Count; i++)

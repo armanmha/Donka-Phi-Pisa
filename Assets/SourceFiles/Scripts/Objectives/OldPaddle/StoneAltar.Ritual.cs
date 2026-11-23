@@ -13,7 +13,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     ///  4    – 11.5 s it hangs in the air shaking harder and harder while black smoke pours out of it (7.5 s) until
     ///                the clearing is buried and everyone nearby sees only black; cameras shake; the candles blow out
     ///  11.5 s        the paddle is gone: the Were-Donkey stands on the altar where it was
-    ///  11.5 – 14 s   the smoke clears; it turns to the nearest player and roars (~12.5 s)
+    ///  11.5 – 13.2 s the smoke is gone and the view clears; it turns to the nearest player and roars (~12.5 s)
     ///  14.5 s        it would start hunting (its AI is the next step)
     ///
     /// The host only syncs when it started (<see cref="ritualStart"/>); every player's game plays the same timeline
@@ -22,7 +22,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     public partial class StoneAltar
     {
         public const float FlareEnd = 1.5f, RiseStart = 1f, RiseEnd = 4f, SmokeStart = 4f, Blowout = 11.1f,
-            Reveal = 11.5f, Roar = 12.5f, ClearEnd = 14f, ChaseAt = 14.5f;
+            Reveal = 11.5f, Roar = 12.5f, ClearEnd = 13.2f, ChaseAt = 14.5f;
         private const float RiseHeight = 1.6f;
         private const float SmokeRadius = 45f;  // players closer than this get buried in the smoke
         private const float ShakeRadius = 30f;
@@ -152,10 +152,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 _placedVisuals.Clear();
                 if (_paddleLight != null) _paddleLight.enabled = false;
                 if (_hum != null) Destroy(_hum.gameObject);
+                // the smoke is gone with the paddle: cleared while the screen is still black, so nobody sees it pop
                 if (_smoke != null)
                 {
-                    ParticleSystem.EmissionModule em = _smoke.emission;
-                    em.rateOverTime = 0f;
+                    Destroy(_smoke.gameObject);
+                    _smoke = null;
                 }
                 CameraKick.Kick(new Vector3(-2.5f, Random.Range(-1f, 1f), Random.Range(-1.5f, 1.5f)));
             }
@@ -178,8 +179,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             float buried;
             if (t < SmokeStart) buried = 0f;
             else if (t < Reveal) buried = Mathf.Pow(Mathf.Clamp01((t - SmokeStart) / (Reveal - SmokeStart)), 1.6f);
-            else if (t < Reveal + 0.4f) buried = 1f;
-            else buried = 1f - Mathf.SmoothStep(0f, 1f, (t - Reveal - 0.4f) / (ClearEnd - Reveal - 0.4f));
+            else if (t < Reveal + 0.3f) buried = 1f;
+            else buried = 1f - Mathf.SmoothStep(0f, 1f, (t - Reveal - 0.3f) / (ClearEnd - Reveal - 0.3f));
             _overlay = buried * DistanceFactor(SmokeRadius);
         }
 

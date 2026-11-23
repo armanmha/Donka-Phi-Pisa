@@ -15,9 +15,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         public string GetPrompt(PlayerInteractor player) => "Light candle";
 
+        // shown whenever you hold the lighter at an unlit candle; if the paddle isn't whole yet, pressing E shows a
+        // message saying to assemble it first (StoneAltar.ServerInteract)
         public bool CanInteract(PlayerInteractor player)
         {
-            if (altar == null || altar.IsCandleLit(index) || !altar.CandlesCanBeLit) return false;
+            if (altar == null || altar.IsCandleLit(index)) return false;
             return StoneAltar.HoldingLighter(player);
         }
 
