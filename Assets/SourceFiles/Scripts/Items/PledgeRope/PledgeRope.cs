@@ -102,6 +102,8 @@ namespace DonkaPhiPisa.Items
         public float reelSpeed = 1.2f;
         [Tooltip("It can't be hauled in shorter than this (m).")]
         public float minLength = 1.5f;
+        [Tooltip("Once nobody's hauling it, it slides back out to the length it was tied with this fast (m/s).")]
+        public float returnSpeed = 3f;
 
         // ---------------- synced state ----------------
 
@@ -126,7 +128,7 @@ namespace DonkaPhiPisa.Items
         [SyncVar] public NetworkIdentity climber;
         /// <summary>Who's hauling it in (or letting it out) right now, or null. They brace: the rope doesn't drag them.</summary>
         [SyncVar] public NetworkIdentity reeler;
-        /// <summary>1 = hauling in (shorter), -1 = letting out (longer, up to the length it was tied with).</summary>
+        /// <summary>1 = hauling in (shorter); 0 = not. When nobody's hauling, it slides back out to the length it was tied with.</summary>
         [SyncVar] public sbyte reelDirection;
         private float _fullLength; // server: the length it was tied with (it can be let back out to this)
 
@@ -380,16 +382,16 @@ namespace DonkaPhiPisa.Items
             if (hanging) return; // nobody's tied to it: nothing to pull
 
             // someone hauling it in hand over hand (or letting it out): the rope gets shorter, so the other end comes to them
-            if (reeler != null)
+            if (reeler != null && !Involves(reeler)) { reeler = null; reelDirection = 0; }
+            if (reeler != null && reelDirection != 0)
             {
-                if (!Involves(reeler)) { reeler = null; reelDirection = 0; }
-                else
-                {
-                    if (_fullLength <= 0f) _fullLength = Mathf.Max(length, defaultLength);
-                    float next = length - reelDirection * reelSpeed * Time.fixedDeltaTime;
-                    length = Mathf.Clamp(next, Mathf.Min(minLength, length), Mathf.Max(_fullLength, length));
-                }
+                if (_fullLength <= 0f) _fullLength = Mathf.Max(length, defaultLength);
+                float next = length - reelDirection * reelSpeed * Time.fixedDeltaTime;
+                length = Mathf.Clamp(next, Mathf.Min(minLength, length), Mathf.Max(_fullLength, length));
             }
+            // let go: it slides back out to the length it was tied with
+            else if (_fullLength > 0f && length < _fullLength)
+                length = Mathf.MoveTowards(length, _fullLength, returnSpeed * Time.fixedDeltaTime);
 
             float stretch = PathLength(a, b) - length;
             if (stretch <= 0f) return;

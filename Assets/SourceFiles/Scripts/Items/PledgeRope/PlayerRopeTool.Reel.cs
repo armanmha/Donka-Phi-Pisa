@@ -12,7 +12,7 @@ namespace DonkaPhiPisa.Items
     ///     so the other end comes to you. A teammate is dragged closer, an object slides over, a teammate dangling off a
     ///     ledge is hauled up. You brace while you haul, so the rope doesn't drag you.
     ///     A rope tied to a tree or a post can't come to you, so hauling it in pulls you to it instead.
-    ///   - Hold right-click to let it back out (up to the length it was tied with).
+    ///   - Let go and the rope slides back out to the length it was tied with (PledgeRope.returnSpeed).
     /// The server changes the rope's length (PledgeRope.ServerReel); each player's own game does the pulling as usual.
     /// </summary>
     public partial class PlayerRopeTool
@@ -40,7 +40,6 @@ namespace DonkaPhiPisa.Items
                 // keep hauling while the button is held, even if your aim drifts off the rope (hand over hand)
                 bool holding = _reeling != null || _reelTarget != null;
                 if (holding && MouseHeld(0)) want = 1;
-                else if (holding && MouseHeld(1)) want = -1;
             }
             if (want == 0) rope = _reeling;
 
@@ -108,8 +107,7 @@ namespace DonkaPhiPisa.Items
             if (_reelTarget == null && _reeling == null) return false;
             float y = Screen.height / 2f + (string.IsNullOrEmpty(_interactor.CurrentPrompt) ? 26f : 64f) * s;
             string inLabel = _reeling != null && _reelDirection > 0 ? "Hauling in..." : "Haul in";
-            string outLabel = _reeling != null && _reelDirection < 0 ? "Letting out..." : "Let out";
-            HudTheme.Prompts(Screen.width / 2f, y, 30f, TextAnchor.MiddleCenter, "Hold LMB", inLabel, "Hold RMB", outLabel);
+            HudTheme.Prompts(Screen.width / 2f, y, 30f, TextAnchor.MiddleCenter, "Hold LMB", inLabel);
             return true;
         }
     }
