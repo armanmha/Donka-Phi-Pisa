@@ -28,11 +28,12 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public const string ObjectiveTitle = "Find the broken paddle pieces";
 
         // distances, in metres (relaxed step by step if a map can't fit them)
-        private const float MinFromSpawn = 25f;
+        private const float MinFromSpawn = 50f;   // pieces stay 50-125 m from the players' spawn
+        private const float MaxFromSpawn = 125f;
         private const float MinBetweenPieces = 22f;
         private const float MinFromExit = 15f;
         private const float DeathZoneMargin = 6f;
-        private const float WaterMargin = 1.5f;
+        private const float WaterMargin = 2.5f;
         private const float EdgeMargin = 4f;      // keep away from the very edge of the terrain
         private const float MaxSlope = 30f;       // degrees
         private const float MaxAboveTerrain = 1.2f; // a building floor is fine, a roof or a boulder top isn't
@@ -83,6 +84,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         private static void RegisterPrefabs()
         {
             NetworkManager manager = NetworkManager.singleton != null ? NetworkManager.singleton : FindFirstObjectByType<NetworkManager>();
+            Register(manager, Resources.Load<GameObject>(StoneAltar.PrefabResource));
             foreach (string id in PaddlePiece.ItemIds)
             {
                 ItemData item = ItemDatabase.Get(id);
@@ -93,6 +95,15 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     !NetworkClient.prefabs.ContainsKey(identity.assetId))
                     NetworkClient.RegisterPrefab(prefab);
             }
+        }
+
+        private static void Register(NetworkManager manager, GameObject prefab)
+        {
+            if (prefab == null) return;
+            if (manager != null && !manager.spawnPrefabs.Contains(prefab)) manager.spawnPrefabs.Add(prefab);
+            if (NetworkClient.active && prefab.TryGetComponent(out NetworkIdentity identity) &&
+                !NetworkClient.prefabs.ContainsKey(identity.assetId))
+                NetworkClient.RegisterPrefab(prefab);
         }
 
         /// <summary>Server: waits for the map's objectives to be rolled, then spawns the pieces if the paddle is one of them.</summary>
@@ -132,10 +143,14 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         // Spawning
         // =====================================================================
 
-        /// <summary>Server: puts the 4 pieces at random valid spots on the current map.</summary>
+        /// <summary>
+        /// Server: puts the Stone Altar in a random clearing (unless the map already has one placed by hand), then
+        /// the 4 pieces at random valid spots, away from it.
+        /// </summary>
         public static void ServerSpawnPieces()
         {
             if (!NetworkServer.active) return;
+            ServerEnsureAltar();
             var map = new MapInfo();
             if (!map.Valid) { Debug.LogWarning("[OldPaddle] No terrain or map bounds found; can't place the paddle pieces."); return; }
 
@@ -173,14 +188,38 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Debug.Log("[OldPaddle] Paddle pieces spawned at: " + string.Join(", ", LastSpawned));
         }
 
+        /// <summary>Server: spawns the Stone Altar in a random open clearing, unless there's one already.</summary>
+        private static void ServerEnsureAltar()
+        {
+            foreach (StoneAltar existing in FindObjectsByType<StoneAltar>(FindObjectsSortMode.None))
+                if (existing.gameObject.activeInHierarchy) return; // placed by hand in this map, or already spawned
+
+            GameObject prefab = Resources.Load<GameObject>(StoneAltar.PrefabResource);
+            if (prefab == null)
+            {
+                Debug.LogWarning("[OldPaddle] No Stone Altar to spawn. Run Tools > Donka Phi Pisa > Objectives > " +
+                                 "Broken Paddle Pieces > Build Stone Altar.");
+                return;
+            }
+            if (!AltarPlacement.FindClearing(out Vector3 pos, new System.Random(Random.Range(0, int.MaxValue))))
+            {
+                Debug.LogWarning("[OldPaddle] Couldn't find an open clearing for the Stone Altar on this map.");
+                return;
+            }
+            GameObject altar = Instantiate(prefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            AltarPlacement.AlignToGround(altar.transform, moveBase: true);
+            NetworkServer.Spawn(altar);
+            Debug.Log($"[OldPaddle] Stone Altar spawned in a clearing at {altar.transform.position}.");
+        }
+
         /// <summary>What the spawner knows about the current map.</summary>
         private class MapInfo
         {
             public bool Valid;
             public Vector3 Spawn;
             private Bounds _area;
-            private readonly List<Collider> _walls = new List<Collider>();
-            private readonly List<Bounds> _water = new List<Bounds>();
+            private MapBoundary _boundary;
+            private WaterAreas _water;
             private readonly List<Bounds> _deathZones = new List<Bounds>();
             private readonly List<Vector3> _exits = new List<Vector3>();
             private readonly List<Vector3> _spawns = new List<Vector3>();
@@ -196,16 +235,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     if (!any) { _area = b; any = true; } else _area.Encapsulate(b);
                 }
 
-                foreach (Transform root in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                _boundary = MapBoundary.Find();
+                foreach (Collider c in _boundary.WallColliders)
                 {
-                    if (root.name != "InvisibleWalls") continue;
-                    foreach (Collider c in root.GetComponentsInChildren<Collider>(true))
-                    {
-                        if (c.isTrigger) continue;
-                        _walls.Add(c);
-                        if (!any) { _area = c.bounds; any = true; }
-                        else if (Terrain.activeTerrains.Length == 0) _area.Encapsulate(c.bounds);
-                    }
+                    if (!any) { _area = c.bounds; any = true; }
+                    else if (Terrain.activeTerrains.Length == 0) _area.Encapsulate(c.bounds);
                 }
                 if (!any) return;
                 _area.Expand(new Vector3(-EdgeMargin * 2f, 0f, -EdgeMargin * 2f));
@@ -225,35 +259,35 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 // exits
                 foreach (LevelExitZone e in FindObjectsByType<LevelExitZone>(FindObjectsSortMode.None))
                     _exits.Add(e.transform.position);
+                // and the altar: pieces shouldn't spawn right next to where they're brought back to
+                foreach (StoneAltar altar in FindObjectsByType<StoneAltar>(FindObjectsSortMode.None))
+                    _exits.Add(altar.transform.position);
 
                 // death zones (the ravine)
                 foreach (KillZone k in FindObjectsByType<KillZone>(FindObjectsSortMode.None))
                     if (k.TryGetComponent(out Collider c)) _deathZones.Add(c.bounds);
 
-                // water: anything that looks like water (by name or shader)
-                foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                    if (LooksLikeWater(r)) _water.Add(r.bounds);
+                // water: the lake / river planes (only where the ground dips below them)
+                _water = WaterAreas.Find();
 
                 Valid = true;
             }
 
-            private static bool LooksLikeWater(Renderer r)
-            {
-                string n = r.gameObject.name.ToLowerInvariant();
-                if (n.Contains("water") || n.Contains("lake") || n.Contains("river")) return true;
-                Material m = r.sharedMaterial;
-                return m != null && m.shader != null && m.shader.name.ToLowerInvariant().Contains("water");
-            }
-
             public bool FindSpot(List<Vector3> placed, out Vector3 spot)
             {
-                // try with the full distances, then relax them if the map is too tight
-                float[] relax = { 1f, 0.75f, 0.5f, 0.25f, 0f };
-                foreach (float k in relax)
+                // try with the full distances, then relax them if the map is too tight (closer together, then a bit
+                // further out from the spawn)
+                (float k, float extra)[] relax = { (1f, 0f), (0.75f, 0f), (0.5f, 15f), (0.25f, 30f), (0f, 50f) };
+                foreach ((float k, float extra) in relax)
                 {
+                    float min = MinFromSpawn * k, max = MaxFromSpawn + extra;
                     for (int i = 0; i < TriesPerPiece; i++)
                     {
-                        var p = new Vector3(Random.Range(_area.min.x, _area.max.x), 0f, Random.Range(_area.min.z, _area.max.z));
+                        // a random spot in the ring around the spawn (even spread over its area)
+                        float ang = Random.Range(0f, Mathf.PI * 2f);
+                        float dist = Mathf.Sqrt(Random.Range(min * min, max * max));
+                        var p = new Vector3(Spawn.x + Mathf.Cos(ang) * dist, 0f, Spawn.z + Mathf.Sin(ang) * dist);
+                        if (p.x < _area.min.x || p.x > _area.max.x || p.z < _area.min.z || p.z > _area.max.z) continue;
                         if (TryPoint(p, placed, k, out spot)) return true;
                     }
                 }
@@ -283,11 +317,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     return false;
 
                 // not in water or near a death zone
-                foreach (Bounds w in _water)
-                {
-                    Bounds b = w; b.Expand(new Vector3(WaterMargin * 2f, 0f, WaterMargin * 2f));
-                    if (InsideXZ(b, q) && q.y < w.max.y + 0.5f) return false;
-                }
+                if (_water.IsWater(hit.collider)) return false;
+                if (_water.InWater(q, WaterMargin, GroundHeight)) return false;
                 foreach (Bounds d in _deathZones)
                 {
                     Bounds b = d; b.Expand(new Vector3(DeathZoneMargin * 2f, 0f, DeathZoneMargin * 2f));
@@ -299,8 +330,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 foreach (Vector3 e in _exits) if (FlatDistance(e, q) < MinFromExit * k) return false;
                 foreach (Vector3 o in placed) if (FlatDistance(o, q) < MinBetweenPieces * k) return false;
 
-                // inside the map: no invisible wall between it and the spawn point
-                if (CrossesWall(Spawn + Vector3.up, q + Vector3.up)) return false;
+                // inside the map's invisible walls (checked top-down, so low ground can't slip under them)
+                if (!_boundary.Inside(q, Spawn)) return false;
 
                 spot = q;
                 return true;
@@ -314,7 +345,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
                 foreach (RaycastHit h in hits)
                 {
-                    if (_walls.Contains(h.collider)) continue; // invisible walls aren't ground
+                    if (_boundary.WallColliders.Contains(h.collider)) continue; // invisible walls aren't ground
                     if (h.collider.attachedRigidbody != null && !h.collider.attachedRigidbody.isKinematic) return Fail(out ground);
                     if (h.collider.GetComponentInParent<NetworkIdentity>() != null &&
                         h.collider.GetComponentInParent<PlayerHealth>() != null) return Fail(out ground);
@@ -326,15 +357,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
             private static bool Fail(out RaycastHit hit) { hit = default; return false; }
 
-            private bool CrossesWall(Vector3 a, Vector3 b)
+            private float GroundHeight(Vector3 p)
             {
-                Vector3 d = b - a;
-                float length = d.magnitude;
-                if (length < 0.01f) return false;
-                var ray = new Ray(a, d / length);
-                foreach (Collider wall in _walls)
-                    if (wall != null && wall.Raycast(ray, out _, length)) return true;
-                return false;
+                float h = WaterAreas.TerrainHeight(p);
+                if (!float.IsNaN(h)) return h;
+                return Ground(p, out RaycastHit hit) ? hit.point.y : float.MaxValue;
             }
 
             private static Terrain TerrainAt(Vector3 p)
@@ -382,6 +409,13 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
             foreach (PaddlePiece existing in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
                 if (existing.TryGetComponent(out NetworkIdentity id) && id.isServer) NetworkServer.Destroy(existing.gameObject);
+            // a spawned altar moves too (one placed by hand in the scene stays)
+            foreach (StoneAltar altar in FindObjectsByType<StoneAltar>(FindObjectsSortMode.None))
+                if (altar.TryGetComponent(out NetworkIdentity altarId) && altarId.isServer && altarId.sceneId == 0)
+                {
+                    altar.gameObject.SetActive(false); // so the new one isn't blocked by it this frame
+                    NetworkServer.Destroy(altar.gameObject);
+                }
             FoundThisMap.Clear();
             ServerSpawnPieces();
         }
