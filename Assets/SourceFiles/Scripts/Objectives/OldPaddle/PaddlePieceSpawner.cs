@@ -34,9 +34,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         /// </summary>
         public static bool AlwaysIncludeObjective = true;
 
-        /// <summary>The lighter that lights the altar's candles: one is dropped at a random spot with the pieces.</summary>
+        /// <summary>The lighter that lights the altar's candles: it's left on the frat cooler at the team's spawn.</summary>
         public const string LighterItemId = "lighter";
-        private const int LighterCount = 1;
 
         // distances, in metres (relaxed step by step if a map can't fit them)
         private const float MinFromSpawn = 50f;   // pieces stay 50-125 m from the players' spawn
@@ -96,6 +95,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             NetworkManager manager = NetworkManager.singleton != null ? NetworkManager.singleton : FindFirstObjectByType<NetworkManager>();
             Register(manager, Resources.Load<GameObject>(StoneAltar.PrefabResource));
             Register(manager, Resources.Load<GameObject>(WereDonkey.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId };
             foreach (string id in ids)
             {
@@ -146,7 +146,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
             if (forestMap) ServerEnsureAltar();
 
-            if (tracker.IndexOf(ObjectiveId) >= 0) ServerSpawnPieces();
+            bool paddle = tracker.IndexOf(ObjectiveId) >= 0;
+            if (paddle) ServerSpawnPieces();
+
+            // the frat cooler at the team's spawn, with the tools the objectives need on its lid
+            if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
         }
 
         // =====================================================================
@@ -208,33 +212,6 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 NetworkServer.Spawn(go);
             }
             Debug.Log("[OldPaddle] Paddle pieces spawned at: " + string.Join(", ", LastSpawned));
-
-            // the lighter(s): somewhere else at random, away from the pieces and the altar
-            ItemData lighter = ItemDatabase.Get(LighterItemId);
-            if (lighter == null || lighter.worldPrefab == null)
-            {
-                Debug.LogWarning("[OldPaddle] No Lighter item. Run Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Set Up Lighter.");
-                return;
-            }
-            for (int i = 0; i < LighterCount; i++)
-            {
-                if (!map.FindSpot(placed, out Vector3 spot))
-                {
-                    spot = map.Spawn + Random.insideUnitSphere.Flat() * 6f;
-                    if (map.Ground(spot, out RaycastHit hit)) spot = hit.point;
-                }
-                placed.Add(spot);
-                // lying on its side, turned a random way
-                Quaternion rot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Quaternion.Euler(0f, 0f, 90f);
-                GameObject go = Instantiate(lighter.worldPrefab, spot + Vector3.up * 0.03f, rot);
-                if (go.TryGetComponent(out WorldItem worldItem))
-                {
-                    worldItem.item = lighter;
-                    worldItem.amount = 1;
-                }
-                NetworkServer.Spawn(go);
-                Debug.Log($"[OldPaddle] Lighter spawned at {spot}.");
-            }
         }
 
         /// <summary>Server: spawns the Stone Altar in a random open clearing, unless there's one already.</summary>
@@ -458,7 +435,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
             foreach (PaddlePiece existing in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
                 if (existing.TryGetComponent(out NetworkIdentity id) && id.isServer) NetworkServer.Destroy(existing.gameObject);
-            // and any lighter lying around (one a player is holding stays in their inventory)
+            // and any lighter lying around (one a player is holding stays in their inventory); a fresh one goes on the cooler
             foreach (WorldItem w in FindObjectsByType<WorldItem>(FindObjectsSortMode.None))
                 if (w.item != null && w.item.itemId == LighterItemId && w.isServer) NetworkServer.Destroy(w.gameObject);
             // a spawned altar moves too (one placed by hand in the scene stays)
@@ -470,6 +447,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 }
             FoundThisMap.Clear();
             ServerSpawnPieces();
+            DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(new[] { LighterItemId });
         }
     }
 
