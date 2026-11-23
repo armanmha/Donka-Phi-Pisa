@@ -21,6 +21,16 @@ namespace DonkaPhiPisa.FratHouse
         public FratBrotherNPC brother;
         [Tooltip("Only once per player (otherwise every time they walk back in, if he's free).")]
         public bool oncePerPlayer = true;
+        [Tooltip("Players start this level without a flashlight and get it when this encounter happens to them " +
+                 "(the frat house basement welcome).")]
+        public bool unlocksFlashlight;
+
+        private static int _flashlightUnlockers;
+        /// <summary>Is there a trigger in the level that hands out the flashlight? (then players start without one)</summary>
+        public static bool AnyUnlocksFlashlight => _flashlightUnlockers > 0;
+
+        private void OnEnable() { if (unlocksFlashlight) _flashlightUnlockers++; }
+        private void OnDisable() { if (unlocksFlashlight) _flashlightUnlockers--; }
 
         private readonly HashSet<PlayerHazing> _done = new HashSet<PlayerHazing>();
         private float _nextCheck;
@@ -39,7 +49,11 @@ namespace DonkaPhiPisa.FratHouse
                 Vector3 local = transform.InverseTransformPoint(p.transform.position + Vector3.up * 0.5f);
                 if (Mathf.Abs(local.x) > size.x * 0.5f || Mathf.Abs(local.y) > size.y * 0.5f || Mathf.Abs(local.z) > size.z * 0.5f) continue;
 
-                if (brother.ServerForceEncounter(p, outcome)) _done.Add(p);
+                if (brother.ServerForceEncounter(p, outcome))
+                {
+                    _done.Add(p);
+                    if (unlocksFlashlight && p.TryGetComponent(out DonkaPhiPisa.Flashlight.PlayerFlashlight light)) light.ServerUnlock();
+                }
                 return; // one at a time
             }
         }

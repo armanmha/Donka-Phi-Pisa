@@ -79,6 +79,7 @@ namespace DonkaPhiPisa.NPC
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer) return;
             if (CardPlaying) { DrawStrikeCard(Time.time - _cardStart); return; }
             if (_peek <= 0f) return;
@@ -114,7 +115,7 @@ namespace DonkaPhiPisa.NPC
         private static bool TabHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+            return Keybinds.Held(GameAction.PledgeCard);
 #else
             return Input.GetKey(KeyCode.Tab);
 #endif

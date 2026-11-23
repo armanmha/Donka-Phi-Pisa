@@ -1,8 +1,10 @@
+using DonkaPhiPisa.UI;
 using UnityEngine;
 
 namespace DonkaPhiPisa.FratHouse
 {
-    /// <summary>A light that buzzes and occasionally cuts out, like a dying bulb. Purely local and visual.</summary>
+    /// <summary>A light that buzzes and occasionally cuts out, like a dying bulb. Purely local and visual.
+    /// Holds steady when Reduce Flashing is on (GameSettings).</summary>
     [RequireComponent(typeof(Light))]
     [AddComponentMenu("Donka Phi Pisa/Flicker Light")]
     public class FlickerLight : MonoBehaviour
@@ -27,6 +29,11 @@ namespace DonkaPhiPisa.FratHouse
 
         private void Update()
         {
+            if (GameSettings.ReduceFlashing)
+            {
+                _light.intensity = _base;
+                return;
+            }
             if (Time.time >= _nextOff)
             {
                 _offUntil = Time.time + Random.Range(blackoutLength.x, blackoutLength.y);

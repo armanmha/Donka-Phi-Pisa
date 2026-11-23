@@ -4,6 +4,7 @@ using Concentus;
 using Concentus.Enums;
 using DonkaPhiPisa.Consumables;
 using DonkaPhiPisa.NPC;
+using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -15,8 +16,8 @@ namespace DonkaPhiPisa.Voice
     /// <summary>
     /// Proximity voice chat. Lives on the "Robot" object of the player prefab.
     ///
-    /// LOCAL PLAYER: records the microphone, decides whether you're talking (voice activation, or hold V in
-    /// push-to-talk mode; press N to switch), warbles your voice if you're drunk, compresses it with Opus
+    /// LOCAL PLAYER: records the microphone, decides whether you're talking (voice activation, or hold the push-to-talk
+    /// key, V by default; press N or use Settings to switch), warbles your voice if you're drunk, compresses it with Opus
     /// (~24 kbps, 48 kHz) and sends 20 ms packets to the server.
     /// SERVER: remembers how loud you are (the frat brother can hear you) and forwards each packet only to
     /// players within hearing range.
@@ -41,7 +42,7 @@ namespace DonkaPhiPisa.Voice
         /// <summary>F8 toggles the voice debug overlay (mic level, packets sent/received).</summary>
         public static bool ShowDebugOverlay;
 
-        /// <summary>Push-to-talk (hold V) instead of voice activation. Saved on this computer. N toggles it in game.</summary>
+        /// <summary>Push-to-talk instead of voice activation. Saved on this computer. N or Settings toggles it.</summary>
         public static bool PushToTalk
         {
             get => PlayerPrefs.GetInt(PrefPushToTalk, 0) == 1;
@@ -91,6 +92,23 @@ namespace DonkaPhiPisa.Voice
         [Header("Testing")]
         [Tooltip("Hear your own voice (after compression and drunk effects). Handy for testing alone. Wear headphones.")]
         public bool hearMyself;
+
+        /// <summary>Your own player's voice (for Settings: mic picker, level meter, test), or null when not in a game.</summary>
+        public static PlayerVoice Local { get; private set; }
+
+        /// <summary>Local player: the microphone in use, or null if none works.</summary>
+        public string CurrentMicrophone => _micFailed || _micClip == null ? null : _device;
+
+        /// <summary>Local player: how loud the mic is right now (RMS 0-1) and how loud it has to be to transmit.</summary>
+        public float MicLevel => _lastLevel;
+        public float ActivationLevel => _effectiveThreshold;
+
+        /// <summary>Local player: hear yourself through the voice codec, to test your mic (wear headphones).</summary>
+        public bool HearMyself
+        {
+            get => hearMyself;
+            set { hearMyself = value; if (value) _monitorRaw = false; _hasLastSeq = false; }
+        }
 
         /// <summary>Local player: is your mic sending right now?</summary>
         public bool IsTransmitting { get; private set; }
@@ -166,13 +184,15 @@ namespace DonkaPhiPisa.Voice
         {
             // keep capturing/playing voice even if this window loses focus (otherwise Unity throttles or pauses)
             Application.runInBackground = true;
+            Local = this;
             StartMicrophone();
             // push-to-talk is remembered per computer, so make it obvious when it's on
-            if (PushToTalk) Toast("Push-to-talk is ON (hold V to talk). Press N for open mic.", 6f);
+            if (PushToTalk) Toast($"Push-to-talk is ON (hold {Keybinds.KeyName(GameAction.PushToTalk)} to talk). Press N for open mic.", 6f);
         }
 
         private void OnDestroy()
         {
+            if (Local == this) Local = null;
             if (_micClip != null) Microphone.End(_device);
         }
 
@@ -302,15 +322,24 @@ namespace DonkaPhiPisa.Voice
             string[] devices = Microphone.devices;
             if (devices.Length == 0) { Toast("No microphones found"); return; }
             int i = Array.IndexOf(devices, _device);
-            string next = devices[(i + 1 + devices.Length) % devices.Length];
-            ChosenMicrophone = next;
+            UseMicrophone(devices[(i + 1 + devices.Length) % devices.Length]);
+        }
+
+        /// <summary>Local player: switch to this microphone and remember it (null or "" = pick automatically).</summary>
+        public void UseMicrophone(string device)
+        {
+            ChosenMicrophone = device;
             if (_micClip != null) Microphone.End(_device);
             _micClip = null;
             _micFailed = false;
-            _silentDevices.Remove(next); // picking it by hand gives it another chance
-            StartMicrophone(next);
-            Toast($"Mic: {next}" + (LooksBluetooth(next) ? "  (Bluetooth mics can mute game audio on Mac)" : ""));
+            if (!string.IsNullOrEmpty(device)) _silentDevices.Remove(device); // picking it by hand gives it another chance
+            StartMicrophone(string.IsNullOrEmpty(device) ? null : device);
+            string now = CurrentMicrophone ?? "none";
+            Toast($"Mic: {now}" + (now != "none" && LooksBluetooth(now) ? "  (Bluetooth mics can mute game audio on Mac)" : ""));
         }
+
+        /// <summary>Whether a mic's name suggests a Bluetooth headset (for a warning in Settings).</summary>
+        public static bool IsBluetoothMic(string name) => !string.IsNullOrEmpty(name) && LooksBluetooth(name);
 
         private void CaptureMicrophone()
         {
@@ -413,7 +442,8 @@ namespace DonkaPhiPisa.Voice
             // learn this mic's background noise: drop quickly to quiet moments, rise slowly
             _noiseFloor = rms < _noiseFloor ? Mathf.Lerp(_noiseFloor, rms, 0.2f) : Mathf.Lerp(_noiseFloor, rms, 0.002f);
             // talk trigger: the set threshold, lowered for quiet mics (but always well above their background noise)
-            _effectiveThreshold = Mathf.Min(activationThreshold, Mathf.Max(_noiseFloor * 4f, 0.004f));
+            _effectiveThreshold = Mathf.Min(activationThreshold, Mathf.Max(_noiseFloor * 4f, 0.004f))
+                                  / Mathf.Max(0.05f, GameSettings.MicSensitivity); // Settings: Voice Activation Sensitivity
 
             bool talking;
             if (PushToTalk) talking = PushToTalkHeld();
@@ -437,6 +467,13 @@ namespace DonkaPhiPisa.Voice
                     for (int i = 0; i < FrameSize; i++)
                         _frame[i] = Mathf.Clamp(_frame[i] * _agcGain, -1f, 1f);
             }
+
+            // Settings: Mic Volume, after auto gain so it isn't evened out again (0 = muted)
+            float micVolume = GameSettings.MicVolume;
+            if (micVolume < 0.01f) talking = false;
+            else if (Mathf.Abs(micVolume - 1f) > 0.01f)
+                for (int i = 0; i < FrameSize; i++)
+                    _frame[i] = Mathf.Clamp(_frame[i] * micVolume, -1f, 1f);
 
             // always run the warble so the delay line stays continuous
             float drunk = drunkVoice ? DrunkEffects.LocalLevel * drunkWarble : 0f;
@@ -583,6 +620,7 @@ namespace DonkaPhiPisa.Voice
         {
             if (samples <= 0) return;
             float gain = voiceVolume * DonkaPhiPisa.UI.GameSettings.VoiceVolume / 32768f; // the listener's Voice Chat Volume setting too
+            if (VoiceMutes.IsMuted(netIdentity)) gain = 0f; // muted from the Tab player list
             for (int i = 0; i < samples; i++) _floatIn[i] = _pcmIn[i] * gain;
             _buffer.Write(_floatIn, samples);
         }
@@ -695,13 +733,13 @@ namespace DonkaPhiPisa.Voice
             if (!KeyPressed(KeyMode)) return;
             PushToTalk = !PushToTalk;
             _holdUntil = 0f;
-            Toast(PushToTalk ? "Voice: push-to-talk (hold V)" : "Voice: open mic");
+            Toast(PushToTalk ? $"Voice: push-to-talk (hold {Keybinds.KeyName(GameAction.PushToTalk)})" : "Voice: open mic");
         }
 
         private static bool PushToTalkHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.vKey.isPressed;
+            return Keybinds.Held(GameAction.PushToTalk);
 #else
             return Input.GetKey(KeyCode.V);
 #endif
@@ -742,7 +780,7 @@ namespace DonkaPhiPisa.Voice
         {
 #if ENABLE_INPUT_SYSTEM
             Keyboard k = Keyboard.current;
-            if (k == null) return false;
+            if (k == null || Keybinds.Blocked) return false; // typing in the text chat
             switch (key)
             {
                 case VoiceKey.Mode: return k.nKey.wasPressedThisFrame;
@@ -771,6 +809,7 @@ namespace DonkaPhiPisa.Voice
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (ShowDebugOverlay) DrawDebugLine();
             if (!isLocalPlayer) return;
             if (_micFailed && Microphone.devices.Length == 0 && Time.time < 8f) Toast("No microphone: others can't hear you");
@@ -798,7 +837,7 @@ namespace DonkaPhiPisa.Voice
             {
                 string mic = _micFailed ? "NO WORKING MIC" : $"'{_device}' {_micRate}Hz{(_micHasSignal ? "" : " (no signal yet)")}";
                 string level = new string('|', Mathf.Clamp(Mathf.RoundToInt(_lastLevel / 0.005f), 0, 40));
-                line = $"YOU  mic {mic}  {(PushToTalk ? "PTT(hold V)" : "open")}  level {_lastLevel:0.000} (needs {_effectiveThreshold:0.000}) boost x{_agcGain:0.0} {level}  " +
+                line = $"YOU  mic {mic}  {(PushToTalk ? "PTT" : "open")}  level {_lastLevel:0.000} (needs {_effectiveThreshold:0.000}) boost x{_agcGain:0.0} {level}  " +
                        $"{(IsTransmitting ? "SENDING" : "quiet")}  sent {_packetsSent}  ch {(_micClip != null ? _micClip.channels : 0)}  " +
                        $"test {(_monitorRaw ? "RAW MIC" : hearMyself ? "CODEC" : "off")} (F9 raw / F10 codec)";
             }

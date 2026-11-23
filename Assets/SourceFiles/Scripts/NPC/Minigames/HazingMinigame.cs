@@ -114,7 +114,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         protected static bool SpacePressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
+            return !DonkaPhiPisa.UI.Keybinds.Blocked && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.Space);
 #endif
@@ -123,7 +123,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         protected static bool SpaceHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+            return !DonkaPhiPisa.UI.Keybinds.Blocked && Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
 #else
             return Input.GetKey(KeyCode.Space);
 #endif
@@ -136,6 +136,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             float s = S;
 
             // his command, big and glowing, with what he's yelling underneath

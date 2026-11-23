@@ -30,10 +30,8 @@ namespace DonkaPhiPisa.NPC
         public string drinkItemId = "fermented_donkey_juice";
         [Tooltip("Used if that item can't be found: seconds to hold F.")]
         public float fallbackDrinkTime = 1.5f;
-#if ENABLE_INPUT_SYSTEM
-        public Key drinkKey = Key.F;
-#else
-        public KeyCode drinkKey = KeyCode.F;
+#if !ENABLE_INPUT_SYSTEM
+        public KeyCode drinkKey = KeyCode.F; // with the Input System it's the Flashlight / Drink key (Settings > Controls)
 #endif
 
         // ---- PlayerConsequence ----
@@ -130,10 +128,16 @@ namespace DonkaPhiPisa.NPC
             AnimateCup();
         }
 
+#if ENABLE_INPUT_SYSTEM
+        private static string DrinkKeyName => Keybinds.KeyName(GameAction.Flashlight);
+#else
+        private string DrinkKeyName => drinkKey.ToString();
+#endif
+
         private bool KeyHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current[drinkKey].isPressed;
+            return Keybinds.Held(GameAction.Flashlight);
 #else
             return Input.GetKey(drinkKey);
 #endif
@@ -184,6 +188,7 @@ namespace DonkaPhiPisa.NPC
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || !mustDrink || Busy) return;
             float s = HudTheme.Scale;
             float y = Screen.height * 0.7f;
@@ -200,7 +205,7 @@ namespace DonkaPhiPisa.NPC
             {
                 ItemData drink = Drink;
                 string verb = drink != null && !string.IsNullOrEmpty(drink.consumeVerb) ? drink.consumeVerb : "Drink";
-                HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + drinkKey, verb);
+                HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + DrinkKeyName, verb);
             }
         }
 

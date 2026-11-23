@@ -32,6 +32,7 @@ namespace DonkaPhiPisa.FratHouse
         private Camera _mirrorCam;
         private RenderTexture _rt;
         private Renderer[] _ownBody;
+        private ShadowCastingMode[] _ownBodyModes; // what they were, so we put back exactly that
 
         private void OnEnable()
         {
@@ -121,13 +122,21 @@ namespace DonkaPhiPisa.FratHouse
             if (cam != _mirrorCam) return;
             _ownBody = LocalBody();
             if (_ownBody == null) return;
-            foreach (Renderer r in _ownBody) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
+            _ownBodyModes = new ShadowCastingMode[_ownBody.Length];
+            for (int i = 0; i < _ownBody.Length; i++)
+            {
+                if (_ownBody[i] == null) continue;
+                _ownBodyModes[i] = _ownBody[i].shadowCastingMode;
+                _ownBody[i].shadowCastingMode = ShadowCastingMode.On;
+            }
         }
 
         private void EndCamera(ScriptableRenderContext ctx, Camera cam)
         {
             if (cam != _mirrorCam || _ownBody == null) return;
-            foreach (Renderer r in _ownBody) if (r != null) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            // put back what it was (not always "shadow only": a ragdoll shows your body to your own camera too)
+            for (int i = 0; i < _ownBody.Length; i++)
+                if (_ownBody[i] != null) _ownBody[i].shadowCastingMode = _ownBodyModes[i];
             _ownBody = null;
         }
 

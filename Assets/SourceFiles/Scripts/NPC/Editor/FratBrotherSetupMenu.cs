@@ -201,7 +201,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
         {
             GameObject prefab = CreatePrefab();
             NetworkManager manager = Object.FindFirstObjectByType<NetworkManager>();
-            if (manager == null) { Debug.LogWarning("[FratBrother] No NetworkManager in the open scene. Open GetStarted_Scene and run this again."); return; }
+            if (manager == null) { Debug.LogWarning("[FratBrother] No NetworkManager in the open scene. Open FratHouse_Tutorial (it holds the game's NetworkManager) and run this again, then run Title Screen > Set Up Networking."); return; }
             if (manager.spawnPrefabs.Contains(prefab)) return;
 
             Undo.RecordObject(manager, "Register Frat Brother");

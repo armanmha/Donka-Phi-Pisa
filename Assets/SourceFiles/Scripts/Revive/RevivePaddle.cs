@@ -70,6 +70,7 @@ namespace DonkaPhiPisa.Revive
         public void ServerInit(NetworkIdentity deadPlayer, Vector3 position, Quaternion rotation)
         {
             owner = deadPlayer;
+            ownerName = Networking.PlayerRoster.NameOf(deadPlayer);
             _restPosition = _deathPosition = position;
             _restRotation = _deathRotation = rotation;
             transform.SetPositionAndRotation(position, rotation);
@@ -95,6 +96,15 @@ namespace DonkaPhiPisa.Revive
             carrier = null;
             _wasCarried = false;
             LieDownAt(from, yaw);
+        }
+
+        /// <summary>Puts the paddle on the ground at a point (snapped to the floor), even if someone is carrying it.</summary>
+        [Server]
+        public void ServerPlaceAt(Vector3 point, float yaw)
+        {
+            carrier = null;
+            _wasCarried = false;
+            LieDownAt(point, yaw);
         }
 
         /// <summary>A player died or left: anything they were carrying falls where they stand.</summary>
@@ -241,6 +251,7 @@ namespace DonkaPhiPisa.Revive
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (CarriedByLocalPlayer != this) return;
 
             // a board just above the hotbar: what you're carrying, where to take it, how to drop it
@@ -261,13 +272,13 @@ namespace DonkaPhiPisa.Revive
             float rowWidth = hintWidth + 24f * s + 90f * s;
             float left = Screen.width / 2f - rowWidth / 2f;
             HudTheme.Text(new Rect(left, panel.y + 42f * s, hintWidth, 24f * s), hint, HudTheme.Body(17f, TextAnchor.MiddleLeft), HudTheme.White);
-            HudTheme.Prompts(left + hintWidth + 24f * s, panel.y + 42f * s, 24f, TextAnchor.MiddleLeft, "G", "Drop");
+            HudTheme.Prompts(left + hintWidth + 24f * s, panel.y + 42f * s, 24f, TextAnchor.MiddleLeft, Keybinds.KeyName(GameAction.Drop), "Drop");
         }
 
         private static bool DropPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Drop);
 #else
             return Input.GetKeyDown(KeyCode.G);
 #endif

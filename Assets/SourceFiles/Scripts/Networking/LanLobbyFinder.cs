@@ -67,7 +67,9 @@ namespace DonkaPhiPisa.Networking
             if (!NetworkDiscovery.SupportedOnThisPlatform) return;
 
             // advertise while hosting, search while on the start menu, otherwise stay quiet
-            Mode want = NetworkServer.active ? Mode.Advertising : !NetworkClient.active ? Mode.Searching : Mode.Off;
+            // (an online game runs over EOS, not this transport, so it isn't joinable by IP: don't advertise it)
+            bool lanHost = NetworkServer.active && Transport.active == _discovery.transport;
+            Mode want = lanHost ? Mode.Advertising : !NetworkServer.active && !NetworkClient.active ? Mode.Searching : Mode.Off;
             if (want != _mode) SetMode(want);
 
             if (_mode == Mode.Searching) Prune();

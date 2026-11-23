@@ -43,6 +43,18 @@ namespace DonkaPhiPisa.Inventory
             _playerRoot = rootIdentity != null ? rootIdentity.transform : transform.root;
         }
 
+        public override void OnStartLocalPlayer()
+        {
+            // the arc + landing ring while aiming throwables that ask for it (TP roll)
+            if (GetComponent<DonkaPhiPisa.Items.ThrowAimPreview>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.ThrowAimPreview>();
+        }
+
+        /// <summary>True while the local player is holding the throw key (charging a throw).</summary>
+        public bool IsCharging => _chargeStart >= 0f;
+
+        /// <summary>The camera throws are aimed with (local player).</summary>
+        public Camera AimCamera => GetCamera();
+
         private void Update()
         {
             if (!isLocalPlayer) return;
@@ -151,7 +163,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool DropReleased()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.gKey.wasReleasedThisFrame;
+            return Keybinds.Released(GameAction.Drop);
 #else
             return Input.GetKeyUp(KeyCode.G);
 #endif
@@ -159,6 +171,7 @@ namespace DonkaPhiPisa.Inventory
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || (_fpc != null && _fpc.InputLocked)) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.throwable) return;
@@ -174,7 +187,7 @@ namespace DonkaPhiPisa.Inventory
                 Color c = power >= 1f ? DonkaPhiPisa.UI.HudTheme.Red : DonkaPhiPisa.UI.HudTheme.Orange;
                 DonkaPhiPisa.UI.HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), power, c);
             }
-            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold G", "Shoot");
+            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Drop), string.IsNullOrEmpty(item.throwVerb) ? "Shoot" : item.throwVerb);
         }
 
         private void HandleHotbarKeys()
@@ -203,7 +216,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool InteractPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Interact);
 #else
             return Input.GetKeyDown(KeyCode.E);
 #endif
@@ -212,7 +225,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool DropPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Drop);
 #else
             return Input.GetKeyDown(KeyCode.G);
 #endif
@@ -221,7 +234,7 @@ namespace DonkaPhiPisa.Inventory
         private static bool NumberKeyPressed(int index)
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current[Key.Digit1 + index].wasPressedThisFrame;
+            return !Keybinds.Blocked && Keyboard.current != null && Keyboard.current[Key.Digit1 + index].wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.Alpha1 + index);
 #endif

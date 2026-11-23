@@ -410,16 +410,18 @@ namespace DonkaPhiPisa.Donkey
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (LocalRide != this || PauseMenu.IsOpen) return;
             float s = HudTheme.Scale;
             float y = Screen.height - (72f + 20f) * s - 92f * s; // above the hotbar and the held item's name
-            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "W", "Ride", "Shift", "Gallop", "A / D", "Turn", "E", "Get off");
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, Keybinds.KeyName(GameAction.MoveForward), "Ride", Keybinds.KeyName(GameAction.Sprint), "Gallop",
+                $"{Keybinds.KeyName(GameAction.MoveLeft)} / {Keybinds.KeyName(GameAction.MoveRight)}", "Turn", Keybinds.KeyName(GameAction.Interact), "Get off");
         }
 
         private static bool DismountPressed()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
+            return Keybinds.Pressed(GameAction.Interact);
 #else
             return Input.GetKeyDown(KeyCode.E);
 #endif

@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 7736108665850884707}
   - component: {fileID: 4992078770223798725}
+  - component: {fileID: -3899583051961611087}
+  - component: {fileID: 3173207600120719939}
   m_Layer: 0
   m_Name: PlayerRobot
   m_TagString: Player
@@ -33,6 +35,7 @@ Transform:
   - {fileID: 8303322781246357501}
   - {fileID: 3795091336040275115}
   - {fileID: 5321993126539030583}
+  - {fileID: 3004254088513933334}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4992078770223798725
@@ -52,6 +55,40 @@ MonoBehaviour:
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
+--- !u!114 &-3899583051961611087
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1804703078109025515}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 150b0fbeb9282425aa58d0751acccffe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerRobotExtras
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+--- !u!114 &3173207600120719939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1804703078109025515}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ada0436ba068c44068226a7d0d599ec0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerEmotes
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  animator: {fileID: 7284418231755421620}
+  emoteCount: 6
+  blendTime: 0.15
+  cooldown: 0.5
 --- !u!1 &3634781621623708926
 GameObject:
   m_ObjectHideFlags: 0
@@ -83,6 +120,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8303322781246357501}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3736722966698644261
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3004254088513933334}
+  - component: {fileID: 3718687255535553811}
+  m_Layer: 0
+  m_Name: NotificationHUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3004254088513933334
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3736722966698644261}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.3750005, z: 0.0000011026859}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7736108665850884707}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3718687255535553811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3736722966698644261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7093e693fb4b444b98365455e355c947, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.UI.LobbyNotificationHUD
+  displaySeconds: 3
 --- !u!1 &4635943162753486610
 GameObject:
   m_ObjectHideFlags: 0
@@ -316,7 +398,9 @@ GameObject:
   - component: {fileID: 5367989207878539935}
   - component: {fileID: 838843973003642048}
   - component: {fileID: 2038134041561243002}
-  - component: {fileID: 7942827259366886857}
+  - component: {fileID: 8899879264418067042}
+  - component: {fileID: 32416049392059413}
+  - component: {fileID: 4394263693621373102}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -619,7 +703,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   MoveSpeed: 2
-  SprintSpeed: 5.335
+  SprintSpeed: 6.5
   SpeedChangeRate: 10
   LandingAudioClip: {fileID: 8300000, guid: ff697d3070687ce4583faa0561a145a2, type: 3}
   FootstepAudioClips:
@@ -851,8 +935,8 @@ MonoBehaviour:
   batteryLife: 150
   dimBelow: 0.3
   flickerBelow: 0.12
-  intensity: 14
-  range: 35
+  intensity: 24
+  range: 60
   spotAngle: 60
   color: {r: 1, g: 0.95, b: 0.82, a: 1}
   followSpeed: 14
@@ -876,7 +960,11 @@ MonoBehaviour:
   charge: 1
   isCharging: 0
   chargingAt: {fileID: 0}
+  swappedBattery: 0
+  unlocked: 1
+  chargeWhenUnlocked: 0.5
   gaugeSize: 116
+  tapTime: 0.25
 --- !u!114 &4941189995620029513
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -983,7 +1071,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5b4c83b2d552403993224ab4bcb5b2b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  sprintSeconds: 5
+  sprintSeconds: 8
   refillSeconds: 7
   refillDelay: 0
   recoverAt: 0.35
@@ -1010,7 +1098,6 @@ MonoBehaviour:
   speedMultiplier: 0.55
   stepLength: 0.4
   pullUpTime: 2.5
-  pullUpKey: 1
   pullUpSound: {fileID: 8300000, guid: fa19a4659012f44e4a9bcf3c5b394352, type: 3}
 --- !u!114 &5533572783014108158
 MonoBehaviour:
@@ -1067,7 +1154,6 @@ MonoBehaviour:
   mustDrink: 0
   drinkItemId: fermented_donkey_juice
   fallbackDrinkTime: 1.5
-  drinkKey: 20
 --- !u!114 &2038134041561243002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1094,7 +1180,7 @@ MonoBehaviour:
   matchCameraToEyes: 1
   eyeHeightOffset: 0
   modelIndex: 0
---- !u!114 &7942827259366886857
+--- !u!114 &8899879264418067042
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1103,15 +1189,52 @@ MonoBehaviour:
   m_GameObject: {fileID: 5633379113638269974}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 91d2451e39332134d8845f59360bd443, type: 3}
+  m_Script: {fileID: 11500000, guid: 060437fc6d3e54cb8a749daf12555553, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Flashlight.FlashlightHandIK
-  gripOffset: {x: 0.03, y: -0.01, z: -0.08}
-  handRotationOffset: {x: 90, y: 0, z: 0}
-  elbowHint: {x: 0.3, y: -0.35, z: -0.1}
-  rotationWeight: 1
-  fingerCurl: 45
-  thumbCurl: 20
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Characters.PlayerRagdoll
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  bodyMass: 66
+  stiffness: 0.25
+  cameraDistance: 2.6
+  cameraHeight: 1.3
+  debugKey: 1
+  standWhereLanded: 1
+  ragdolled: 0
+--- !u!114 &32416049392059413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfdb301b54dc24c7487cd235869afa13, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Characters.RagdollOnDeath
+--- !u!114 &4394263693621373102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d94cd6f53c62c4cc387cf41d1a0d2eb1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.DeathCam
+  style: 0
+  pullOutTime: 2
+  orbitSpeed: 15
+  eagleHeight: 9
+  orbitDistance: 4
+  orbitHeight: 1.8
+  startFov: 60
+  endFov: 45
+  priority: 1003
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
@@ -1327,8 +1450,12 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 48c186b4942504569b75fc1a6383a2e1, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1342,6 +1469,11 @@ Transform:
 --- !u!1 &4088300554615568244 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
+  m_PrefabInstance: {fileID: 3782432563946687013}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &7284418231755421620 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 6a68a784a8accb141bd4dd132f533659, type: 3}
   m_PrefabInstance: {fileID: 3782432563946687013}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8828041955810890385

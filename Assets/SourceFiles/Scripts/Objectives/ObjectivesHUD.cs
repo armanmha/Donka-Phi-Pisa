@@ -15,6 +15,10 @@ namespace DonkaPhiPisa.Objectives
     /// Normally only a row of hand-carved tally marks shows: one per required order, bright when it's done,
     /// faint when it isn't. Hold Tab and the full list slides out from the right edge (Tab also shows your
     /// strike card at the bottom). A new order glows with a small NEW tag for a few seconds.
+    ///
+    /// When an order is finished, every player hears a chime (Complete Sound, or Resources/Sounds/ObjectiveComplete
+    /// if that's empty). It listens to the synced list, so it works on the host and on clients with no extra
+    /// network messages, and players who join late don't hear chimes for orders that were already done.
     /// </summary>
     [AddComponentMenu("Donka Phi Pisa/Objectives HUD")]
     public class ObjectivesHUD : MonoBehaviour
@@ -22,14 +26,23 @@ namespace DonkaPhiPisa.Objectives
         [Header("Look")]
         [Tooltip("How dark the board behind the list is (0 = none).")]
         [Range(0f, 1f)] public float panelOpacity = 0.3f;
-        [Tooltip("Width of the list at 1080p.")]
+        [Tooltip("Narrowest the list gets at 1080p. It widens to fit long orders.")]
         public float panelWidth = 440f;
+        [Tooltip("Widest the list may get, as a fraction of the screen width.")]
+        [Range(0.2f, 0.8f)] public float maxWidthFraction = 0.45f;
         [Tooltip("Height of the tally marks at 1080p.")]
         public float tallyHeight = 46f;
         [Tooltip("Seconds a new order glows with its NEW tag.")]
         public float newGlowTime = 6f;
         [Tooltip("Seconds to slide in / out.")]
         public float slideTime = 0.22f;
+        [Tooltip("Show \"You can leave.\" / \"You can't leave yet.\" under the list. Off in the frat house tutorial.")]
+        public bool showLeaveLine = true;
+
+        [Header("Sound")]
+        [Tooltip("Played for every player when an order is finished. Empty = Resources/Sounds/ObjectiveComplete.")]
+        public AudioClip completeSound;
+        [Range(0f, 1f)] public float completeVolume = 0.5f;
 
         /// <summary>Where the full list sits when it's out (screen pixels), so other HUD pieces can line up under it
         /// (the strike card does). Bottom is -1 when there's no list on screen.</summary>
@@ -38,6 +51,8 @@ namespace DonkaPhiPisa.Objectives
         public static float LocalPanelWidth { get; private set; }
 
         private static readonly Color Rust = new Color(0.79f, 0.38f, 0.31f);
+        /// <summary>The line through a finished order.</summary>
+        private static readonly Color DoneLine = new Color(0.2f, 0.5f, 0.16f);
         private const float Margin = 34f;
 
         private ObjectiveTracker _tracker;
@@ -46,6 +61,11 @@ namespace DonkaPhiPisa.Objectives
         private float _startTime;
         private readonly Dictionary<string, float> _firstSeen = new Dictionary<string, float>();
         private FirstPersonController _localFpc;
+
+        private const string DefaultCompleteSound = "Sounds/ObjectiveComplete";
+        private ObjectiveTracker _listening;
+        private AudioSource _audio;
+        private int _lastChimeFrame = -1;
 
         private void Awake()
         {
@@ -56,6 +76,7 @@ namespace DonkaPhiPisa.Objectives
         private void Update()
         {
             if (_tracker == null) _tracker = ObjectiveTracker.Instance;
+            Listen(_tracker);
             FindLocalPlayer();
 
             bool busy = PauseMenu.IsOpen || (_localFpc != null && _localFpc.InputLocked);
@@ -70,6 +91,51 @@ namespace DonkaPhiPisa.Objectives
                         _firstSeen[o.id] = Time.time - _startTime < 2f ? -100f : Time.time;
         }
 
+        // =====================================================================
+        // Completion chime
+        // =====================================================================
+
+        private void OnDestroy() => Listen(null);
+
+        private void Listen(ObjectiveTracker tracker)
+        {
+            if (tracker == _listening) return;
+            if (_listening != null) _listening.objectives.OnSet -= OnObjectiveSet;
+            _listening = tracker;
+            if (_listening != null) _listening.objectives.OnSet += OnObjectiveSet;
+        }
+
+        /// <summary>True when this change is the moment an order got finished.</summary>
+        public static bool JustFinished(ObjectiveState before, ObjectiveState after) => !before.done && after.done;
+
+        // Mirror calls this on the host when the server changes an order, and on clients when the change arrives.
+        private void OnObjectiveSet(int index, ObjectiveState before)
+        {
+            if (_listening == null || index < 0 || index >= _listening.objectives.Count) return;
+            if (JustFinished(before, _listening.objectives[index])) PlayCompleteSound();
+        }
+
+        private void PlayCompleteSound()
+        {
+            if (!NetworkClient.active) return;                // a dedicated server has nobody to hear it
+            if (Time.frameCount == _lastChimeFrame) return;   // two orders finished at once: one chime
+            _lastChimeFrame = Time.frameCount;
+
+            if (completeSound == null) completeSound = Resources.Load<AudioClip>(DefaultCompleteSound);
+            if (completeSound == null)
+            {
+                Debug.LogWarning($"[Objectives] No completion sound: set Complete Sound or add Resources/{DefaultCompleteSound}.");
+                return;
+            }
+            if (_audio == null)
+            {
+                _audio = gameObject.AddComponent<AudioSource>();
+                _audio.playOnAwake = false;
+                _audio.spatialBlend = 0f; // a HUD sound: same volume wherever you are
+            }
+            _audio.PlayOneShot(completeSound, completeVolume);
+        }
+
         private void FindLocalPlayer()
         {
             if (_localFpc != null) return;
@@ -80,7 +146,7 @@ namespace DonkaPhiPisa.Objectives
         private static bool TabHeld()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+            return Keybinds.Held(GameAction.PledgeCard);
 #else
             return Input.GetKey(KeyCode.Tab);
 #endif
@@ -92,9 +158,10 @@ namespace DonkaPhiPisa.Objectives
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_tracker == null || _visible <= 0.001f) { LocalPanelBottom = -1f; return; }
             float s = HudTheme.Scale;
-            LocalPanelWidth = panelWidth * s;
+            LocalPanelWidth = PanelWidth(s);
             LocalPanelRight = Screen.width - Margin * s;
             LocalPanelBottom = Margin * s + ListHeight(s);
             float open = Mathf.SmoothStep(0f, 1f, _open);
@@ -125,7 +192,7 @@ namespace DonkaPhiPisa.Objectives
             if (open > 0.001f)
             {
                 GUI.color = new Color(1f, 1f, 1f, _visible * Mathf.Clamp01(open * 1.5f));
-                float w = panelWidth * s;
+                float w = PanelWidth(s);
                 float x = Screen.width - Margin * s - w + (1f - open) * (w + Margin * s);
                 DrawList(new Rect(x, Margin * s, w, 0f), s);
             }
@@ -164,7 +231,8 @@ namespace DonkaPhiPisa.Objectives
                     HudTheme.Text(titleRect, title, titleStyle, faded);
                     HudTheme.Text(valueRect, "done", valueStyle, faded);
                     float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
-                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f, tw, Mathf.Max(1f, 1.5f * s)), faded);
+                    // the line through it is dark green (a bit thicker so the colour reads)
+                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f - s, tw, Mathf.Max(2f, 2.5f * s)), DoneLine);
                 }
                 else
                 {
@@ -192,6 +260,7 @@ namespace DonkaPhiPisa.Objectives
             y += 6f * s;
             HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
             y += 10f * s;
+            if (!showLeaveLine) return;
             bool canLeave = _tracker.AllMainDone;
             HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
                 HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
@@ -261,6 +330,21 @@ namespace DonkaPhiPisa.Objectives
             return x - Mathf.Floor(x);
         }
 
+        /// <summary>Wide enough for the longest order (title + its count/distance), never narrower than panelWidth.</summary>
+        private float PanelWidth(float s)
+        {
+            float pad = 18f * s, valueW = 74f * s, gap = 18f * s;
+            GUIStyle titleStyle = HudTheme.Body(22f, TextAnchor.MiddleRight);
+            float widest = 0f;
+            foreach (ObjectiveState o in _tracker.objectives)
+            {
+                string title = o.optional ? "Optional: " + o.title : o.title;
+                widest = Mathf.Max(widest, HudTheme.Width(title, titleStyle));
+            }
+            float needed = pad + widest + 6f * s + gap + valueW + pad;
+            return Mathf.Clamp(needed, panelWidth * s, Mathf.Max(panelWidth * s, Screen.width * maxWidthFraction));
+        }
+
         private float ListHeight(float s) =>
             18f * s + 30f * s + _tracker.objectives.Count * 30f * s + 16f * s + 26f * s + 18f * s;
 
@@ -268,11 +352,7 @@ namespace DonkaPhiPisa.Objectives
 
         private string ValueText(ObjectiveState o, Vector3 me)
         {
-            if (o.hasTarget && _localFpc != null)
-            {
-                float d = Vector3.Distance(me, o.target);
-                return d < 3f ? "here" : $"{Mathf.RoundToInt(d / 5f) * 5} m";
-            }
+            // no distance to the objective: players find things themselves
             if (o.goal > 1) return $"{o.progress}/{o.goal}";
             return "";
         }

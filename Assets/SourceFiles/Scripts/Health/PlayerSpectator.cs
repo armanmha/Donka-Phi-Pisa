@@ -210,12 +210,18 @@ namespace DonkaPhiPisa.Health
                 : player.transform;
         }
 
-        private static string NameOf(PlayerHealth player) => $"Player {OrderedPlayers().IndexOf(player) + 1}";
+        private static string NameOf(PlayerHealth player)
+        {
+            // their real name from the roster; "Player 2" only if the list hasn't arrived yet
+            if (Networking.PlayerRoster.TryGet(player.netId, out Networking.RosterEntry entry)) return entry.name;
+            return $"Player {OrderedPlayers().IndexOf(player) + 1}";
+        }
 
         // ---------------- HUD ----------------
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!IsSpectating) return;
             float s = HudTheme.Scale;
 
@@ -240,7 +246,8 @@ namespace DonkaPhiPisa.Health
                 HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, paddle.carrier != null ? HudTheme.Yellow : HudTheme.White);
                 y += 36f * s;
             }
-            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around");
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around",
+                Keybinds.KeyName(GameAction.Chat), "Dead chat");
         }
 
         private RevivePaddle MyPaddle()
@@ -269,6 +276,7 @@ namespace DonkaPhiPisa.Health
 
         private static bool NextPressed()
         {
+            if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false; // clicks go to the player list's Mute buttons
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 #else
@@ -278,6 +286,7 @@ namespace DonkaPhiPisa.Health
 
         private static bool PreviousPressed()
         {
+            if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false;
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
 #else

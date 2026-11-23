@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Inventory
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_interactor == null || !_interactor.isLocalPlayer) return;
 
             DrawCrosshair();
@@ -69,7 +70,7 @@ namespace DonkaPhiPisa.Inventory
         {
             if (string.IsNullOrEmpty(_interactor.CurrentPrompt)) return;
             HudTheme.Prompts(Screen.width / 2f, Screen.height / 2f + 26f * HudTheme.Scale, 30f, TextAnchor.MiddleCenter,
-                "E", _interactor.CurrentPrompt);
+                Keybinds.KeyName(GameAction.Interact), _interactor.CurrentPrompt);
         }
 
         private void DrawHotbar()
