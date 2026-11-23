@@ -68,15 +68,26 @@ namespace DonkaPhiPisa.Levels
     }
 
     /// <summary>
-    /// Server: when a map loads, picks which SpawnArea the team starts at and turns that area into the map's start
+    /// When a map loads, picks which SpawnArea the team starts at and turns that area into the map's start
     /// positions (one NetworkStartPosition per player, handed out in turn), before anyone is placed.
     /// </summary>
     public static class SpawnAreaPicker
     {
         private static readonly Dictionary<string, int> LastPick = new Dictionary<string, int>();
+        private static Scene _done; // the map already set up (Boot and sceneLoaded can both report the first one)
 
         /// <summary>The area picked for the current map (null on a map without SpawnAreas).</summary>
         public static SpawnArea Current { get; private set; }
+
+        // the project enters Play mode without reloading scripts or the scene, so what the picker remembers from the
+        // last Play would carry over (and it would think this map was already set up): forget it at every Play
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetForPlay()
+        {
+            _done = default;
+            Current = null;
+            LastPick.Clear(); // the last pick is also kept in PlayerPrefs, so no repeats across Plays
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -88,21 +99,27 @@ namespace DonkaPhiPisa.Levels
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            Current = null;
-            if (!NetworkServer.active) return; // only the host decides where everyone starts
+            // done as soon as the map loads, even before Host is pressed (starting Play straight in a map loads it
+            // first, and hosting doesn't load it again). Only the host's start positions are ever used, so a joining
+            // player's game doing this too changes nothing.
+            if (mode != LoadSceneMode.Single || !scene.IsValid() || scene == _done) return;
+            _done = scene;
 
             var areas = new List<SpawnArea>();
             foreach (SpawnArea a in Object.FindObjectsByType<SpawnArea>(FindObjectsSortMode.None))
                 if (a.gameObject.scene == scene && a.isActiveAndEnabled) areas.Add(a);
+            Current = null;
             if (areas.Count == 0) return;
             areas.Sort((x, y) => string.CompareOrdinal(x.name, y.name)); // stable order, so "last pick" means the same area
 
-            // a different area from last time on this map (if there's more than one)
-            LastPick.TryGetValue(scene.name, out int last);
+            // a different area from last time on this map (if there's more than one); remembered between sessions
+            string key = "SpawnArea.Last." + scene.name;
+            int last = LastPick.TryGetValue(scene.name, out int l) ? l : PlayerPrefs.GetInt(key, -1);
             int pick = Random.Range(0, areas.Count);
-            if (areas.Count > 1 && LastPick.ContainsKey(scene.name))
+            if (areas.Count > 1)
                 while (pick == last) pick = Random.Range(0, areas.Count);
             LastPick[scene.name] = pick;
+            PlayerPrefs.SetInt(key, pick);
             SpawnArea chosen = areas[pick];
             Current = chosen;
 

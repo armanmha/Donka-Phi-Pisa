@@ -15,20 +15,23 @@ namespace DonkaPhiPisa.Levels.EditorTools
     /// you to look over, move if you like, and save. Each match the game starts the team at one of them.
     ///
     /// A spot has to be:
-    ///   - inside the invisible walls and at least 18 m from them
+    ///   - inside the invisible walls and at least 40 m from them (deeper inside scores higher)
     ///   - at least 8 m from any water (lake, river), 15 m from the ravine's death zone, 60 m from the exit
     ///   - flat (within 0.4 m over a 5 m radius), no tree within 3 m, no rock or prop within 4 m
+    ///   - open ground around it: no hill or mountain climbing more than 3 m within 12 m, or 6 m within 30 m
+    ///     (lower is better: a spot with open land all around scores higher)
     ///   - at least 25 m from the landmarks (Campsite, Abandoned Site, Scrapyard...): you start in the woods
     ///   - with room around it for the altar (75-125 m out must be mostly inside the map)
-    /// and the four are spread as far apart as possible (90 m+ when the map allows). The map's existing
-    /// hand-placed SpawnPoint is kept as the first area if it's in bounds and dry.
+    /// and the four are well apart (110 m+ when the map allows) without being pushed out to the edges: being deep
+    /// inside the map counts as much as being far from the others. The map's existing SpawnPoint is used as the
+    /// first area only if it passes every one of these checks too.
     /// </summary>
     public static class SpawnAreaMenu
     {
         private const string Menu = "Tools/Donka Phi Pisa/Levels/";
         private const int AreaCount = 4;
         private const float Grid = 6f;
-        private const float MinFromWall = 18f, MinFromWater = 8f, MinFromDeath = 15f, MinFromExit = 60f;
+        private const float MinFromWall = 40f, MinFromWater = 8f, MinFromDeath = 15f, MinFromExit = 60f;
         private const float FlatRadius = 5f, FlatTolerance = 0.4f, MinFromTree = 3f, ClearRadius = 4f, MinFromLandmark = 25f;
         private static readonly string[] LandmarkWords = { "campsite", "camp", "site", "scrapyard", "yard", "cabin", "shack", "house" };
 
@@ -36,6 +39,8 @@ namespace DonkaPhiPisa.Levels.EditorTools
         {
             public Vector3 Pos;
             public float Open;      // distance to the nearest tree (capped): roomier is better
+            public float Inside;    // distance to the nearest invisible wall: deeper inside is better
+            public float Rise;      // how much the ground climbs within 30 m (a hill or mountain right there)
             public string Notes;
         }
 
@@ -73,13 +78,18 @@ namespace DonkaPhiPisa.Levels.EditorTools
 
             // 1) the map's own SpawnPoint, if it's sound; 2) then the spot furthest from those already chosen
             var chosen = new List<Spot>();
+            // the map's own SpawnPoint only if it passes every check like any other spot
             Vector3? designer = map.DesignerSpawn;
-            if (designer.HasValue && map.HardOk(designer.Value, out string why))
-                chosen.Add(new Spot { Pos = designer.Value, Open = map.Openness(designer.Value), Notes = "the map's original SpawnPoint" });
-            else if (designer.HasValue)
-                Debug.LogWarning($"[Spawn] The existing SpawnPoint wasn't kept: {why}.");
+            if (designer.HasValue)
+            {
+                if (map.PassesAll(designer.Value, out string why))
+                    chosen.Add(new Spot { Pos = designer.Value, Open = map.Openness(designer.Value), Inside = map.WallDistance(designer.Value),
+                        Rise = map.Rise(designer.Value, 30f), Notes = "the map's original SpawnPoint" });
+                else
+                    Debug.Log($"[Spawn] The map's original SpawnPoint isn't used: {why}.");
+            }
 
-            foreach (float minApart in new[] { 90f, 70f, 50f, 0f })
+            foreach (float minApart in new[] { 110f, 90f, 70f, 50f, 0f })
             {
                 while (chosen.Count < AreaCount)
                 {
@@ -90,10 +100,11 @@ namespace DonkaPhiPisa.Levels.EditorTools
                         float apart = float.MaxValue;
                         foreach (Spot c in chosen) apart = Mathf.Min(apart, Flat(c.Pos, spots[i].Pos));
                         if (chosen.Count > 0 && apart < minApart) continue;
-                        // spread out first, roominess as the tie-breaker; the very first one: roomiest, not too far out
+                        // deep inside the map counts as much as being apart from the others (apart is capped, so it
+                        // stops pulling areas out into the corners once they're far enough); roominess breaks ties
                         float score = chosen.Count == 0
-                            ? spots[i].Open * 4f - Flat(spots[i].Pos, middle) * 0.05f
-                            : Mathf.Min(apart, 250f) + spots[i].Open * 2f;
+                            ? spots[i].Inside * 2f + spots[i].Open * 2f - spots[i].Rise * 8f
+                            : Mathf.Min(apart, 160f) + spots[i].Inside * 1.6f + spots[i].Open * 2f - spots[i].Rise * 8f;
                         if (score > bestScore) { bestScore = score; best = i; }
                     }
                     if (best < 0) break;
@@ -201,6 +212,18 @@ namespace DonkaPhiPisa.Levels.EditorTools
                 return float.IsNaN(h) ? p.y : h;
             }
 
+            public float WallDistance(Vector3 p) => _boundary.HasWalls ? _boundary.DistanceToWalls(p) : 100f;
+
+            /// <summary>Every rule (used for the map's own SpawnPoint), with the reason when one fails.</summary>
+            public bool PassesAll(Vector3 p, out string why)
+            {
+                if (!HardOk(p, out why)) return false;
+                if (_boundary.HasWalls && WallDistance(p) < MinFromWall) { why = $"it's only {WallDistance(p):F0} m from the walls"; return false; }
+                if (!TryCheap(p)) { why = "it's too close to an exit, a landmark or trees, or the ground isn't flat"; return false; }
+                if (!TryExpensive(p)) { why = "it's near water or props, or the altar wouldn't have room around it"; return false; }
+                return true;
+            }
+
             public float Openness(Vector3 p)
             {
                 float nearest = 15f;
@@ -233,7 +256,8 @@ namespace DonkaPhiPisa.Levels.EditorTools
                     {
                         var p = new Vector3(_area.min.x + (ix + 0.5f) * Grid, 0f, _area.min.z + (iz + 0.5f) * Grid);
                         p.y = Ground(p);
-                        if (TryCheap(p) && TryExpensive(p)) result.Add(new Spot { Pos = p, Open = Openness(p) });
+                        if (TryCheap(p) && TryExpensive(p))
+                            result.Add(new Spot { Pos = p, Open = Openness(p), Inside = WallDistance(p), Rise = Rise(p, 30f) });
                     }
                 }
                 return result;
@@ -255,7 +279,25 @@ namespace DonkaPhiPisa.Levels.EditorTools
                     if (Mathf.Abs(Ground(p + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r)) - p.y) > FlatTolerance) return false;
                 }
                 foreach (Vector3 t in _trees) if (Flat(t, p) < MinFromTree) return false;
+                // no hill or mountain right next to it
+                if (Rise(p, 12f) > 3f || Rise(p, 30f) > 6f) return false;
                 return true;
+            }
+
+            /// <summary>The most the ground climbs above <paramref name="p"/> anywhere within <paramref name="radius"/>.</summary>
+            public float Rise(Vector3 p, float radius)
+            {
+                float most = 0f;
+                for (int ring = 1; ring <= 3; ring++)
+                {
+                    float r = radius * ring / 3f;
+                    for (int k = 0; k < 16; k++)
+                    {
+                        float a = k / 16f * Mathf.PI * 2f;
+                        most = Mathf.Max(most, Ground(p + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r)) - p.y);
+                    }
+                }
+                return most;
             }
 
             private bool TryExpensive(Vector3 p)
@@ -289,7 +331,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                     float d = Flat(b.ClosestPoint(new Vector3(p.x, b.center.y, p.z)), p);
                     if (d < best) { best = d; nearestLandmark = $"{d:F0} m from {name}"; }
                 }
-                return $"{wall}, {nearestLandmark}, nearest tree {Openness(p):F0} m";
+                return $"{wall}, {nearestLandmark}, nearest tree {Openness(p):F0} m, ground rises {Rise(p, 30f):F1} m within 30 m";
             }
         }
     }
