@@ -8,7 +8,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
 {
     /// <summary>
     /// One-click setup under  Tools > Donka Phi Pisa > Revive.
-    /// Open GetStarted_Scene first. Safe to run more than once.
+    /// Open the game scene to set up (FratHouse_Tutorial or Forest1) first. Safe to run more than once.
     /// </summary>
     public static class ReviveSetupMenu
     {
@@ -69,7 +69,8 @@ namespace DonkaPhiPisa.Revive.EditorTools
             if (manager == null)
             {
                 Debug.LogWarning("[Revive] Paddle prefab ready, but no NetworkManager in the open scene. " +
-                                 "Open GetStarted_Scene and run this again to register it.");
+                                 "Open FratHouse_Tutorial (it holds the game's NetworkManager) and run this again to register it, " +
+                                 "then run Title Screen > Set Up Networking.");
                 return;
             }
             if (!manager.spawnPrefabs.Contains(paddle.gameObject))

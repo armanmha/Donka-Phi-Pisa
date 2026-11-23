@@ -620,6 +620,7 @@ namespace DonkaPhiPisa.Voice
         {
             if (samples <= 0) return;
             float gain = voiceVolume * DonkaPhiPisa.UI.GameSettings.VoiceVolume / 32768f; // the listener's Voice Chat Volume setting too
+            if (VoiceMutes.IsMuted(netIdentity)) gain = 0f; // muted from the Tab player list
             for (int i = 0; i < samples; i++) _floatIn[i] = _pcmIn[i] * gain;
             _buffer.Write(_floatIn, samples);
         }
@@ -808,6 +809,7 @@ namespace DonkaPhiPisa.Voice
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (ShowDebugOverlay) DrawDebugLine();
             if (!isLocalPlayer) return;
             if (_micFailed && Microphone.devices.Length == 0 && Time.time < 8f) Toast("No microphone: others can't hear you");

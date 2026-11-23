@@ -173,6 +173,7 @@ namespace DonkaPhiPisa.Inventory
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!isLocalPlayer || (_fpc != null && _fpc.InputLocked)) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.throwable) return;

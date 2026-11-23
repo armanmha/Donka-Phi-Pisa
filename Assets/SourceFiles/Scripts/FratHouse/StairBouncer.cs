@@ -44,6 +44,7 @@ namespace DonkaPhiPisa.FratHouse
 
         private void OnGUI()
         {
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_open || string.IsNullOrEmpty(blockedMessage) || NetworkClient.localPlayer == null) return;
             Vector3 me = NetworkClient.localPlayer.transform.position;
             Vector3 at = blocker != null ? blocker.bounds.center : transform.position;
