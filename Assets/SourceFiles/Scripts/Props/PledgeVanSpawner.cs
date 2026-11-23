@@ -29,6 +29,19 @@ namespace DonkaPhiPisa.Props
             if (points.Count == 0) return; // the map's own exit stays in charge
             points.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
 
+            // skip any exit on bumpy or steep ground (unless they all are: then the smoothest one)
+            float Rough(ExitPoint p) =>
+                ExitPoint.MeasureGround(p.transform.position, p.transform.eulerAngles.y, out _, out _, out float sl, out float bu)
+                    ? Mathf.Max(sl / ExitPoint.RuntimeMaxSlope, bu / ExitPoint.RuntimeMaxBump) : 0f;
+            var level = points.FindAll(p => Rough(p) <= 1f);
+            if (level.Count < points.Count)
+            {
+                foreach (ExitPoint p in points)
+                    if (!level.Contains(p)) Debug.LogWarning($"[Van] Skipping {p.name}: the ground there is too bumpy for the van. Re-run Suggest Exit Points For Open Scene.");
+                if (level.Count == 0) { points.Sort((a, b) => Rough(a).CompareTo(Rough(b))); level.Add(points[0]); }
+                points = level;
+            }
+
             GameObject prefab = Resources.Load<GameObject>(PledgeVan.PrefabResource);
             if (prefab == null)
             {
@@ -70,6 +83,12 @@ namespace DonkaPhiPisa.Props
 
             Vector3 at = chosen.transform.position;
             Quaternion rot = Quaternion.Euler(0f, chosen.transform.eulerAngles.y, 0f);
+            // sit it on the ground: at the ground's height, tilted with any gentle slope
+            if (ExitPoint.MeasureGround(at, chosen.transform.eulerAngles.y, out float groundY, out Vector3 groundUp, out _, out _))
+            {
+                at.y = groundY;
+                rot = Quaternion.FromToRotation(Vector3.up, groundUp) * rot;
+            }
             _van = Object.Instantiate(prefab, at, rot);
             PledgeVan van = _van.GetComponent<PledgeVan>();
             van.nextScene = string.IsNullOrEmpty(chosen.nextScene) ? "Camp" : chosen.nextScene;

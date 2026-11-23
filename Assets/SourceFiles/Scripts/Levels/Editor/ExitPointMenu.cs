@@ -13,7 +13,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
     /// Places 4 ExitPoints (under an "ExitPoints" object) near the edge of the map for you to look over and save.
     /// Each match the game parks the Pledge Van at one of them. A spot has to be:
     ///   - inside the invisible walls, 10-30 m from them (near the edge, where a road out would be)
-    ///   - room for the van (6 x 2.5 m) and the team beside it: fairly flat, no trees or props in the way
+    ///   - room for the van (6 x 2.5 m) and the team beside it: level (under 7°) and smooth (no bump over 18 cm), no trees or props in the way
     ///   - at least 10 m from water, 20 m from the ravine, and 100 m from every spawn area
     /// and the four are spread around the map (120 m+ apart where possible). The van parks along the wall with its
     /// door facing into the map. The next scene comes from the map's existing exit, if it has one.
@@ -58,7 +58,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
             string nextScene = GuessNextScene();
             float Ground(Vector3 p) { float h = WaterAreas.TerrainHeight(p); return float.IsNaN(h) ? p.y : h; }
 
-            var spots = new List<(Vector3 pos, Quaternion rot, float open)>();
+            var spots = new List<(Vector3 pos, Quaternion rot, float open, float rough)>();
             int nx = Mathf.CeilToInt(area.size.x / Grid), nz = Mathf.CeilToInt(area.size.z / Grid);
             try
             {
@@ -83,15 +83,12 @@ namespace DonkaPhiPisa.Levels.EditorTools
                         if (Vector3.Dot(Vector3.Cross(Vector3.up, forward), inward) < 0f) forward = -forward; // right side = inward
                         Quaternion rot = Quaternion.LookRotation(forward);
 
-                        // room for the van and the team: flat footprint, no trees, no props
+                        // room for the van and the team: level, smooth ground (no bumps), no trees, no props
                         bool ok = true;
                         Vector3 right = rot * Vector3.right;
-                        foreach (Vector2 c in new[] { new Vector2(-1.1f, -3f), new Vector2(1.1f, -3f), new Vector2(-1.1f, 3f), new Vector2(1.1f, 3f), new Vector2(3f, -0.6f), new Vector2(0f, 0f) })
-                        {
-                            Vector3 q = p + right * c.x + forward * c.y;
-                            if (Mathf.Abs(Ground(q) - p.y) > 0.6f) { ok = false; break; }
-                        }
-                        if (!ok) continue;
+                        if (!ExitPoint.MeasureGround(p, rot.eulerAngles.y, out float groundY, out _, out float slope, out float bump)) continue;
+                        if (slope > ExitPoint.MaxSlope || bump > ExitPoint.MaxBump) continue;
+                        p.y = groundY;
                         float nearestTree = 20f;
                         foreach (Vector3 tr in trees) nearestTree = Mathf.Min(nearestTree, Flat(tr, p));
                         if (nearestTree < 4.5f) continue;
@@ -105,7 +102,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                             if (p.x > e.min.x && p.x < e.max.x && p.z > e.min.z && p.z < e.max.z) { ok = false; break; }
                         }
                         if (!ok) continue;
-                        spots.Add((p, rot, nearestTree));
+                        spots.Add((p, rot, nearestTree, slope * 0.5f + bump * 40f));
                     }
                 }
             }
@@ -120,7 +117,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
             }
 
             // spread them out around the map
-            var chosen = new List<(Vector3 pos, Quaternion rot, float open)>();
+            var chosen = new List<(Vector3 pos, Quaternion rot, float open, float rough)>();
             foreach (float minApart in new[] { 120f, 90f, 60f, 0f })
             {
                 while (chosen.Count < Count)
@@ -132,7 +129,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                         float apart = float.MaxValue;
                         foreach (var c in chosen) apart = Mathf.Min(apart, Flat(c.pos, spots[i].pos));
                         if (chosen.Count > 0 && apart < minApart) continue;
-                        float score = (chosen.Count == 0 ? 0f : Mathf.Min(apart, 250f)) + spots[i].open * 3f;
+                        float score = (chosen.Count == 0 ? 0f : Mathf.Min(apart, 250f)) + spots[i].open * 3f - spots[i].rough * 6f; // prefer the smoothest ground
                         if (score > bestScore) { bestScore = score; best = i; }
                     }
                     if (best < 0) break;
@@ -157,7 +154,8 @@ namespace DonkaPhiPisa.Levels.EditorTools
                 report.AppendLine($"  {go.name} at ({chosen[i].pos.x:F0}, {chosen[i].pos.y:F1}, {chosen[i].pos.z:F0}): " +
                                   $"{boundary.DistanceToWalls(chosen[i].pos):F0} m from the walls" +
                                   (spawns.Count > 0 ? $", {nearestSpawn:F0} m from the nearest spawn area" : "") +
-                                  $", nearest tree {chosen[i].open:F0} m");
+                                  $", nearest tree {chosen[i].open:F0} m" +
+                                  (ExitPoint.MeasureGround(chosen[i].pos, chosen[i].rot.eulerAngles.y, out _, out _, out float sl, out float bu) ? $", ground tilt {sl:F1}°, bumps {bu * 100f:F0} cm" : ""));
             }
             if (spawns.Count == 0) report.AppendLine("  (This map has no spawn areas yet: run Suggest Spawn Areas first so exits keep away from them.)");
             Debug.Log(report.ToString());
