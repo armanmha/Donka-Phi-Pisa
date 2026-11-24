@@ -141,12 +141,16 @@ namespace DonkaPhiPisa.Inventory
 
         // ---------------- client -> server ----------------
 
+        /// <summary>Hold the item in a slot, or -1 to hold nothing (the items stay in their slots).</summary>
         [Command]
         public void CmdSelectSlot(int index)
         {
-            if (index < 0 || index >= slots.Count) return;
+            if (index < -1 || index >= slots.Count) return;
             selectedSlot = index;
         }
+
+        /// <summary>True when the player has put everything away (empty hands).</summary>
+        public bool HandsEmpty => selectedSlot < 0;
 
         /// <summary>Drops ONE of the held item in front of the player.</summary>
         [Command]

@@ -13,9 +13,9 @@ GameObject:
   - component: {fileID: 4166510283157013714}
   - component: {fileID: 1358202535554513119}
   - component: {fileID: 4243010507787079817}
-  - component: {fileID: 4474295967573554625}
-  - component: {fileID: 1392207747827317046}
-  - component: {fileID: 575961168032662946}
+  - component: {fileID: 386762130852704129}
+  - component: {fileID: 3078172105831789819}
+  - component: {fileID: 6360588480347129195}
   m_Layer: 0
   m_Name: Revive Paddle_Dropped
   m_TagString: Untagged
@@ -117,7 +117,7 @@ MonoBehaviour:
   item: {fileID: 11400000, guid: c8f445f6afd7b4954828b9929a063c20, type: 2}
   amount: 1
   itemIdOverride: 
---- !u!54 &4474295967573554625
+--- !u!54 &386762130852704129
 Rigidbody:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -144,7 +144,7 @@ Rigidbody:
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 2
---- !u!114 &1392207747827317046
+--- !u!114 &3078172105831789819
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -157,7 +157,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &575961168032662946
+--- !u!114 &6360588480347129195
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
