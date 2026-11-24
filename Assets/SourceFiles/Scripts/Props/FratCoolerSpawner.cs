@@ -25,6 +25,16 @@ namespace DonkaPhiPisa.Props
 
         private static readonly List<GameObject> Spawned = new List<GameObject>();
 
+        /// <summary>
+        /// Spots on the ground right beside the cooler (cooler space: x along it, -z is its front, facing the team), for
+        /// things that don't go on the lid: extra piles of TP, or anything when the lid is full.
+        /// </summary>
+        private static readonly Vector3[] GroundSpots =
+        {
+            new Vector3(0.58f, 0.45f, -0.12f), new Vector3(-0.6f, 0.45f, 0.08f), new Vector3(0.32f, 0.45f, -0.58f),
+            new Vector3(-0.38f, 0.45f, -0.6f), new Vector3(0.62f, 0.45f, 0.32f), new Vector3(-0.64f, 0.45f, -0.3f),
+        };
+
         [Server]
         public static void ServerSpawn(IList<string> tools) => ServerSpawn(tools, null);
 
@@ -89,7 +99,8 @@ namespace DonkaPhiPisa.Props
             }
             Transform[] slots = cooler.TryGetComponent(out FratCooler fc) ? fc.lidSlots : new Transform[0];
             Physics.SyncTransforms();
-            int slot = 0;
+            int slot = 0, ground = 0;
+            var onLid = new HashSet<string>();
             foreach (string id in ids)
             {
                 ItemData item = ItemDatabase.Get(id);
@@ -104,8 +115,12 @@ namespace DonkaPhiPisa.Props
                 else if (id == "basketball") at = cooler.transform.TransformPoint(new Vector3(-0.12f, 0.6f, -0.48f));
                 else
                 {
-                    if (slot >= slots.Length || slots[slot] == null) continue;
-                    at = slots[slot++].position + Vector3.up * 0.3f;
+                    // one of each thing on the lid; a second pile of the same (more TP), or anything once the lid is full,
+                    // goes on the ground right beside the cooler
+                    bool lid = slot < slots.Length && slots[slot] != null && onLid.Add(id);
+                    if (lid) at = slots[slot++].position + Vector3.up * 0.3f;
+                    else if (ground < GroundSpots.Length) at = cooler.transform.TransformPoint(GroundSpots[ground++]);
+                    else continue;
                     if (id == PaddleLighterId) turn = yaw * Quaternion.Euler(0f, 0f, 90f); // a lighter lies on its side
                 }
 

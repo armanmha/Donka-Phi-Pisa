@@ -7,7 +7,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees
     /// TP the Trees: one of the forest's objectives (a map rolls either this or The Old Paddle), the classic frat prank.
     ///
     /// When it rolls, Tab lists it under its own heading:
-    ///   1. Grab TP rolls from the cooler   (the cooler at spawn always has a stack of them on this objective)
+    ///   1. Grab TP rolls from the cooler   (the cooler at spawn has 4 piles of 3 on this objective: one on the lid, three beside it)
     ///   2. TP the marked trees  0/5         (the brothers marked 5 trees around the map)
     ///   3. Find the exit                    (shared by every objective, always last)
     /// A tree counts every time a thrown TP roll hits a TPTarget whose Target Id is <see cref="TreeTargetId"/>
@@ -28,8 +28,10 @@ namespace DonkaPhiPisa.Objectives.TPTrees
         public const string TPRollItemId = "tp_roll";
         /// <summary>How many trees are marked (and need TPing).</summary>
         public const int TreeCount = 5;
-        /// <summary>How many TP rolls the cooler holds on this objective: one per tree, plus a few for misses.</summary>
-        public const int RollsOnCooler = TreeCount + 3;
+        /// <summary>The cooler has this many separate piles of TP on this objective (one on the lid, the rest beside it)...</summary>
+        public const int PilesAtCooler = 4;
+        /// <summary>...with this many rolls in each pile (12 in all: everyone can grab some, with plenty for misses).</summary>
+        public const int RollsPerPile = 3;
 
         public static ObjectiveDefinition Definition() => new ObjectiveDefinition
         {
@@ -66,7 +68,13 @@ namespace DonkaPhiPisa.Objectives.TPTrees
             return true;
         }
 
-        /// <summary>What the cooler holds for this objective: one stack of TP rolls.</summary>
-        public static Dictionary<string, int> CoolerAmounts() => new Dictionary<string, int> { { TPRollItemId, RollsOnCooler } };
+        /// <summary>The cooler's TP: <see cref="PilesAtCooler"/> separate piles (add these to its tools)...</summary>
+        public static IEnumerable<string> CoolerTools()
+        {
+            for (int i = 0; i < PilesAtCooler; i++) yield return TPRollItemId;
+        }
+
+        /// <summary>...of <see cref="RollsPerPile"/> rolls each.</summary>
+        public static Dictionary<string, int> CoolerAmounts() => new Dictionary<string, int> { { TPRollItemId, RollsPerPile } };
     }
 }

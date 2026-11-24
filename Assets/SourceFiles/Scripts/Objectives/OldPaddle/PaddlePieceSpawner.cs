@@ -214,7 +214,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             // the frat cooler at the team's spawn, with the tools the objectives need on its lid
             var tools = new System.Collections.Generic.List<string>();
             if (paddle) tools.Add(LighterItemId);
-            if (tpTrees) tools.Add(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TPRollItemId);
+            if (tpTrees) tools.AddRange(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerTools()); // 4 piles of TP
             if (forestMap)
                 DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(tools, tpTrees ? DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerAmounts() : null);
 
