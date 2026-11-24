@@ -18,6 +18,14 @@ namespace DonkaPhiPisa.Inventory
         /// </summary>
         public static event System.Func<string, ItemData> Resolve;
 
+        /// <summary>Like Get, but quiet when there's no such item (for optional items, e.g. party junk not built yet).</summary>
+        public static ItemData Find(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return null;
+            if (_items == null) Load();
+            return _items.TryGetValue(itemId, out ItemData item) ? item : null;
+        }
+
         public static ItemData Get(string itemId)
         {
             if (string.IsNullOrEmpty(itemId)) return null;

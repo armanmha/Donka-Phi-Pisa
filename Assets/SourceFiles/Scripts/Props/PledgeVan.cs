@@ -155,7 +155,8 @@ namespace DonkaPhiPisa.Props
             }
         }
 
-        private bool InZone(Vector3 world)
+        /// <summary>Whether a point is inside the van, behind the sliding door (where the team and the haul have to be).</summary>
+        public bool InZone(Vector3 world)
         {
             Vector3 local = transform.InverseTransformPoint(world) - zoneCentre;
             return Mathf.Abs(local.x) <= zoneSize.x * 0.5f && Mathf.Abs(local.y) <= zoneSize.y * 0.5f && Mathf.Abs(local.z) <= zoneSize.z * 0.5f;
@@ -164,9 +165,12 @@ namespace DonkaPhiPisa.Props
         [Server]
         private IEnumerator ServerLeave()
         {
+            // count the haul while everyone is still inside, before the door shuts
+            DonkaPhiPisa.Junk.Haul haul = DonkaPhiPisa.Junk.VanRide.ServerCountHaul(this);
             RpcLeave();
             yield return new WaitForSeconds(fadeTime + holdBlack);
-            NetworkManager.singleton.ServerChangeScene(nextScene);
+            // the ride to the next map is the brothers' shop; it changes the scene when everyone's ready
+            if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(haul, nextScene)) NetworkManager.singleton.ServerChangeScene(nextScene);
         }
 
         [ClientRpc]

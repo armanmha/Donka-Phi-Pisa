@@ -319,6 +319,17 @@ namespace DonkaPhiPisa.Objectives
             if (o.goal > 0 && o.progress >= o.goal) ServerComplete(id);
         }
 
+        /// <summary>Server: change an order's wording (e.g. the brothers' wanted list counting up).</summary>
+        [Server]
+        public void ServerSetTitle(string id, string title)
+        {
+            int i = IndexOf(id);
+            if (i < 0 || objectives[i].title == title) return;
+            ObjectiveState o = objectives[i];
+            o.title = title;
+            objectives[i] = o;
+        }
+
         /// <summary>Server: mark an order finished.</summary>
         [Server]
         public void ServerComplete(string id)

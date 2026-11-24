@@ -179,11 +179,11 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  walkSpeed: 3.5
-  gallopSpeed: 9
+  walkSpeed: 5
+  gallopSpeed: 13
   backUpSpeed: 1.5
   turnSpeed: 150
-  acceleration: 7
+  acceleration: 9
   gravity: -20
   wander: 1
   roamRadius: 10

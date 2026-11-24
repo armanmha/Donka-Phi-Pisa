@@ -120,7 +120,9 @@ namespace DonkaPhiPisa.Inventory
         private void HandleInteractKey()
         {
             if (_currentTargetIdentity == null) return;
-            if (InteractPressed()) CmdInteract(_currentTargetIdentity);
+            if (DonkaPhiPisa.Junk.WantedNoteReader.Reading || !InteractPressed()) return; // E puts the note down instead
+            if (CurrentTarget is ILocalInteractable local) local.LocalInteract(this); // e.g. reading a note: just you
+            else CmdInteract(_currentTargetIdentity);
         }
 
         private void HandleDropKey()
