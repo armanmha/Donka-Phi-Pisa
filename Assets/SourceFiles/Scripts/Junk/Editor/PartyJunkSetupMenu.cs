@@ -50,6 +50,34 @@ namespace DonkaPhiPisa.Junk.EditorTools
 
         // ---------------- testing (Play mode, as host) ----------------
 
+        // ---------------- the van shop on or off ----------------
+
+        private const string ShopToggle = Menu + "Van Shop";
+        private const string ShopPref = "DonkaPhiPisa.VanShopEnabled";
+
+        /// <summary>
+        /// Checked: the van opens its shop at every drop-off. Unchecked: the van only (the team gets out and it drives
+        /// off, back doors shut). Remembered in this editor; applies from the next drop-off. Builds always have the shop.
+        /// </summary>
+        [MenuItem(ShopToggle, priority = 30)]
+        public static void ToggleShop()
+        {
+            bool on = !EditorPrefs.GetBool(ShopPref, true);
+            EditorPrefs.SetBool(ShopPref, on);
+            DonkaPhiPisa.Props.PledgeVan.ShopEnabled = on;
+            Debug.Log(on ? "[Junk] The van shop is on: it opens at every drop-off." : "[Junk] The van shop is off: the van only (no shop at the drop-off).");
+        }
+
+        [MenuItem(ShopToggle, true)]
+        private static bool ToggleShopCheck()
+        {
+            UnityEditor.Menu.SetChecked(ShopToggle, EditorPrefs.GetBool(ShopPref, true));
+            return true;
+        }
+
+        [InitializeOnLoadMethod]
+        private static void ApplyShopToggle() => DonkaPhiPisa.Props.PledgeVan.ShopEnabled = EditorPrefs.GetBool(ShopPref, true);
+
         [MenuItem(Menu + "Play Mode: Open The Van Shop And Take Me There", priority = 40)]
         public static void OpenShop()
         {

@@ -16,6 +16,9 @@ namespace DonkaPhiPisa.Junk
         public bool swats; // pay with paddle swats instead of rep
     }
 
+    // Server -> everyone: something was just bought at the van (the till rings)
+    public struct ShopSoldMessage : NetworkMessage { }
+
     // Server -> the buyer: they just took this many swats (crack, flash)
     public struct ShopSwatMessage : NetworkMessage
     {
@@ -72,6 +75,7 @@ namespace DonkaPhiPisa.Junk
             else if (!_clientHooked)
             {
                 NetworkClient.ReplaceHandler<ShopSwatMessage>(OnSwat);
+                NetworkClient.ReplaceHandler<ShopSoldMessage>(_ => OnSold());
                 _clientHooked = true;
             }
         }
@@ -133,6 +137,7 @@ namespace DonkaPhiPisa.Junk
                 inventory.TryAdd(item, 1);
                 inventory.TargetShowMessage(msg.swats ? $"{entry.name}: paid in swats." : $"{entry.name}: {entry.price} rep.");
             }
+            NetworkServer.SendToAll(new ShopSoldMessage()); // the till rings at the van, for everyone nearby
             Debug.Log($"[Shop] {who} bought {entry.name} " + (msg.swats ? $"for {Swats(swats)}." : $"for {entry.price} rep ({TeamRep.ServerRep} left)."));
         }
 
@@ -190,6 +195,13 @@ namespace DonkaPhiPisa.Junk
             _noticeTitle = title;
             _noticeDetail = detail;
             _noticeAt = Time.unscaledTime;
+        }
+
+        /// <summary>The cash register rings at the back of the van (Resources/Sounds/Shop/CashRegister).</summary>
+        private static void OnSold()
+        {
+            PledgeVan van = FindAnyObjectByType<PledgeVan>();
+            if (van != null) DonkaPhiPisa.Sound.SoundBank.Play("Shop/CashRegister", van.ShopPoint, 0.8f, 2f, 30f, delay: 0.15f);
         }
 
         private static void OnSwat(ShopSwatMessage msg)

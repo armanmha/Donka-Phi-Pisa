@@ -418,6 +418,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private void Start()
         {
+            // a demonic drone hangs over the altar the whole night (Resources/Sounds/Altar/AltarDrone), heard close by
+            DonkaPhiPisa.Sound.SoundBank.Loop("Altar/AltarDrone", transform, Vector3.up * 1.2f, 0.5f, 4f, 40f);
             _seed = Random.value * 100f;
             SetUpCandles();
             SetUpPaddleGlow();

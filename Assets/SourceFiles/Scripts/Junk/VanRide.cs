@@ -39,7 +39,9 @@ namespace DonkaPhiPisa.Junk
         private bool _open, _clientHooked;
         private HaulLine[] _lines = new HaulLine[0];
         private int _repBefore;
-        private float _openedAt;
+        private float _openedAt, _totalAt;
+        private bool _totalShown;
+        private const float TotalDelay = 0.4f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -122,6 +124,7 @@ namespace DonkaPhiPisa.Junk
             _repBefore = msg.repBefore;
             _openedAt = Time.unscaledTime;
             _open = true;
+            _totalShown = false;
             ScreenFader.FadeOut(0.01f, fadeInOnNextScene: true); // stay black until the next map
         }
 
@@ -164,11 +167,20 @@ namespace DonkaPhiPisa.Junk
                 HudTheme.Text(new Rect(x, y, w, 30f * s), $"+{l.rep}", HudTheme.Body(24f, TextAnchor.MiddleRight), HudTheme.Green);
                 y += 32f * s;
             }
+            // the total comes up once every line is counted, with the till's ding
+            if (t < _lines.Length * LineSeconds + TotalDelay) return;
+            if (!_totalShown)
+            {
+                _totalShown = true;
+                _totalAt = Time.unscaledTime;
+                DonkaPhiPisa.Sound.SoundBank.Play2D("Shop/Transaction", 0.8f);
+            }
+            float pop = 1f + 0.15f * Mathf.Max(0f, 1f - (Time.unscaledTime - _totalAt) / 0.25f);
             y += 10f * s;
             HudTheme.Fill(new Rect(x, y, w, Mathf.Max(1f, s)), HudTheme.WhiteDim);
             y += 12f * s;
             HudTheme.Text(new Rect(x, y, w, 40f * s), "REP", HudTheme.Heading(30f, TextAnchor.MiddleLeft), HudTheme.White);
-            HudTheme.Text(new Rect(x, y, w, 40f * s), running.ToString(), HudTheme.Heading(34f, TextAnchor.MiddleRight), HudTheme.Yellow);
+            HudTheme.Text(new Rect(x, y, w, 40f * s), running.ToString(), HudTheme.Heading(34f * pop, TextAnchor.MiddleRight), HudTheme.Yellow, 0.4f);
         }
     }
 }
