@@ -3,6 +3,7 @@ using DonkaPhiPisa.Health;
 using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace DonkaPhiPisa.Levels
 {
@@ -22,9 +23,13 @@ namespace DonkaPhiPisa.Levels
         [Tooltip("Scene loaded once every living player is inside. Must be in File > Build Profiles' scene list.")]
         public string nextScene = "Camp";
 
-        [Tooltip("If not empty, one of these is picked at random instead of Next Scene. " +
-                 "Each must be in File > Build Profiles' scene list.")]
-        public string[] randomNextScenes;
+        [Tooltip("If not empty, players go to the scene after the one they last came from, in list order " +
+                 "(e.g. Forest1, Forest2 -> alternates). Overrides Next Scene. Each must be in the scene list.")]
+        [FormerlySerializedAs("randomNextScenes")]
+        public string[] alternateNextScenes;
+
+        // the map players last left through a normal exit (e.g. "Forest1"), so the camp exit knows which comes next
+        private static string _lastLevel;
 
         [Tooltip("Seconds to fade to black, then how long it stays black before the level loads.")]
         public float fadeTime = 1.5f;
@@ -78,8 +83,15 @@ namespace DonkaPhiPisa.Levels
         [Server]
         private string PickScene()
         {
-            if (randomNextScenes == null || randomNextScenes.Length == 0) return nextScene;
-            return randomNextScenes[Random.Range(0, randomNextScenes.Length)];
+            if (alternateNextScenes == null || alternateNextScenes.Length == 0)
+            {
+                _lastLevel = gameObject.scene.name; // e.g. leaving Forest1 for Camp
+                return nextScene;
+            }
+
+            // the one after the map they last left; not in the list (or unknown) -> IndexOf is -1, so the first entry
+            int last = System.Array.IndexOf(alternateNextScenes, _lastLevel);
+            return alternateNextScenes[(last + 1) % alternateNextScenes.Length];
         }
 
         [ClientRpc]
