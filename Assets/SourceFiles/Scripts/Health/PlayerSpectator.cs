@@ -265,7 +265,15 @@ namespace DonkaPhiPisa.Health
             float nearest = float.MaxValue;
             foreach (RevivePoint point in RevivePoint.All)
                 if (point != null) nearest = Mathf.Min(nearest, Vector3.Distance(point.transform.position, paddle.transform.position));
-            if (nearest < float.MaxValue) where = $"  —  {Mathf.RoundToInt(nearest)} m from a respawn point";
+            if (PaddleTree.Current != null)
+            {
+                float tree = Vector3.Distance(PaddleTree.Current.transform.position, paddle.transform.position);
+                if (tree < nearest) nearest = tree;
+                where = PaddleTree.Current.FreeHooks == 0
+                    ? "  —  the Paddle Tree has no hooks left"
+                    : $"  —  {Mathf.RoundToInt(nearest)} m from the Paddle Tree";
+            }
+            else if (nearest < float.MaxValue) where = $"  —  {Mathf.RoundToInt(nearest)} m from a respawn point";
 
             return paddle.carrier != null
                 ? $"A teammate is carrying your paddle{where}"

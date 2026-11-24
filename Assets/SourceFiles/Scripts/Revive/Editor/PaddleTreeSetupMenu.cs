@@ -88,6 +88,9 @@ namespace DonkaPhiPisa.Revive.EditorTools
                 float rBase = TrunkRadius(verts, centre, 0.3f, scale);
                 tree.trunkBase = new Vector3(centre.x, 0f, centre.z);
                 tree.trunkRadius = rHook;
+                tree.revivePaddlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Revive/RevivePaddle.prefab");
+                if (tree.revivePaddlePrefab == null)
+                    Debug.LogWarning("[PaddleTree] No revive paddle prefab yet (Tools > Donka Phi Pisa > Revive > Set Up Everything): hung paddles won't show.");
 
                 Mats m = MakeMaterials();
                 tree.hangSpots = BuildHooks(root.transform, m, centre, rHook);
