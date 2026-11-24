@@ -17,6 +17,11 @@ namespace DonkaPhiPisa.Props
         private const float MinFromSpawn = 80f, AltarIdealMin = 80f, AltarIdealMax = 150f;
         private static GameObject _van;
 
+        /// <summary>For now the van just loops through these maps, forever (each one a new random objective).
+        /// Every scene here must be in File > Build Profiles' scene list.</summary>
+        public static readonly string[] MapLoop = { "Forest1", "Forest2" };
+        public static bool LoopMaps = true;
+
         [Server]
         public static void ServerSpawn()
         {
@@ -92,6 +97,10 @@ namespace DonkaPhiPisa.Props
             _van = Object.Instantiate(prefab, at, rot);
             PledgeVan van = _van.GetComponent<PledgeVan>();
             van.nextScene = string.IsNullOrEmpty(chosen.nextScene) ? "Camp" : chosen.nextScene;
+            // for now the forest maps loop forever: Forest1 -> Forest2 -> Forest1 -> ... (a fresh objective each time)
+            string here = SceneManager.GetActiveScene().name;
+            int loopIndex = LoopMaps ? System.Array.IndexOf(MapLoop, here) : -1;
+            if (loopIndex >= 0) van.nextScene = MapLoop[(loopIndex + 1) % MapLoop.Length];
             NetworkServer.Spawn(_van);
             Debug.Log($"[Van] The Pledge Van waits at {chosen.name} ({pick + 1} of {points.Count}), " +
                       $"{Flat(at, spawn):F0} m from the spawn" + (altar != null ? $", {Flat(at, altar.transform.position):F0} m from the altar." : "."));
