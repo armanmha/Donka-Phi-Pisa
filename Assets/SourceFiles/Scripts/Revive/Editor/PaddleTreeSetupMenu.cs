@@ -18,7 +18,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
     /// made wider (1.8x) and a bit taller. On it: the old paddles of pledges who didn't make it, hanging from the
     /// branches on rope (some still missing pieces); a plank nailed to the trunk with ΔΦΠ burned in; four iron hooks
     /// in the trunk where a dead teammate's paddle gets hung (PaddleTree.hangSpots); a ring of stones at its roots
-    /// with old, burnt-out candle stubs.
+    /// with old candle stubs still burning, very dimly.
     /// </summary>
     public static class PaddleTreeSetupMenu
     {
@@ -370,7 +370,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return mat;
         }
 
-        /// <summary>A ring of stones around the roots, with old candle stubs that burned down long ago.</summary>
+        /// <summary>A ring of stones around the roots, with old candle stubs burned almost down, still (barely) lit.</summary>
         private static void BuildRoots(Transform root, Mats m, Vector3 centre, float baseRadius, Random rng)
         {
             var parent = new GameObject("Roots").transform;
@@ -393,6 +393,12 @@ namespace DonkaPhiPisa.Revive.EditorTools
             }, 12);
             Mesh puddle = Lathe("PT_WaxPuddle", new[] { new Vector2(0f, 0f), new Vector2(0.07f, 0f), new Vector2(0.05f, 0.008f), new Vector2(0f, 0.01f) }, 14);
             Mesh wick = Cylinder("PT_Wick", 0.0025f, 0.015f, 4);
+            // tiny flames, barely there: someone keeps these burning
+            Mesh flame = Lathe("PT_Flame", new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.004f, 0.003f), new Vector2(0.0065f, 0.009f), new Vector2(0.005f, 0.017f),
+                new Vector2(0.002f, 0.026f), new Vector2(0f, 0.032f),
+            }, 10);
             for (int i = 0; i < 6; i++)
             {
                 float a = (i + 0.5f) / 6f * Mathf.PI * 2f + (float)rng.NextDouble() * 0.3f;
@@ -401,15 +407,35 @@ namespace DonkaPhiPisa.Revive.EditorTools
                 float tall = 0.6f + (float)rng.NextDouble() * 0.9f;
                 Part(parent, "WaxPuddle", puddle, m.Wax, at + Vector3.up * 0.002f, Quaternion.identity, shadows: false);
                 Part(parent, "CandleStub", stub, m.Wax, at, Quaternion.Euler((float)(rng.NextDouble() * 10 - 5), 0f, 0f), scale: new Vector3(1f, tall, 1f));
+                Transform stubT = parent.GetChild(parent.childCount - 1);
                 Part(parent, "Wick", wick, m.Iron, at + Vector3.up * (0.082f * tall + 0.006f), Quaternion.identity, shadows: false);
+                // the flame rides on the stub (undoing its height stretch so it stays flame-shaped)
+                var flameGo = new GameObject("Flame");
+                flameGo.transform.SetParent(stubT, false);
+                flameGo.transform.localPosition = new Vector3(0f, (0.082f * tall + 0.012f) / tall, 0f);
+                flameGo.transform.localScale = new Vector3(1f, 1f / tall, 1f);
+                Part(flameGo.transform, "FlameMesh", flame, m.Flame, Vector3.zero, Quaternion.identity, shadows: false);
+                flameGo.AddComponent<CandleFlame>();
             }
+
+            // one weak, flickering glow for all of them: you only notice it when you're close, or between the trees at night
+            var glow = new GameObject("CandleGlow");
+            glow.transform.SetParent(parent, false);
+            glow.transform.localPosition = centre + new Vector3(0f, 0.35f, 0f);
+            Light light = glow.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.6f, 0.28f);
+            light.range = 4.5f;
+            light.intensity = 0.7f;
+            light.shadows = LightShadows.None;
+            glow.AddComponent<TorchFlicker>();
         }
 
         // =====================================================================
         // Materials and textures
         // =====================================================================
 
-        private struct Mats { public Material Iron, Wood, Burn, Rope, Stone, Wax, Maroon, Gold; }
+        private struct Mats { public Material Iron, Wood, Burn, Rope, Stone, Wax, Maroon, Gold, Flame; }
 
         private static Mats MakeMaterials() => new Mats
         {
@@ -421,7 +447,24 @@ namespace DonkaPhiPisa.Revive.EditorTools
             Wax = Lit("PT_Wax", new Color(0.7f, 0.66f, 0.56f), 0f, 0.3f),
             Maroon = Lit("PT_RibbonMaroon", new Color(0.3f, 0.05f, 0.06f), 0f, 0.2f),
             Gold = Lit("PT_RibbonGold", new Color(0.55f, 0.44f, 0.2f), 0f, 0.2f),
+            Flame = FlameMaterial(),
         };
+
+        /// <summary>A dim, unlit orange: the flame shows in the dark without lighting anything up.</summary>
+        private static Material FlameMaterial()
+        {
+            string path = $"{MaterialFolder}/PT_Flame.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Universal Render Pipeline/Lit");
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetColor("_BaseColor", new Color(1f, 0.68f, 0.3f));
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
 
         /// <summary>Grey, weathered plank wood, low-res and unfiltered like the forest's PSX textures.</summary>
         private static Material WoodMaterial()
