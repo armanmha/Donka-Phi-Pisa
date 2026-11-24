@@ -71,6 +71,11 @@ namespace DonkaPhiPisa.Objectives.TPTrees
         [SyncVar(hook = nameof(OnSizeChanged))] public float widthScale = 1f;
         [SyncVar(hook = nameof(OnSizeChanged))] public float heightScale = 1f;
         [SyncVar(hook = nameof(OnSizeChanged))] public float frontAngle;
+        /// <summary>
+        /// True when TP the Trees is this map's objective: the tree gets the ribbon and bow that say "TP this one".
+        /// False on other maps: just the brothers' tag (paint, cans, puddle), for atmosphere.
+        /// </summary>
+        [SyncVar(hook = nameof(OnObjectiveChanged))] public bool objective = true;
 
         private TrunkShape _shape;
         private Mesh _sprayMesh, _ribbonMesh, _puddleMesh;
@@ -107,6 +112,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees
         }
         private void OnPrototypeChanged(string before, string after) => Layout();
         private void OnSizeChanged(float before, float after) => Layout();
+        private void OnObjectiveChanged(bool before, bool after) => Layout();
 
         private void Awake()
         {
@@ -190,8 +196,12 @@ namespace DonkaPhiPisa.Objectives.TPTrees
                 spray.sharedMesh = _sprayMesh;
             }
 
+            // the ribbon and its bow only on the objective's trees (the test label shows on every tagged tree)
+            if (ribbon != null) ribbon.gameObject.SetActive(objective);
+            if (bow != null) bow.gameObject.SetActive(objective);
+
             // the ribbon: hugs the trunk, with soft folds; the bow sits on it at the front
-            if (ribbon != null)
+            if (ribbon != null && objective)
             {
                 Replace(ref _ribbonMesh, Band("TPTreeMark_Ribbon", ribbonHeight - ribbonWidth * 0.5f, ribbonHeight + ribbonWidth * 0.5f, 6, 0.006f, 0, 0.005f));
                 ribbon.sharedMesh = _ribbonMesh;

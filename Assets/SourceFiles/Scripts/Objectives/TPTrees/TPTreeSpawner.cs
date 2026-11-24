@@ -55,9 +55,13 @@ namespace DonkaPhiPisa.Objectives.TPTrees
             Spawned.Clear();
         }
 
-        /// <summary>Server: marks <paramref name="count"/> random trees. Returns how many it could mark.</summary>
+        /// <summary>
+        /// Server: marks <paramref name="count"/> random trees. With <paramref name="ribbons"/> (TP the Trees is the objective)
+        /// they also get the ribbon that says "TP this one"; without, they're just the brothers' tags (paint, cans, a puddle)
+        /// that make the woods look lived-in. Returns how many it could mark.
+        /// </summary>
         [Server]
-        public static int ServerSpawn(int count)
+        public static int ServerSpawn(int count, bool ribbons = true)
         {
             ServerRemove();
             GameObject prefab = Resources.Load<GameObject>(TPTreeMark.PrefabResource);
@@ -100,13 +104,14 @@ namespace DonkaPhiPisa.Objectives.TPTrees
                     mark.widthScale = c.width;
                     mark.heightScale = c.height;
                     mark.frontAngle = Random.Range(0f, 360f);
+                    mark.objective = ribbons;
                     mark.Layout();
                 }
                 NetworkServer.Spawn(go);
                 Spawned.Add(go);
                 report.Add($"{c.distance:F0} m ({c.prototype}, {c.radius * 2f:F2} m thick)");
             }
-            Debug.Log($"[TPTrees] Marked {picked.Count} trees, at {string.Join(", ", report)} from the spawn.");
+            Debug.Log($"[TPTrees] {(ribbons ? "Marked" : "Tagged (no ribbons: not the objective)")} {picked.Count} trees, at {string.Join(", ", report)} from the spawn.");
             return picked.Count;
         }
 
