@@ -78,13 +78,18 @@ namespace DonkaPhiPisa.Items
                 ? Physics.gravity * (ItemPhysics.GravityScale(item.weight) * ItemPhysics.FallSpeed)
                 : Physics.gravity;
 
+            // a TP roll meets trees' real branches and leaves, not their tall trunk capsules (TPTreeCollision): show that
+            _tpRoll = item.worldPrefab != null && item.worldPrefab.GetComponent<TPRoll>() != null;
+
             float dt = Time.fixedDeltaTime;
             _points.Add(pos);
+            int step = 0;
             for (float t = 0f; t < MaxTime; t += dt)
             {
                 velocity += gravity * dt;
                 velocity *= 1f / (1f + drag * dt);
                 Vector3 next = pos + velocity * dt;
+                if (_tpRoll && step++ % 6 == 0) TPTreeCollision.EnsureAround(pos, 5f);
                 if (Cast(pos, next, out hit))
                 {
                     _points.Add(hit.point);
@@ -95,6 +100,8 @@ namespace DonkaPhiPisa.Items
             }
             return false;
         }
+
+        private bool _tpRoll;
 
         private bool Cast(Vector3 from, Vector3 to, out RaycastHit best)
         {
@@ -107,6 +114,7 @@ namespace DonkaPhiPisa.Items
             for (int i = 0; i < count; i++)
             {
                 if (_hits[i].transform.IsChildOf(_playerRoot)) continue; // our own body
+                if (_tpRoll && TPTreeCollision.IsSimpleTreeCollider(_hits[i].collider, _hits[i].point)) continue; // a tree's tall capsule
                 if (_hits[i].distance <= 0f && _hits[i].point == Vector3.zero) continue; // started inside something
                 if (_hits[i].distance < bestDistance) { bestDistance = _hits[i].distance; best = _hits[i]; }
             }

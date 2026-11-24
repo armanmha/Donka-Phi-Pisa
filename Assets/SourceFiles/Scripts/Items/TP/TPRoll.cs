@@ -11,7 +11,8 @@ namespace DonkaPhiPisa.Items
     /// A thrown roll of toilet paper that unspools as it goes. From the moment it leaves your hand it pays out a
     /// paper trail (TPStreamer): a tail behind it in the air, then a strip along the floor as it lands and rolls.
     /// When it stops (or runs out of paper) the whole strip drops and settles over whatever it flew across, and
-    /// hangs off any TP target it hit. The empty roll is used up.
+    /// hangs off any TP target it hit. The roll itself stays where it ended up. From the moment it's thrown it can't be
+    /// picked up again (not in the air, not rolling, not stopped), but it can still be pushed and kicked around.
     ///
     /// Server side: the first thing it hits makes a noise NPCs can hear (NoiseEvents); passing close to a TPTarget
     /// counts as a hit. A roll that's only dropped or sitting in the scene is a normal pickup.
@@ -49,7 +50,15 @@ namespace DonkaPhiPisa.Items
         private readonly HashSet<TPTarget> _hitTargets = new HashSet<TPTarget>();
         private readonly HashSet<TPTarget> _caughtOn = new HashSet<TPTarget>();
 
-        private void Awake() => _body = GetComponent<Rigidbody>();
+        private Collider[] _colliders;
+        private bool _thrownOnce, _ignoringTerrain;
+        private TerrainCollider _terrainIgnored;
+
+        private void Awake()
+        {
+            _body = GetComponent<Rigidbody>();
+            _colliders = GetComponentsInChildren<Collider>();
+        }
 
         private Vector3 Center => _body != null ? _body.worldCenterOfMass : transform.position;
 
@@ -58,6 +67,13 @@ namespace DonkaPhiPisa.Items
         {
             _armed = true;
             _thrower = thrower;
+            // once it's thrown it's never picked up again (in the air, rolling, or stopped): it can only be pushed around
+            if (TryGetComponent(out WorldItem worldItem)) worldItem.pickable = false;
+            // fast and small: check every step so it doesn't slip between thin branches
+            if (_body != null) _body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            // trees: hit their real branches and leaves (TPTreeCollision), not their simple tall trunk capsules
+            _thrownOnce = true;
+            TPTreeCollision.IgnoreSimpleColliders(_colliders);
             NetworkIdentity id = thrower != null ? thrower.GetComponentInParent<NetworkIdentity>() : null;
             _throwerRoot = id != null ? id.transform : thrower != null ? thrower.transform.root : null;
             _thrownAt = Time.time;
@@ -68,8 +84,13 @@ namespace DonkaPhiPisa.Items
 
         private void FixedUpdate()
         {
+            if (isServer && _thrownOnce) IgnoreTerrainWhileHigh();
             if (!isServer || !_armed || _done) return;
             Vector3 pos = Center;
+
+            // the trees around it (and where it's heading) get their real shape: branches and leaves, not just the trunk
+            Vector3 ahead = _body != null ? _body.linearVelocity * 0.25f : Vector3.zero;
+            TPTreeCollision.EnsureAround(pos + ahead, 7f);
 
             // pay out paper as it travels
             if (_paperUsed < paperLength)
@@ -102,6 +123,7 @@ namespace DonkaPhiPisa.Items
         {
             if (!isServer || !_armed || _done || IsThrower(collision)) return;
             _groundedUntil = Time.time + 0.15f;
+            TPTreeCollision.Keep(collision.collider); // hit a tree: it keeps its shape, so the roll and paper stay caught up there
 
             // hit a TP target (the donkey head, the fan): paper gets caught over it and hangs down
             TPTarget target = collision.collider.GetComponentInParent<TPTarget>();
@@ -121,6 +143,40 @@ namespace DonkaPhiPisa.Items
         }
 
         private bool IsThrower(Collision c) => _throwerRoot != null && c.transform.IsChildOf(_throwerRoot);
+
+        /// <summary>
+        /// Up in the air (more than about a metre above the ground, and not about to come down to it), the roll ignores the
+        /// terrain. The terrain's trees have tall invisible capsules round their trunks (they keep players out); with the
+        /// terrain ignored up there, the roll only meets the trees' real shapes: their trunks, branches and leaves. Near the
+        /// ground it collides with the terrain as normal, so it lands and rolls. Also keeps a roll caught in a tree up there.
+        /// </summary>
+        private void IgnoreTerrainWhileHigh()
+        {
+            Vector3 pos = Center;
+            TerrainCollider tc = null;
+            float ground = float.NegativeInfinity;
+            foreach (Terrain t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                Vector3 o = t.transform.position, s = t.terrainData.size;
+                if (pos.x < o.x || pos.x > o.x + s.x || pos.z < o.z || pos.z > o.z + s.z) continue;
+                ground = t.SampleHeight(pos) + o.y;
+                tc = t.GetComponent<TerrainCollider>();
+                break;
+            }
+            float fall = _body != null ? Mathf.Max(0f, -_body.linearVelocity.y) * Time.fixedDeltaTime * 3f : 0f;
+            bool high = tc != null && pos.y - fall - ground > 1.0f;
+            if (tc != _terrainIgnored && _terrainIgnored != null) SetIgnore(_terrainIgnored, false);
+            if (tc != null && (high != _ignoringTerrain || tc != _terrainIgnored)) SetIgnore(tc, high);
+            _terrainIgnored = tc;
+            _ignoringTerrain = high;
+        }
+
+        private void SetIgnore(Collider other, bool ignore)
+        {
+            foreach (Collider c in _colliders)
+                if (c != null && other != null) Physics.IgnoreCollision(c, other, ignore);
+        }
 
         [Server]
         private void CheckTargets(Vector3 point)
@@ -143,7 +199,9 @@ namespace DonkaPhiPisa.Items
                 _streamer.ServerSettle();
             }
             ObjectiveTracker.ServerReport(ObjectiveEvents.TPThrown);
-            NetworkServer.Destroy(gameObject); // the empty roll is used up (grab another from the pack)
+            // the roll stays where it stopped, used (it stopped being pickable when it was thrown); still loose to push around
+            _armed = false;
+            _streamer = null; // that trail is finished; a new throw starts a new one
         }
 
         private void OnDestroy()

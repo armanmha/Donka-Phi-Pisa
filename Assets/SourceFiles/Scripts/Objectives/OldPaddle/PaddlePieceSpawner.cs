@@ -28,27 +28,61 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     {
         public const string ObjectiveId = "paddle";
         public const string ObjectiveTitle = "Find the broken pledge paddle pieces";
+        /// <summary>The heading this objective's steps are listed under (Tab).</summary>
+        public const string ObjectiveGroup = "The Old Paddle";
 
         // the steps after finding the pieces, in order (ticked off by StoneAltar and PledgeVan)
-        public const string PlaceStepId = "paddle_place", CandlesStepId = "paddle_candles", RitualStepId = "paddle_ritual", ExitStepId = "exit";
+        public const string PlaceStepId = "paddle_place", CandlesStepId = "paddle_candles", RitualStepId = "paddle_ritual", ExitStepId = ObjectiveTracker.ExitId;
         public const int CandleCount = 4; // the altar's candles
         private static readonly (string id, string title, int goal)[] Steps =
         {
             (PlaceStepId, "Place the broken pledge paddle pieces onto the stone altar", 1),
             (CandlesStepId, "Light the candles with a lighter", CandleCount), // shown as 0/4
             (RitualStepId, "Finish the ritual", 1),
-            (ExitStepId, "Find the exit", 1),
         };
 
+        /// <summary>Server: "Find the exit", the last order on every forest map (after every objective's steps).</summary>
+        public static void ServerAddExit(ObjectiveTracker tracker)
+        {
+            if (tracker == null || tracker.IndexOf(ExitStepId) >= 0) return;
+            tracker.ServerAdd(new ObjectiveDefinition { id = ExitStepId, title = "Find the exit", goal = 1 });
+        }
+
+        /// <summary>The heading when the paddle isn't this map's objective (the steps are there, but optional).</summary>
+        public const string OptionalGroup = ObjectiveGroup; // the steps themselves say "Optional:"
+
         /// <summary>Server: puts the objective's later steps on the list, right after "find the pieces".</summary>
-        private static void ServerAddSteps(ObjectiveTracker tracker)
+        private static void ServerAddSteps(ObjectiveTracker tracker, bool optional)
         {
             string after = ObjectiveId;
             foreach ((string id, string title, int goal) in Steps)
             {
-                tracker.ServerInsertAfter(after, new ObjectiveDefinition { id = id, title = title, goal = goal });
+                tracker.ServerInsertAfter(after, new ObjectiveDefinition
+                {
+                    id = id, title = title, goal = goal, optional = optional, group = optional ? OptionalGroup : ObjectiveGroup,
+                });
                 after = id;
             }
+        }
+
+        /// <summary>
+        /// Server: on a map where the paddle isn't the objective, the first piece someone finds puts its steps on the list,
+        /// all optional (they never stop the team leaving): find the pieces, place them, light the candles, finish the ritual.
+        /// </summary>
+        private static void ServerAddOptionalSteps()
+        {
+            ObjectiveTracker tracker = ObjectiveTracker.Instance;
+            if (tracker == null || !tracker.isServer || tracker.IndexOf(ObjectiveId) >= 0) return;
+            tracker.ServerAdd(new ObjectiveDefinition
+            {
+                id = ObjectiveId,
+                title = ObjectiveTitle,
+                goal = PaddlePiece.PieceCount,
+                optional = true,
+                completeOn = ObjectiveEvents.PaddlePieceFound,
+                group = OptionalGroup,
+            });
+            ServerAddSteps(tracker, true);
         }
 
         /// <summary>Server: ticks off one of the steps (nothing happens if this map doesn't have the objective).</summary>
@@ -64,11 +98,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         }
 
         /// <summary>
-        /// For now every forest map gets this objective even if it didn't roll: it's the only objective that works yet.
-        /// Turn off (Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Always Include This Objective) once
-        /// other objectives are playable, so it only shows up when it rolls.
+        /// When on, every forest map gets this objective even if it didn't roll (it was the only playable one at first).
+        /// Off now that TP the Trees works too: each forest map rolls one of them. Turn it back on for testing with
+        /// Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Always Include This Objective.
         /// </summary>
-        public static bool AlwaysIncludeObjective = true;
+        public static bool AlwaysIncludeObjective = false; // off: TP the Trees is playable too, so each map rolls one of them
 
         /// <summary>The lighter that lights the altar's candles: it's left on the frat cooler at the team's spawn.</summary>
         public const string LighterItemId = "lighter";
@@ -134,6 +168,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Revive.PaddleTreeSpawner.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Objectives.TPTrees.TPTreeMark.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
             {
@@ -180,19 +215,43 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     title = ObjectiveTitle,
                     goal = PaddlePiece.PieceCount,
                     completeOn = ObjectiveEvents.PaddlePieceFound,
+                    group = ObjectiveGroup,
                 });
             }
             if (forestMap) ServerEnsureAltar();
 
             bool paddle = tracker.IndexOf(ObjectiveId) >= 0;
-            if (paddle) { ServerSpawnPieces(); ServerAddSteps(tracker); }
+            if (paddle) { tracker.ServerSetGroup(ObjectiveId, ObjectiveGroup); ServerAddSteps(tracker, false); }
+            // the broken paddle pieces are out there on every forest map: on the others, putting the paddle back together
+            // (and calling up the Were-Donkey) is the players' choice. Its steps show up, optional, once someone finds a piece.
+            // (A reward for doing it when it's not the objective comes later.)
+            if (paddle || forestMap) ServerSpawnPieces();
+
+            // the way out, always last
+            if (forestMap || paddle) ServerAddExit(tracker);
+
+            // TP the Trees (the other forest objective): its steps, and a stack of TP rolls on the cooler
+            bool tpTrees = DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ServerSetUp(tracker);
+            if (forestMap || tpTrees)
+            {
+                // 5 random forest trees, 75-125 m out and spread apart, tagged by the brothers (spray paint, cans, a puddle) on
+                // every forest map; only when TP the Trees is the objective do they also get the ribbon that says "TP this one"
+                int marked = DonkaPhiPisa.Objectives.TPTrees.TPTreeSpawner.ServerSpawn(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreeCount, tpTrees);
+                if (tpTrees && marked > 0 && marked < DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreeCount)
+                    tracker.ServerSetGoal(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreesStepId, marked);
+            }
+            else DonkaPhiPisa.Objectives.TPTrees.TPTreeSpawner.ServerRemove();
 
             // the brothers' van: it drops the team off at the spawn (with its shop), then waits at one of the map's exit
             // points (picked after the altar is placed, so it can be a good run from it)
             DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
 
-            // the frat cooler at the team's spawn, with the tools the objectives need on its lid (beside the van)
-            if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
+            // the frat cooler at the team's spawn (beside the van), with the tools the objectives need on its lid
+            var tools = new System.Collections.Generic.List<string>();
+            if (paddle || forestMap) tools.Add(LighterItemId); // the pieces are out there on every forest map, so the lighter is too
+            if (tpTrees) tools.AddRange(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerTools()); // 4 piles of TP
+            if (forestMap)
+                DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(tools, tpTrees ? DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerAmounts() : null);
 
             // the Paddle Tree (where dead teammates are revived): somewhere new on every forest map, away from both
             if (forestMap) DonkaPhiPisa.Revive.PaddleTreeSpawner.ServerSpawn();
@@ -210,7 +269,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             if (piece == null || !NetworkServer.active) return;
             // dropping a piece and picking it up again doesn't count twice
-            if (FoundThisMap.Add(piece.part)) ObjectiveTracker.ServerReport(ObjectiveEvents.PaddlePieceFound);
+            if (!FoundThisMap.Add(piece.part)) return;
+            ServerAddOptionalSteps(); // not this map's objective: the first piece found puts its (optional) steps on the list
+            ObjectiveTracker.ServerReport(ObjectiveEvents.PaddlePieceFound);
         }
 
         // =====================================================================
@@ -541,9 +602,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     title = ObjectiveTitle,
                     goal = PaddlePiece.PieceCount,
                     completeOn = ObjectiveEvents.PaddlePieceFound,
+                    group = ObjectiveGroup,
                 });
             }
-            ServerAddSteps(tracker);
+            ServerAddSteps(tracker, false);
+            ServerAddExit(tracker);
             foreach (PaddlePiece existing in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
                 if (existing.TryGetComponent(out NetworkIdentity id) && id.isServer) NetworkServer.Destroy(existing.gameObject);
             // and any lighter lying around (one a player is holding stays in their inventory); a fresh one goes on the cooler
