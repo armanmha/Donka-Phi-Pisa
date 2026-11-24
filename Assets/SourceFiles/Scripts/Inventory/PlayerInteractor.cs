@@ -201,7 +201,8 @@ namespace DonkaPhiPisa.Inventory
             {
                 if (NumberKeyPressed(i))
                 {
-                    _inventory.CmdSelectSlot(i);
+                    // pressing the slot you're already holding puts it away (empty hands); it stays in the slot
+                    _inventory.CmdSelectSlot(_inventory.selectedSlot == i ? -1 : i);
                     return;
                 }
             }
@@ -210,7 +211,9 @@ namespace DonkaPhiPisa.Inventory
             if (Mathf.Abs(scroll) > 0.01f)
             {
                 int dir = scroll > 0 ? -1 : 1; // scroll up = previous slot
-                int next = (_inventory.selectedSlot + dir + slotCount) % slotCount;
+                int next = _inventory.selectedSlot < 0
+                    ? (dir > 0 ? 0 : slotCount - 1) // from empty hands: the first or last slot
+                    : (_inventory.selectedSlot + dir + slotCount) % slotCount;
                 _inventory.CmdSelectSlot(next);
             }
         }
