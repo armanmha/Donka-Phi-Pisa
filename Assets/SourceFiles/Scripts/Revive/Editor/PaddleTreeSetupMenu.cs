@@ -81,6 +81,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
                 Matrix4x4 toTree = Matrix4x4.Scale(scale) * inPrefab;
                 var verts = new List<Vector3>();
                 foreach (Vector3 v in birchFilter.sharedMesh.vertices) verts.Add(toTree.MultiplyPoint3x4(v));
+                int[] tris = birchFilter.sharedMesh.triangles; // for finding the bark's real surface
                 float treeHeight = 0f;
                 foreach (Vector3 v in verts) treeHeight = Mathf.Max(treeHeight, v.y);
                 Vector3 centre = TrunkCentre(verts, 0.5f, scale);
@@ -92,8 +93,8 @@ namespace DonkaPhiPisa.Revive.EditorTools
                 tree.revivePaddlePrefab = BuildPaddleItem(); // the dead player's paddle (an inventory item); it's also what hangs on a hook
 
                 Mats m = MakeMaterials();
-                tree.hangSpots = BuildHooks(root.transform, m, centre, rHook);
-                BuildPlank(root.transform, m, centre, rPlank);
+                tree.hangSpots = BuildHooks(root.transform, m, verts, tris, centre, rHook, scale);
+                BuildPlank(root.transform, m, verts, tris, centre, rPlank, scale);
                 BuildHangingPaddles(root.transform, m, verts, centre, treeHeight, rng);
                 BuildRoots(root.transform, m, centre, rBase, rng);
 
@@ -302,12 +303,56 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return Mathf.Lerp(RingRadius(lowY), RingRadius(highY), Mathf.InverseLerp(lowY, highY, height));
         }
 
+        /// <summary>
+        /// The middle of the trunk at a height (the trunk leans and bends, so this isn't the same as at the ground):
+        /// the average of the trunk's vertices around that height.
+        /// </summary>
+        private static Vector3 TrunkCentreAt(List<Vector3> verts, Vector3 baseCentre, float height, Vector3 scale)
+        {
+            float window = 0.3f * scale.y, near = 0.6f * scale.x;
+            Vector3 sum = Vector3.zero;
+            int n = 0;
+            foreach (Vector3 v in verts)
+            {
+                if (Mathf.Abs(v.y - height) > window || new Vector2(v.x - baseCentre.x, v.z - baseCentre.z).magnitude > near) continue;
+                sum += v;
+                n++;
+            }
+            return n > 0 ? new Vector3(sum.x / n, height, sum.z / n) : new Vector3(baseCentre.x, height, baseCentre.z);
+        }
+
+        /// <summary>
+        /// How far it is from a point inside the trunk, going out in a direction, to the bark: a ray against the birch's
+        /// own triangles (both faces), so things sit right on the real surface. Returns the fallback if nothing is hit.
+        /// </summary>
+        private static float DistanceToBark(List<Vector3> verts, int[] tris, Vector3 from, Vector3 dir, float fallback)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+            {
+                Vector3 a = verts[tris[i]], b = verts[tris[i + 1]], c = verts[tris[i + 2]];
+                Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(dir, e2);
+                float det = Vector3.Dot(e1, p);
+                if (Mathf.Abs(det) < 1e-8f) continue;
+                float inv = 1f / det;
+                Vector3 t0 = from - a;
+                float u = Vector3.Dot(t0, p) * inv;
+                if (u < 0f || u > 1f) continue;
+                Vector3 q = Vector3.Cross(t0, e1);
+                float v = Vector3.Dot(dir, q) * inv;
+                if (v < 0f || u + v > 1f) continue;
+                float t = Vector3.Dot(e2, q) * inv;
+                if (t > 0.001f && t < best) best = t;
+            }
+            return best < 3f ? best : fallback;
+        }
+
         // =====================================================================
         // Parts
         // =====================================================================
 
         /// <summary>Four iron hooks driven into the trunk (not on the plank's side): one per player's paddle.</summary>
-        private static Transform[] BuildHooks(Transform root, Mats m, Vector3 centre, float radius)
+        private static Transform[] BuildHooks(Transform root, Mats m, List<Vector3> verts, int[] tris, Vector3 centre, float radius, Vector3 scale)
         {
             var parent = new GameObject("HangSpots").transform;
             parent.SetParent(root, false);
@@ -319,7 +364,9 @@ namespace DonkaPhiPisa.Revive.EditorTools
             for (int i = 0; i < angles.Length; i++)
             {
                 var dir = Quaternion.Euler(0f, angles[i], 0f) * Vector3.forward;
-                Vector3 onBark = centre + Vector3.up * HookHeight + dir * radius;
+                // find the bark itself in this direction, and drive the hook in a little way
+                Vector3 middle = TrunkCentreAt(verts, centre, HookHeight, scale);
+                Vector3 onBark = middle + dir * (DistanceToBark(verts, tris, middle, dir, radius) - 0.012f);
                 var hook = new GameObject($"Hook_{i + 1}").transform;
                 hook.SetParent(parent, false);
                 hook.localPosition = onBark;
@@ -339,11 +386,12 @@ namespace DonkaPhiPisa.Revive.EditorTools
         }
 
         /// <summary>An old plank nailed to the front of the trunk with ΔΦΠ burned into it.</summary>
-        private static void BuildPlank(Transform root, Mats m, Vector3 centre, float radius)
+        private static void BuildPlank(Transform root, Mats m, List<Vector3> verts, int[] tris, Vector3 centre, float radius, Vector3 scale)
         {
             var plank = new GameObject("Plank").transform;
             plank.SetParent(root, false);
-            plank.localPosition = centre + new Vector3(0f, PlankHeight, radius + 0.02f);
+            Vector3 middle = TrunkCentreAt(verts, centre, PlankHeight, scale);
+            plank.localPosition = middle + Vector3.forward * (DistanceToBark(verts, tris, middle, Vector3.forward, radius) + 0.012f); // its back on the bark
             plank.localRotation = Quaternion.Euler(0f, 0f, 3.5f); // nailed up a little crooked
             Part(plank, "Board", Box("PT_Plank", new Vector3(0.62f, 0.22f, 0.035f), 0.008f), m.Wood, Vector3.zero);
             Part(plank, "Letters", Quad("PT_PlankLetters", 0.56f, 0.2f, Vector3.forward), m.Burn, new Vector3(0f, 0f, 0.0185f), shadows: false);
@@ -394,11 +442,14 @@ namespace DonkaPhiPisa.Revive.EditorTools
                 holder.localPosition = end;
                 Vector3 outward = new Vector3(at.x - centre.x, 0f, at.z - centre.z).normalized;
                 holder.localRotation = Quaternion.LookRotation(-outward) * Quaternion.Euler(0f, (float)(rng.NextDouble() * 50 - 25), 0f);
-                Part(parent, "Rope", rope, m.Rope, (at + end) * 0.5f, Quaternion.identity, shadows: false, scale: new Vector3(1f, ropeLength, 1f));
+                Vector3 tied = at + Vector3.up * 0.04f; // the top of the rope goes a little into the branch, so it's tied on, not touching
+                Part(parent, "Rope", rope, m.Rope, (tied + end) * 0.5f, Quaternion.identity, shadows: false, scale: new Vector3(1f, ropeLength + 0.04f, 1f));
 
-                // the paddle hangs from its handle, letters out; some still have pieces missing
+                // the paddle hangs from its handle, letters out; some have had their bottom end broken off
+                // (only ever from the bottom up, so every piece left is still joined to the one above it)
                 var keep = new[] { true, true, true, true };
-                if (i % 2 == 1) keep[1 + rng.Next(3)] = false;
+                if (i % 2 == 1)
+                    for (int k = 4 - (1 + rng.Next(2)); k < 4; k++) keep[k] = false; // lose Pisa, or Phi and Pisa
                 Transform paddle = OldPaddle(holder, weathered, keep);
                 paddle.localRotation = Quaternion.Euler(0f, 0f, -90f) * Quaternion.Euler((float)(rng.NextDouble() * 10 - 5), 0f, 0f);
                 paddle.localPosition = paddle.localRotation * new Vector3(PaddleHalfLength, 0f, 0f);
