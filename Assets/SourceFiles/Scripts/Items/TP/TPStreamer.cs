@@ -21,6 +21,8 @@ namespace DonkaPhiPisa.Items
     /// To keep the paper from cutting through things, the server adds extra points where the trail goes over an
     /// edge (it drapes over the counter's edge instead of slicing through the corner) or over something small
     /// in between, keeps it off walls, and lifts it a hair above every surface.
+    /// On a tree (TPTreeCollision) the paper doesn't drape like that: it falls from where the roll went onto the branches
+    /// and leaves below, and hangs between them, like real TP in a tree.
     /// It stays for the rest of the game. Only the newest <see cref="MaxInScene"/> are kept.
     /// </summary>
     public class TPStreamer : NetworkBehaviour
@@ -49,6 +51,7 @@ namespace DonkaPhiPisa.Items
         private static readonly Queue<TPStreamer> ServerSpawned = new Queue<TPStreamer>();
         private readonly RaycastHit[] _hits = new RaycastHit[16];
         private System.Random _rng;
+        private bool _lastOnTree; // server: the last bit of paper came to rest on a tree
 
         // =====================================================================
         // Server
@@ -106,9 +109,12 @@ namespace DonkaPhiPisa.Items
         {
             if (settled) return;
             if (_rng == null) _rng = new System.Random(seed);
-            var next = new TPTrailPoint { from = p, rest = RestPoint(dropFrom ?? p), time = NetworkTime.time };
-            if (points.Count > 0) AddDrapePoints(points[points.Count - 1], next);
+            var next = new TPTrailPoint { from = p, rest = RestPoint(dropFrom ?? p, out bool onTree), time = NetworkTime.time };
+            // on a tree it just hangs between the branches it fell on (draping looks down from above, which on a tree is
+            // the crown, and would pull the paper up to the top)
+            if (points.Count > 0 && !onTree && !_lastOnTree) AddDrapePoints(points[points.Count - 1], next);
             points.Add(next);
+            _lastOnTree = onTree;
         }
 
         /// <summary>Server: the roll stopped (or was picked up). The trail is complete.</summary>
@@ -121,10 +127,14 @@ namespace DonkaPhiPisa.Items
         }
 
         /// <summary>Where paper dropped at <paramref name="p"/> ends up: on the first solid thing below, off walls.</summary>
-        private Vector3 RestPoint(Vector3 p)
+        private Vector3 RestPoint(Vector3 p) => RestPoint(p, out _);
+
+        private Vector3 RestPoint(Vector3 p, out bool onTree)
         {
-            Vector3 rest = CastStatic(p + Vector3.up * 0.05f, Vector3.down, 12f, out RaycastHit hit) ? hit.point : p;
-            rest = KeepOffWalls(rest);
+            bool landed = CastStatic(p + Vector3.up * 0.05f, Vector3.down, 12f, out RaycastHit hit);
+            onTree = landed && TPTreeCollision.IsTreeShape(hit.collider);
+            Vector3 rest = landed ? hit.point : p;
+            if (!onTree) rest = KeepOffWalls(rest); // on a branch it's fine where it is
             return rest + Vector3.up * (Lift + (float)_rng.NextDouble() * 0.006f); // a little crumpled
         }
 
@@ -340,12 +350,17 @@ namespace DonkaPhiPisa.Items
         {
             best = default;
             if (distance <= 0f) return false;
+            // see both faces (tree leaves and thin branches are single-sided), just for these casts
+            bool backfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = true;
             int count = Physics.RaycastNonAlloc(from, dir, _hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            Physics.queriesHitBackfaces = backfaces;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
                 Collider c = _hits[i].collider;
                 if (c.attachedRigidbody != null || c is CharacterController) continue; // items, rolls, players
+                if (TPTreeCollision.IsSimpleTreeCollider(c, _hits[i].point)) continue; // a tree's tall trunk capsule: TP uses its real shape
                 if (c.GetComponentInParent<UnityEngine.AI.NavMeshAgent>() != null) continue; // frat brothers
                 if (_hits[i].distance < bestDistance) { bestDistance = _hits[i].distance; best = _hits[i]; }
             }

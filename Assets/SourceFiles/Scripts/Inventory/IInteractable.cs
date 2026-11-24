@@ -16,4 +16,13 @@ namespace DonkaPhiPisa.Inventory
         /// <summary>The actual effect. Runs ON THE SERVER only, after the server checked distance.</summary>
         void ServerInteract(PlayerInteractor player);
     }
+
+    /// <summary>
+    /// Something E does only on your own screen (e.g. reading a note): the interactor calls LocalInteract instead of
+    /// asking the server. Implement it alongside IInteractable (its ServerInteract can do nothing).
+    /// </summary>
+    public interface ILocalInteractable
+    {
+        void LocalInteract(PlayerInteractor player);
+    }
 }

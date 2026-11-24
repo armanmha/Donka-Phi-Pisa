@@ -158,17 +158,23 @@ namespace DonkaPhiPisa.Flashlight
         private float _hudSize; // 0 = compact (light off), 1 = full size (on or charging)
 
 
-        /// <summary>Can the light be on right now? Always for the built-in tool, otherwise only while holding the item.</summary>
+        /// <summary>
+        /// Can the light be on right now? The built-in tool needs a free hand: not while you're holding an item from the
+        /// hotbar (put it away by pressing its number again). Otherwise only while holding the Flashlight item.
+        /// </summary>
         public bool CanUse
         {
             get
             {
                 if (!unlocked) return false;
-                if (builtInTool) return true;
+                if (builtInTool) return !HandsFull;
                 ItemData held = _inventory != null ? _inventory.SelectedItem : null;
                 return held != null && held.itemId == flashlightItemId;
             }
         }
+
+        /// <summary>Holding an item from the hotbar (so no hand free for the built-in flashlight).</summary>
+        public bool HandsFull => _inventory != null && _inventory.SelectedItem != null;
 
         /// <summary>Does this player own a flashlight at all? (used by RechargeStation)</summary>
         public bool HasFlashlight => unlocked && (builtInTool || (_inventory != null && _inventory.Has(flashlightItemId)));
@@ -357,6 +363,11 @@ namespace DonkaPhiPisa.Flashlight
         [Command]
         private void CmdToggle()
         {
+            if (builtInTool && unlocked && HandsFull && !IsDead && !BeingHazed)
+            {
+                _inventory.TargetShowMessage($"Hands full. Press {_inventory.selectedSlot + 1} again to put the {_inventory.SelectedItem.displayName} away");
+                return;
+            }
             if (!CanUse || IsDead || BeingHazed) return;
             if (chargingAt != null)
             {
@@ -409,13 +420,14 @@ namespace DonkaPhiPisa.Flashlight
 
             if (PauseMenu.IsOpen || BeingHazed) { _fDownAt = -1f; SendPitch(); return; } // no flashlight during a scare or minigame
 
-            if (CanUse && ToggleTriggered())
+            // with your hands full F just tells you so (the server answers)
+            if ((CanUse || (builtInTool && unlocked && HandsFull)) && ToggleTriggered())
             {
                 // a dead battery just clicks (the server will refuse to turn it on)
-                if (!isOn && charge <= 0f) Play(deadClickSound != null ? deadClickSound : clickOffSound != null ? clickOffSound : clickSound);
+                if (CanUse && !isOn && charge <= 0f) Play(deadClickSound != null ? deadClickSound : clickOffSound != null ? clickOffSound : clickSound);
                 CmdToggle();
             }
-            if (CanUse && BatteryPressed()) CmdSwapBattery();
+            if (HasFlashlight && BatteryPressed()) CmdSwapBattery(); // swapping batteries works with your hands full
 
             SendPitch();
         }
@@ -521,7 +533,7 @@ namespace DonkaPhiPisa.Flashlight
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
-            if (!isLocalPlayer || !CanUse || IsDead) return;
+            if (!isLocalPlayer || !(CanUse || (builtInTool && unlocked)) || IsDead) return; // the battery stays on screen with your hands full
             if (!BeingHazed) DrawHint();
 
             // full size while the light is on or charging; a little smaller and fainter while it's off
@@ -710,6 +722,8 @@ namespace DonkaPhiPisa.Flashlight
         /// </summary>
         private bool ToggleTriggered()
         {
+            // holding something you can throw: F throws it (PlayerInteractor), so it doesn't touch the light
+            if (FIsThrow) { _fDownAt = -1f; return false; }
             if (!FSharedWithDrink) { _fDownAt = -1f; return FPressed(); }
             if (FPressed()) _fDownAt = Time.time;
             if (_fDownAt >= 0f && FReleased())
@@ -734,6 +748,16 @@ namespace DonkaPhiPisa.Flashlight
         }
         private DonkaPhiPisa.NPC.PlayerForcedDrink _forcedDrink;
 
+        /// <summary>Is F the throw key right now? (holding a throwable: the basketball, a TP roll, the Pledge Rope...)</summary>
+        private bool FIsThrow
+        {
+            get
+            {
+                ItemData held = _inventory != null ? _inventory.SelectedItem : null;
+                return held != null && held.throwable && PlayerInteractor.ThrowKey(held) == GameAction.Flashlight;
+            }
+        }
+
         private static bool FPressed()
         {
 #if ENABLE_INPUT_SYSTEM
@@ -756,6 +780,7 @@ namespace DonkaPhiPisa.Flashlight
         private void DrawHint()
         {
             if (Event.current.type != EventType.Repaint || chargingAt != null) return;
+            if (FIsThrow && !isOn) return; // F throws the held item right now, not the light
             float s = HudTheme.Scale;
             float x = Screen.width - (gaugeSize * 0.5f + 24f) * s;   // centred over the gauge
             float y = Screen.height - (gaugeSize + 24f + 26f) * s;   // just above it

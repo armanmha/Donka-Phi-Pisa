@@ -141,12 +141,16 @@ namespace DonkaPhiPisa.Inventory
 
         // ---------------- client -> server ----------------
 
+        /// <summary>Hold the item in a slot, or -1 to hold nothing (the items stay in their slots).</summary>
         [Command]
         public void CmdSelectSlot(int index)
         {
-            if (index < 0 || index >= slots.Count) return;
+            if (index < -1 || index >= slots.Count) return;
             selectedSlot = index;
         }
+
+        /// <summary>True when the player has put everything away (empty hands).</summary>
+        public bool HandsEmpty => selectedSlot < 0;
 
         /// <summary>Drops ONE of the held item in front of the player.</summary>
         [Command]
@@ -183,6 +187,7 @@ namespace DonkaPhiPisa.Inventory
             {
                 worldItem.item = item;
                 worldItem.amount = 1;
+                worldItem.itemIdOverride = item.itemId; // keeps items like a teammate's paddle exactly what they were
             }
             SitOnGround(dropped, position.y);
 
@@ -225,6 +230,7 @@ namespace DonkaPhiPisa.Inventory
             {
                 worldItem.item = item;
                 worldItem.amount = 1;
+                worldItem.itemIdOverride = item.itemId;
             }
             // the prefab's pivot is at its bottom: move it so its middle is at the start point
             Renderer[] renderers = thrown.GetComponentsInChildren<Renderer>();
@@ -272,6 +278,7 @@ namespace DonkaPhiPisa.Inventory
             {
                 worldItem.item = item;
                 worldItem.amount = 1;
+                worldItem.itemIdOverride = item.itemId; // keeps items like a teammate's paddle exactly what they were
             }
             // prefab pivots sit at the bottom: put the item's middle in your hand
             Renderer[] renderers = dropped.GetComponentsInChildren<Renderer>();
