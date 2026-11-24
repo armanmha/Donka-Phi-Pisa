@@ -42,6 +42,14 @@ namespace DonkaPhiPisa.TitleScreen
         private bool _fieldWasFocused;
         private GameObject _lastHeard; // the selection the move sound last played for
 
+        /// <summary>
+        /// Fired whenever the player actually uses the menu: presses an item, opens a screen or goes back.
+        /// Just moving the selection around doesn't count. The title screen's idle scares reset on this.
+        /// </summary>
+        public static event System.Action Used;
+
+        public static void NotifyUsed() => Used?.Invoke();
+
         private void Awake() => _group = GetComponent<CanvasGroup>();
 
         private void Start()
@@ -56,6 +64,7 @@ namespace DonkaPhiPisa.TitleScreen
         public void OpenScreen(GameObject screen)
         {
             if (screen == null) return;
+            NotifyUsed();
             if (_current != null)
             {
                 _lastSelected[_current] = Selected;
@@ -86,6 +95,7 @@ namespace DonkaPhiPisa.TitleScreen
         public void Back()
         {
             if (_history.Count == 0) return;
+            NotifyUsed();
             BackFrame = Time.frameCount;
             GameSettings.Save();
             _current.SetActive(false);
