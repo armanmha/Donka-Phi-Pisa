@@ -26,6 +26,9 @@ namespace DonkaPhiPisa.Items
         [Tooltip("Shown to whoever hits it (the first time). Empty = nothing (the default: the objective list shows it).")]
         public string hitMessage = "";
 
+        [Tooltip("Optional: the area that counts as the object (e.g. a collider around a tree trunk). Empty = its renderers.")]
+        public Collider hitArea;
+
         private static readonly List<TPTarget> All = new List<TPTarget>();
         private bool _hit; // server: already counted
 
@@ -37,6 +40,7 @@ namespace DonkaPhiPisa.Items
         {
             get
             {
+                if (hitArea != null) return hitArea.bounds;
                 Renderer[] renderers = GetComponentsInChildren<Renderer>();
                 if (renderers.Length == 0) return new Bounds(transform.position, Vector3.one * 0.2f);
                 Bounds b = renderers[0].bounds;

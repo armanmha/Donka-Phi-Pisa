@@ -114,6 +114,21 @@ namespace DonkaPhiPisa.Objectives
         public static readonly HashSet<string> Playable = new HashSet<string> { "paddle" };
 
         /// <summary>
+        /// Objectives defined in code (not in the pool asset) that every Random From Pool level can also roll, e.g.
+        /// TP the Trees. Add one with <see cref="RegisterPoolObjective"/>; an id the pool asset already has is skipped.
+        /// </summary>
+        private static readonly List<ObjectiveDefinition> CodePool = new List<ObjectiveDefinition>();
+
+        /// <summary>Adds an objective every random pool can roll (and marks it playable). Safe to call more than once.</summary>
+        public static void RegisterPoolObjective(ObjectiveDefinition d)
+        {
+            if (d == null || string.IsNullOrEmpty(d.id)) return;
+            CodePool.RemoveAll(x => x.id == d.id);
+            CodePool.Add(d);
+            Playable.Add(d.id);
+        }
+
+        /// <summary>
         /// One random objective per map (with its own steps on the list, e.g. find the pieces, place them, light the
         /// candles...), and no optional side orders for now. Overrides Random Count / Optional Count while true.
         /// </summary>
@@ -186,8 +201,13 @@ namespace DonkaPhiPisa.Objectives
             }
             LastPicks.TryGetValue(pool, out HashSet<string> last);
             var picked = new HashSet<string>();
-            PickFrom(pool.objectives, false, OneObjectivePerMap ? 1 : randomCount, last, picked);
-            PickFrom(pool.objectives, true, OneObjectivePerMap ? 0 : optionalCount, last, picked);
+            // the pool asset's objectives, plus the ones defined in code
+            var all = new List<ObjectiveDefinition>(pool.objectives);
+            foreach (ObjectiveDefinition d in CodePool)
+                if (!all.Exists(x => x != null && x.id == d.id)) all.Add(d);
+            PickFrom(all.ToArray(), false, OneObjectivePerMap ? 1 : randomCount, last, picked);
+            PickFrom(all.ToArray(), true, OneObjectivePerMap ? 0 : optionalCount, last, picked);
+            Debug.Log($"[Objectives] This map rolled: {string.Join(", ", picked)}.");
             LastPicks[pool] = picked;
         }
 
@@ -333,6 +353,18 @@ namespace DonkaPhiPisa.Objectives
             objectives[i] = o;
         }
 
+        /// <summary>Server: change how many a counter order needs (e.g. a map only had room for 4 trees, not 5).</summary>
+        [Server]
+        public void ServerSetGoal(string id, int goal)
+        {
+            int i = IndexOf(id);
+            if (i < 0) return;
+            ObjectiveState o = objectives[i];
+            o.goal = Mathf.Max(0, goal);
+            objectives[i] = o;
+            if (!o.done && o.goal > 0 && o.progress >= o.goal) ServerComplete(id);
+        }
+
         /// <summary>Server: count progress on a counter order (e.g. another scavenger item found).</summary>
         [Server]
         public void ServerAddProgress(string id, int amount = 1)
@@ -454,6 +486,7 @@ namespace DonkaPhiPisa.Objectives
         {
             if (!isServer) return;
             ServerComplete(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ObjectiveId);
+            ServerComplete(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreesStepId);
         }
 
         [ContextMenu("Test: add a new order")]

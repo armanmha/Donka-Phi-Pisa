@@ -72,11 +72,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         }
 
         /// <summary>
-        /// For now every forest map gets this objective even if it didn't roll: it's the only objective that works yet.
-        /// Turn off (Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Always Include This Objective) once
-        /// other objectives are playable, so it only shows up when it rolls.
+        /// When on, every forest map gets this objective even if it didn't roll (it was the only playable one at first).
+        /// Off now that TP the Trees works too: each forest map rolls one of them. Turn it back on for testing with
+        /// Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Always Include This Objective.
         /// </summary>
-        public static bool AlwaysIncludeObjective = true;
+        public static bool AlwaysIncludeObjective = false; // off: TP the Trees is playable too, so each map rolls one of them
 
         /// <summary>The lighter that lights the altar's candles: it's left on the frat cooler at the team's spawn.</summary>
         public const string LighterItemId = "lighter";
@@ -142,6 +142,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Revive.PaddleTreeSpawner.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Objectives.TPTrees.TPTreeMark.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
             {
@@ -196,13 +197,26 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             bool paddle = tracker.IndexOf(ObjectiveId) >= 0;
             if (paddle) { tracker.ServerSetGroup(ObjectiveId, ObjectiveGroup); ServerSpawnPieces(); ServerAddSteps(tracker); }
 
-            // the second objective: TP the trees around the forest
-            if (forestMap) DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ServerAddTo(tracker);
-            // and the way out, always last
+            // the way out, always last
             if (forestMap || paddle) ServerAddExit(tracker);
 
+            // TP the Trees (the other forest objective): its steps, and a stack of TP rolls on the cooler
+            bool tpTrees = DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ServerSetUp(tracker);
+            if (tpTrees)
+            {
+                // spray-paint 5 random forest trees, 75-125 m out and spread apart (fewer if the map really can't fit 5)
+                int marked = DonkaPhiPisa.Objectives.TPTrees.TPTreeSpawner.ServerSpawn(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreeCount);
+                if (marked > 0 && marked < DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreeCount)
+                    tracker.ServerSetGoal(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreesStepId, marked);
+            }
+            else DonkaPhiPisa.Objectives.TPTrees.TPTreeSpawner.ServerRemove();
+
             // the frat cooler at the team's spawn, with the tools the objectives need on its lid
-            if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
+            var tools = new System.Collections.Generic.List<string>();
+            if (paddle) tools.Add(LighterItemId);
+            if (tpTrees) tools.Add(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TPRollItemId);
+            if (forestMap)
+                DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(tools, tpTrees ? DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerAmounts() : null);
 
             // the way out: the brothers' van waits, dark, at one of the map's exit points (after the altar is placed,
             // so it can be a good run from it)
