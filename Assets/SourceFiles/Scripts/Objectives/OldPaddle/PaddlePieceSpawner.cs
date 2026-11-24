@@ -133,6 +133,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(WereDonkey.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Revive.PaddleTreeSpawner.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId };
             foreach (string id in ids)
             {
@@ -192,6 +193,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             // the way out: the brothers' van waits, dark, at one of the map's exit points (after the altar is placed,
             // so it can be a good run from it)
             DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
+
+            // the Paddle Tree (where dead teammates are revived): somewhere new on every forest map, away from both
+            if (forestMap) DonkaPhiPisa.Revive.PaddleTreeSpawner.ServerSpawn();
         }
 
         // =====================================================================
