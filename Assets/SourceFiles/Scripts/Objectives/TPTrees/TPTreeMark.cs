@@ -184,7 +184,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees
             {
                 float r = Radius(sprayHeight);
                 float h = Mathf.Min(0.6f, 2f * Mathf.PI * r / Mathf.Max(1, sprayCopies) / Mathf.Max(0.1f, sprayAspect));
-                Replace(ref _sprayMesh, Band("TPTreeMark_Spray", sprayHeight - h * 0.5f, sprayHeight + h * 0.5f, 3, 0.003f, sprayCopies, 0f));
+                Replace(ref _sprayMesh, Band("TPTreeMark_Spray", sprayHeight - h * 0.5f, sprayHeight + h * 0.5f, 8, 0.0015f, sprayCopies, 0f));
                 spray.sharedMesh = _sprayMesh;
             }
 

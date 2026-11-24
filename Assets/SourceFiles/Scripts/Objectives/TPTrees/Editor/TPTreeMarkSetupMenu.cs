@@ -78,6 +78,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
                 mark.sprayAspect = SprayW / (float)SprayH;
                 mark.trunkShapes = shapes.ToArray();
                 mark.spray = Part(root.transform, "SprayPaint", null, spray, false).GetComponent<MeshFilter>();
+                mark.spray.GetComponent<MeshRenderer>().receiveShadows = true;
                 mark.ribbon = Part(root.transform, "Ribbon", null, ribbon, true).GetComponent<MeshFilter>();
 
                 // the bow (placed on the ribbon at the front in the game); its +Z points away from the trunk
@@ -551,8 +552,20 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             // letters as wide as the texture allows, with room under them for drips
             Color32[] px = FratSprayPaint.Pixels(SprayW, SprayH, 22, 110, 14, 31, PaintRed);
             Texture2D tex = SaveTexture("TPTree_Spray", SprayW, SprayH, px, true, TextureWrapMode.Repeat, TextureWrapMode.Clamp);
-            Material mat = Lit("TPTree_SprayPaint", Color.white, tex, 0f, 0.35f);
-            Transparent(mat);
+            Material mat = Lit("TPTree_SprayPaint", Color.white, tex, 0f, 0.3f);
+            // solid paint cut out by the letters' shape (not see-through): it's lit and shadowed exactly like the bark
+            // it's on, so it reads as painted onto the tree instead of floating in front of it
+            mat.SetFloat("_Surface", 0f);
+            mat.SetFloat("_AlphaClip", 1f);
+            mat.SetFloat("_Cutoff", 0.45f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.One);
+            mat.SetFloat("_DstBlend", (float)BlendMode.Zero);
+            mat.SetFloat("_ZWrite", 1f);
+            mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.EnableKeyword("_ALPHATEST_ON");
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
+            mat.SetOverrideTag("RenderType", "TransparentCutout");
+            EditorUtility.SetDirty(mat);
             return mat;
         }
 
