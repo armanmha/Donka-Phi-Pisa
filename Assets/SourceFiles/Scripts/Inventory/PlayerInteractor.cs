@@ -47,6 +47,8 @@ namespace DonkaPhiPisa.Inventory
         {
             // the arc + landing ring while aiming throwables that ask for it (TP roll)
             if (GetComponent<DonkaPhiPisa.Items.ThrowAimPreview>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.ThrowAimPreview>();
+            // left-click to tie a Pledge Rope you're holding, hold E to untie (see PledgeRope)
+            if (GetComponent<DonkaPhiPisa.Items.PlayerRopeTool>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.PlayerRopeTool>();
         }
 
         /// <summary>True while the local player is holding the throw key (charging a throw).</summary>
@@ -199,7 +201,8 @@ namespace DonkaPhiPisa.Inventory
             {
                 if (NumberKeyPressed(i))
                 {
-                    _inventory.CmdSelectSlot(i);
+                    // pressing the slot you're already holding puts it away (empty hands); it stays in the slot
+                    _inventory.CmdSelectSlot(_inventory.selectedSlot == i ? -1 : i);
                     return;
                 }
             }
@@ -208,7 +211,9 @@ namespace DonkaPhiPisa.Inventory
             if (Mathf.Abs(scroll) > 0.01f)
             {
                 int dir = scroll > 0 ? -1 : 1; // scroll up = previous slot
-                int next = (_inventory.selectedSlot + dir + slotCount) % slotCount;
+                int next = _inventory.selectedSlot < 0
+                    ? (dir > 0 ? 0 : slotCount - 1) // from empty hands: the first or last slot
+                    : (_inventory.selectedSlot + dir + slotCount) % slotCount;
                 _inventory.CmdSelectSlot(next);
             }
         }
@@ -250,6 +255,30 @@ namespace DonkaPhiPisa.Inventory
         }
 
         // ---------------- server ----------------
+
+        /// <summary>Tie the Pledge Rope you're holding to a teammate / object (target), or to a fixed point (target null).</summary>
+        [Command]
+        public void CmdRopeTie(NetworkIdentity target, Vector3 point) => DonkaPhiPisa.Items.PledgeRope.ServerTie(_inventory, target, point);
+
+        /// <summary>Untie the rope you're on that's closest to you; it goes back in your inventory.</summary>
+        /// <summary>Haul a rope you're tied to in (1), let it out (-1), or stop (0).</summary>
+        [Command]
+        public void CmdRopeReel(NetworkIdentity rope, sbyte direction)
+        {
+            if (rope != null && rope.TryGetComponent(out DonkaPhiPisa.Items.PledgeRope r))
+                r.ServerReel(GetComponentInParent<NetworkIdentity>(), direction);
+        }
+
+        /// <summary>Grab (on) or let go of a hanging rope to climb it. One climber per rope; the server decides.</summary>
+        [Command]
+        public void CmdRopeClimb(NetworkIdentity rope, bool on)
+        {
+            if (rope != null && rope.TryGetComponent(out DonkaPhiPisa.Items.PledgeRope r))
+                r.ServerSetClimber(GetComponentInParent<NetworkIdentity>(), on);
+        }
+
+        [Command]
+        public void CmdRopeUntie() => DonkaPhiPisa.Items.PledgeRope.ServerUntieNearest(GetComponentInParent<NetworkIdentity>());
 
         [Command]
         private void CmdInteract(NetworkIdentity target)

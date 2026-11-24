@@ -35,8 +35,7 @@ namespace DonkaPhiPisa.Health
         [Tooltip("Dropped where the player dies. Set up by Tools > Donka Phi Pisa > Revive.")]
         public RevivePaddle revivePaddlePrefab;
 
-        [Tooltip("If the whole team is dead, everyone comes back at a RevivePoint after this many seconds. " +
-                 "Placeholder until there's a game over screen.")]
+        [Tooltip("If the whole team is dead, everyone goes back to the main menu after this many seconds.")]
         public float teamWipeRestartDelay = 6f;
 
         [Tooltip("Scripts switched off while dead. Leave empty to use FirstPersonController " +
@@ -100,6 +99,7 @@ namespace DonkaPhiPisa.Health
             ServerPlayers.Remove(this);
             RevivePaddle.ServerDropAllCarriedBy(netIdentity);
             RevivePaddle.ServerDestroyPaddlesOwnedBy(netIdentity);
+            RevivePaddleItem.ServerRemoveAllOf(netIdentity);
         }
 
         public override void OnStartClient() => ClientPlayers.Add(this);
@@ -123,6 +123,37 @@ namespace DonkaPhiPisa.Health
             health = Mathf.Min(maxHealth, health + amount);
         }
 
+        /// <summary>
+        /// Kills the player instantly (used by KillZone, e.g. falling into the ravine).
+        /// If paddleSpawn is set, their paddle (and any paddle they were carrying) appears there
+        /// instead of where they died, so teammates can actually reach it.
+        /// </summary>
+        [Server]
+        public void Kill(Transform paddleSpawn = null)
+        {
+            if (isDead) return;
+
+            if (paddleSpawn != null)
+            {
+                // a paddle we were carrying goes to the spawn spot too, nudged so they don't overlap
+                Vector3 offset = paddleSpawn.right * 0.5f;
+                foreach (RevivePaddle carried in new List<RevivePaddle>(RevivePaddle.ServerPaddles))
+                    if (carried != null && carried.carrier == netIdentity)
+                    {
+                        carried.ServerPlaceAt(paddleSpawn.position + offset, paddleSpawn.eulerAngles.y);
+                        offset += paddleSpawn.right * 0.5f;
+                    }
+            }
+
+            _paddleSpawnOverride = paddleSpawn;
+            health = 0;
+            Die();
+            _paddleSpawnOverride = null;
+        }
+
+        // set by Kill() so DropPaddle() spawns the paddle somewhere other than where we died
+        private Transform _paddleSpawnOverride;
+
         [Server]
         private void Die()
         {
@@ -130,6 +161,8 @@ namespace DonkaPhiPisa.Health
 
             // a paddle we were carrying falls where we stand
             RevivePaddle.ServerDropAllCarriedBy(netIdentity);
+            if (TryGetComponent(out DonkaPhiPisa.Inventory.PlayerInventory inventory))
+                RevivePaddleItem.ServerSpillFrom(inventory, transform.position);
 
             if (autoRespawn)
             {
@@ -144,6 +177,10 @@ namespace DonkaPhiPisa.Health
         [Server]
         private void DropPaddle()
         {
+            // the paddle as a real item (picked up into the inventory, hung on the Paddle Tree)
+            Transform at = _paddleSpawnOverride != null ? _paddleSpawnOverride : transform;
+            if (RevivePaddleItem.ServerDrop(netIdentity, at.position, at.eulerAngles.y)) return;
+            // not set up yet: the old carried paddle
             if (revivePaddlePrefab == null)
             {
                 Debug.LogWarning("[PlayerHealth] No revive paddle prefab set (run Tools > Donka Phi Pisa > Revive), " +
@@ -153,35 +190,74 @@ namespace DonkaPhiPisa.Health
             }
 
             RevivePaddle paddle = Instantiate(revivePaddlePrefab);
-            paddle.ServerInit(netIdentity, transform.position + Vector3.up * 0.03f, Quaternion.Euler(90f, transform.eulerAngles.y, 0f));
+            Transform spot = _paddleSpawnOverride != null ? _paddleSpawnOverride : transform;
+            paddle.ServerInit(netIdentity, spot.position + Vector3.up * 0.03f, Quaternion.Euler(90f, spot.eulerAngles.y, 0f));
             NetworkServer.Spawn(paddle.gameObject);
         }
 
-        /// <summary>Nobody is left to carry paddles, so bring everyone back (placeholder for a game over screen).</summary>
+        // the map a team wipe is already restarting from (so two deaths in the same moment don't restart twice)
+        private static UnityEngine.SceneManagement.Scene _wipedScene;
+        private const float WipeFadeTime = 1.5f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _wipedScene = default;
+
+        /// <summary>
+        /// Nobody is left to carry paddles: the run is over. After a few seconds on the death screen everything fades
+        /// to black and the host ends the session, which sends everyone back to the main menu (like Leave Game).
+        /// (A proper "the whole team died" screen comes later.)
+        /// </summary>
         [Server]
         private IEnumerator RestartAfterTeamWipe()
         {
-            yield return new WaitForSeconds(teamWipeRestartDelay);
-            if (!AllDead(ServerPlayers)) yield break;
+            UnityEngine.SceneManagement.Scene here = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (_wipedScene == here) yield break;
+            _wipedScene = here;
+            Debug.Log("[PlayerHealth] The whole team is dead: back to the main menu.");
 
-            foreach (RevivePaddle paddle in new List<RevivePaddle>(RevivePaddle.ServerPaddles))
-                if (paddle != null) NetworkServer.Destroy(paddle.gameObject);
+            yield return new WaitForSeconds(Mathf.Max(0f, teamWipeRestartDelay - WipeFadeTime));
+            RpcTeamWipeFade();
+            yield return new WaitForSeconds(WipeFadeTime + 0.3f);
 
-            foreach (PlayerHealth player in new List<PlayerHealth>(ServerPlayers))
+            NetworkManager manager = NetworkManager.singleton;
+            if (manager == null || !NetworkServer.active) yield break;
+            // stopping the host disconnects everyone; every game goes to the offline scene (the main menu)
+            bool noMenuScene = string.IsNullOrEmpty(manager.offlineScene);
+            if (NetworkClient.isConnected) manager.StopHost();
+            else manager.StopServer();
+            if (noMenuScene) LoadMainMenuByHand(manager);
+        }
+
+        private const string MainMenuScene = "TitleScreen";
+
+        /// <summary>
+        /// Started from a map in the Editor (not from the title screen), the NetworkManager has no offline scene:
+        /// load the title screen ourselves, without this map's NetworkManager (the title screen has its own).
+        /// </summary>
+        private static void LoadMainMenuByHand(NetworkManager manager)
+        {
+            if (manager != null) Destroy(manager.gameObject);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(MainMenuScene);
+        }
+
+        private static void OnDisconnectedGoToMenu()
+        {
+            NetworkClient.OnDisconnectedEvent -= OnDisconnectedGoToMenu;
+            if (NetworkServer.active) return; // the host handles itself
+            LoadMainMenuByHand(NetworkManager.singleton);
+        }
+
+        [ClientRpc]
+        private void RpcTeamWipeFade()
+        {
+            ScreenFader.FadeOut(WipeFadeTime, fadeInOnNextScene: true);
+            Cursor.lockState = CursorLockMode.None; // the menu needs the mouse
+            Cursor.visible = true;
+            // a client whose NetworkManager has no offline scene (started from a map in the Editor) goes there by hand
+            if (!isServer && NetworkManager.singleton != null && string.IsNullOrEmpty(NetworkManager.singleton.offlineScene))
             {
-                if (player == null || !player.isDead) continue;
-
-                if (RevivePoint.All.Count > 0)
-                {
-                    RevivePoint.All[0].SpawnPose(out Vector3 position, out Quaternion rotation);
-                    player.ServerRevive(position, rotation, 1f);
-                }
-                else
-                {
-                    player.health = player.maxHealth;
-                    player.isDead = false;
-                    player.TargetRespawn();
-                }
+                NetworkClient.OnDisconnectedEvent -= OnDisconnectedGoToMenu;
+                NetworkClient.OnDisconnectedEvent += OnDisconnectedGoToMenu;
             }
         }
 

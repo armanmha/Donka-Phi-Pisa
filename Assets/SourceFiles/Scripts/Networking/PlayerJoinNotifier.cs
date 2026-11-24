@@ -8,22 +8,31 @@ namespace DonkaPhiPisa.Networking
     // Sent from the server to clients when a new player joins
     public struct PlayerJoinedMessage : NetworkMessage
     {
+        public string name;
+        public int playerCount;
+    }
+
+    // Sent from the server to everyone still in the game when a player leaves
+    public struct PlayerLeftMessage : NetworkMessage
+    {
+        public string name;
         public int playerCount;
     }
 
     /// <summary>
-    /// "A player joined! (3 in lobby)" for everyone already in the game when someone new joins (Moustafa's join
-    /// notification). It creates itself when the game starts and needs no setup in any scene, so it works with
+    /// "Aaron joined" / "Aaron left" notices (see LobbyNotificationHUD; names come from PlayerRoster) for everyone
+    /// else in the game (Moustafa's join notification). It creates itself when the game starts and needs no setup in any scene, so it works with
     /// whichever NetworkManager is running (the title screen's, or a level's when that scene is played directly)
     /// and survives Title Screen > Set Up Networking re-copying the NetworkManager.
     ///
     /// The server announces a player once their character has spawned, to every other ready player (the host
     /// included). It watches the connections instead of overriding NetworkManager.OnServerConnect, so it doesn't
-    /// need a NetworkManager subclass. Moving between levels doesn't announce anyone again.
+    /// need a NetworkManager subclass. Moving between levels doesn't announce anyone again. When a player who was
+    /// announced (or was there from the start) disconnects, everyone still in the game is told.
     /// </summary>
     public class PlayerJoinNotifier : MonoBehaviour
     {
-        private readonly HashSet<int> _announced = new HashSet<int>();
+        private readonly Dictionary<int, string> _announced = new Dictionary<int, string>(); // connection -> name
         private readonly List<int> _gone = new List<int>();
         private bool _serverHooked, _clientHooked;
         private LobbyNotificationHUD _hud;
@@ -31,7 +40,7 @@ namespace DonkaPhiPisa.Networking
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
-            if (FindFirstObjectByType<PlayerJoinNotifier>() != null) return;
+            if (FindAnyObjectByType<PlayerJoinNotifier>() != null) return;
             var go = new GameObject("Player Join Notifier");
             DontDestroyOnLoad(go);
             go.AddComponent<PlayerJoinNotifier>();
@@ -45,6 +54,7 @@ namespace DonkaPhiPisa.Networking
             if (NetworkClient.active && !_clientHooked)
             {
                 NetworkClient.ReplaceHandler<PlayerJoinedMessage>(OnPlayerJoinedMessage);
+                NetworkClient.ReplaceHandler<PlayerLeftMessage>(OnPlayerLeftMessage);
                 _clientHooked = true;
             }
             else if (!NetworkClient.active) _clientHooked = false;
@@ -59,7 +69,7 @@ namespace DonkaPhiPisa.Networking
             {
                 // whoever is already in when the server starts (the host) doesn't get announced
                 _announced.Clear();
-                foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values) _announced.Add(conn.connectionId);
+                foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values) _announced[conn.connectionId] = PlayerRoster.ServerNameOf(conn);
                 _serverHooked = true;
             }
             ServerAnnounceNewPlayers();
@@ -69,29 +79,49 @@ namespace DonkaPhiPisa.Networking
         {
             foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
             {
-                if (conn == null || conn.identity == null || _announced.Contains(conn.connectionId)) continue;
-                _announced.Add(conn.connectionId);
+                if (conn == null || conn.identity == null || _announced.ContainsKey(conn.connectionId)) continue;
+                string name = PlayerRoster.ServerNameOf(conn); // they send their name on connecting, well before spawning
+                _announced[conn.connectionId] = name;
 
                 int count = NetworkServer.connections.Count;
-                Debug.Log($"[Server] Player joined. ID: {conn.connectionId}, total: {count}");
-                var msg = new PlayerJoinedMessage { playerCount = count };
+                Debug.Log($"[Server] {name} joined. ID: {conn.connectionId}, total: {count}");
+                var msg = new PlayerJoinedMessage { name = name, playerCount = count };
 
                 // tell everyone except the player who just joined
                 foreach (NetworkConnectionToClient other in NetworkServer.connections.Values)
                     if (other != conn && other.isReady) other.Send(msg);
             }
 
-            // forget players who left, so the set doesn't grow forever
+            // players who left: tell everyone still here, and forget them so the set doesn't grow forever
             _gone.Clear();
-            foreach (int id in _announced)
+            foreach (int id in _announced.Keys)
                 if (!NetworkServer.connections.ContainsKey(id)) _gone.Add(id);
-            foreach (int id in _gone) _announced.Remove(id);
+            foreach (int id in _gone)
+            {
+                string name = _announced[id];
+                _announced.Remove(id);
+                int count = NetworkServer.connections.Count;
+                Debug.Log($"[Server] {name} left. ID: {id}, total: {count}");
+                var msg = new PlayerLeftMessage { name = name, playerCount = count };
+                foreach (NetworkConnectionToClient other in NetworkServer.connections.Values)
+                    if (other.isReady) other.Send(msg);
+            }
         }
 
         private void OnPlayerJoinedMessage(PlayerJoinedMessage msg)
         {
-            Debug.Log($"[Client] Join message received. Players: {msg.playerCount}");
-            _hud.ShowNotification($"A player joined! ({msg.playerCount} in lobby)");
+            Debug.Log($"[Client] {msg.name} joined. Players: {msg.playerCount}");
+            _hud.ShowNotification($"{OrFallback(msg.name)} joined", InLobby(msg.playerCount));
         }
+
+        private void OnPlayerLeftMessage(PlayerLeftMessage msg)
+        {
+            Debug.Log($"[Client] {msg.name} left. Players: {msg.playerCount}");
+            _hud.ShowNotification($"{OrFallback(msg.name)} left", InLobby(msg.playerCount));
+        }
+
+        public static string InLobby(int count) => $"{count} in lobby";
+
+        private static string OrFallback(string name) => string.IsNullOrEmpty(name) ? PlayerRoster.Fallback : name;
     }
 }

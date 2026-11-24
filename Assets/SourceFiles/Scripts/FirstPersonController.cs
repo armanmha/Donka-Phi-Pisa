@@ -134,6 +134,9 @@ namespace StarterAssets
         private float _speed;
         private float _animationBlend;
         private float _verticalVelocity;
+
+        /// <summary>Up/down speed (m/s, negative = falling). E.g. the Pledge Rope stops a fall from building up while you hang from it.</summary>
+        public float VerticalVelocity { get => _verticalVelocity; set => _verticalVelocity = value; }
         private float _terminalVelocity = 53.0f;
 
         // timeout deltatime

@@ -165,6 +165,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.UI.LobbyNotificationHUD
   displaySeconds: 3
+  fadeInSeconds: 0.35
+  fadeOutSeconds: 0.8
+  opacity: 0.8
 --- !u!1 &4635943162753486610
 GameObject:
   m_ObjectHideFlags: 0
@@ -400,6 +403,8 @@ GameObject:
   - component: {fileID: 2038134041561243002}
   - component: {fileID: 8899879264418067042}
   - component: {fileID: 32416049392059413}
+  - component: {fileID: 4394263693621373102}
+  - component: {fileID: 8909077214371003009}
   m_Layer: 8
   m_Name: Robot
   m_TagString: Player
@@ -959,7 +964,11 @@ MonoBehaviour:
   charge: 1
   isCharging: 0
   chargingAt: {fileID: 0}
+  swappedBattery: 0
+  unlocked: 1
+  chargeWhenUnlocked: 0.5
   gaugeSize: 116
+  tapTime: 0.25
 --- !u!114 &4941189995620029513
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1093,7 +1102,6 @@ MonoBehaviour:
   speedMultiplier: 0.55
   stepLength: 0.4
   pullUpTime: 2.5
-  pullUpKey: 1
   pullUpSound: {fileID: 8300000, guid: fa19a4659012f44e4a9bcf3c5b394352, type: 3}
 --- !u!114 &5533572783014108158
 MonoBehaviour:
@@ -1150,7 +1158,6 @@ MonoBehaviour:
   mustDrink: 0
   drinkItemId: fermented_donkey_juice
   fallbackDrinkTime: 1.5
-  drinkKey: 20
 --- !u!114 &2038134041561243002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1211,6 +1218,61 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cfdb301b54dc24c7487cd235869afa13, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Characters.RagdollOnDeath
+--- !u!114 &4394263693621373102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d94cd6f53c62c4cc387cf41d1a0d2eb1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Health.DeathCam
+  style: 0
+  pullOutTime: 2
+  orbitSpeed: 15
+  eagleHeight: 9
+  orbitDistance: 4
+  orbitHeight: 1.8
+  startFov: 60
+  endFov: 45
+  spotlight: 1
+  lightColor: {r: 0.75, g: 0.82, b: 1, a: 1}
+  lightIntensity: 3
+  lightAngle: 35
+  lightExtraRange: 6
+  thinFog: 1
+  fogMultiplier: 0.4
+  priority: 1003
+--- !u!114 &8909077214371003009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5633379113638269974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91d2451e39332134d8845f59360bd443, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Flashlight.FlashlightHandIK
+  holdOffset: {x: 0.15, y: -0.07, z: 0.17}
+  pitchFollow: 0.5
+  elbowDirection: {x: 0.12, y: -1, z: 0.2}
+  showDebug: 1
+  handRoll: 0
+  followSpeed: 16
+  gripAlongPalm: 0.9
+  gripDepth: 0.035
+  gripSlide: 0
+  reverseGrip: 1
+  handleRadius: 0.017
+  fingerThickness: 0.009
+  maxFingerBend: 100
+  maxThumbBend: 80
+  fingerSmoothing: 12
 --- !u!1 &5744773588333972899
 GameObject:
   m_ObjectHideFlags: 0
