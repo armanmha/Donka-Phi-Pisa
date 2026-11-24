@@ -22,6 +22,10 @@ namespace DonkaPhiPisa.Levels
         [Tooltip("Scene loaded once every living player is inside. Must be in File > Build Profiles' scene list.")]
         public string nextScene = "Camp";
 
+        [Tooltip("If not empty, one of these is picked at random instead of Next Scene. " +
+                 "Each must be in File > Build Profiles' scene list.")]
+        public string[] randomNextScenes;
+
         [Tooltip("Seconds to fade to black, then how long it stays black before the level loads.")]
         public float fadeTime = 1.5f;
         public float holdBlack = 0.75f;
@@ -67,7 +71,15 @@ namespace DonkaPhiPisa.Levels
         {
             RpcFadeOut(fadeTime);
             yield return new WaitForSeconds(fadeTime + holdBlack);
-            NetworkManager.singleton.ServerChangeScene(nextScene);
+            NetworkManager.singleton.ServerChangeScene(PickScene());
+        }
+
+        // decided on the server only, so every player is sent to the same scene
+        [Server]
+        private string PickScene()
+        {
+            if (randomNextScenes == null || randomNextScenes.Length == 0) return nextScene;
+            return randomNextScenes[Random.Range(0, randomNextScenes.Length)];
         }
 
         [ClientRpc]
