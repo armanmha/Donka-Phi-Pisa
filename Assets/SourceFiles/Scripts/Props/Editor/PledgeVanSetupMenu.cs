@@ -20,7 +20,8 @@ namespace DonkaPhiPisa.Props.EditorTools
     /// black rub molding, dark tinted passenger windows, ΔΦΠ spray-painted on the left side and on the sliding door.
     /// Chrome bumpers, rectangular headlights, a chrome grille, steel wheels with lug nuts, roof rails, big van mirrors,
     /// tall tail lights, an exhaust and a frame underneath. The cab can be seen into through the windshield and front
-    /// side glass: two hooded brothers sit perfectly still in the front seats.
+    /// side glass: two hooded brothers sit perfectly still in the front seats. It has a raised roof, and behind the
+    /// sliding door a real passenger area you step up into: to leave, the whole team gets inside.
     /// Its headlights, tail lights and a dim red dash light only come on when it arrives (PledgeVan).
     /// </summary>
     public static class PledgeVanSetupMenu
@@ -34,10 +35,11 @@ namespace DonkaPhiPisa.Props.EditorTools
         private const string MaterialFolder = Folder + "/Materials";
 
         // the van, in its own space: +Z is the front, +X the right (sliding door) side, y = 0 the ground
-        private const float HalfW = 1.0f, Bottom = 0.42f, Roof = 2.12f, Rear = -2.95f, Nose = 2.72f, CabBack = 0.55f, Belt = 1.32f;
+        private const float HalfW = 1.0f, Bottom = 0.42f, Roof = 2.62f, Rear = -2.95f, Nose = 2.72f, CabBack = 0.55f, Belt = 1.32f;
         private const float WheelY = 0.38f, ArchR = 0.47f, FrontAxle = 1.92f, RearAxle = -1.85f, WheelX = 0.86f;
         private const float ShieldTopZ = 1.0f, ShieldTopY = 2.07f, ShieldBotZ = 1.78f, ShieldBotY = 1.33f;
-        private const float DoorZ0 = -1.16f, DoorZ1 = -0.04f, DoorY0 = 0.5f, DoorY1 = 1.92f;
+        private const float DoorZ0 = -1.16f, DoorZ1 = -0.04f, DoorY0 = 0.45f, DoorY1 = 2.36f;
+        private const float FloorY = 0.48f, WindowCap = 1.95f; // passenger floor; side windows stop here (the raised roof is solid above)
         private const float TexMetres = 3f; // the paint texture covers 3 x 3 m; on the sides v = height above the ground / 3 m
 
         // body shell submeshes
@@ -82,6 +84,9 @@ namespace DonkaPhiPisa.Props.EditorTools
                     BuildWheels(root.transform, m);
                     BuildUnderside(root.transform, m);
                     BuildCab(root.transform, m, onWhenArrived);
+                    BuildPassengerArea(root.transform, m, onWhenArrived);
+                    van.zoneCentre = ZoneCentre;
+                    van.zoneSize = ZoneSize;
                     van.onWhenArrived = onWhenArrived.ToArray();
                     BuildColliders(root.transform);
 
@@ -109,8 +114,9 @@ namespace DonkaPhiPisa.Props.EditorTools
         /// <summary>Roof line along the van: flat roof, rounded into a raked windshield, a short sloping hood.</summary>
         private static float RawTop(float z)
         {
-            if (z <= 0.9f) return Roof;
-            if (z <= ShieldTopZ) return Mathf.Lerp(Roof, ShieldTopY, (z - 0.9f) / (ShieldTopZ - 0.9f));
+            // a raised fiberglass roof (so you can stand up inside), sloping down at the front into the windshield
+            if (z <= 0.45f) return Roof;
+            if (z <= ShieldTopZ) return Mathf.Lerp(Roof, ShieldTopY, (z - 0.45f) / (ShieldTopZ - 0.45f));
             if (z <= ShieldBotZ) return Mathf.Lerp(ShieldTopY, ShieldBotY, (z - ShieldTopZ) / (ShieldBotZ - ShieldTopZ));
             if (z <= 2.5f) return Mathf.Lerp(ShieldBotY, 1.21f, (z - ShieldBotZ) / (2.5f - ShieldBotZ));
             return Mathf.Lerp(1.21f, 1.14f, (z - 2.5f) / (Nose - 2.5f));
@@ -146,7 +152,7 @@ namespace DonkaPhiPisa.Props.EditorTools
 
         private static float WindshieldZ(float y) => ShieldTopZ + (ShieldTopY - y) * (ShieldBotZ - ShieldTopZ) / (ShieldTopY - ShieldBotY);
 
-        private static float WindowTop(float z) => TopAt(z) - CornerAt(z) - 0.035f;
+        private static float WindowTop(float z) => Mathf.Min(WindowCap, TopAt(z) - CornerAt(z) - 0.035f);
 
         /// <summary>Rounds off the front and back ends of the shell.</summary>
         private static float EndInset(float z)
@@ -156,8 +162,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         }
 
         private static readonly float[] SideYs =
-            { 0.44f, 0.52f, 0.62f, 0.71f, 0.76f, 0.79f, 0.81f, 0.84f, 0.92f, 1.02f, 1.12f, 1.22f, 1.28f, 1.31f, 1.33f, 1.36f, 1.42f, 1.55f, 1.68f, 1.81f, 1.92f, 99f };
-        private const int HalfCount = 4 + 2 + 22 + 4 + 4;
+            { 0.44f, 0.52f, 0.62f, 0.71f, 0.76f, 0.79f, 0.81f, 0.84f, 0.92f, 1.02f, 1.12f, 1.22f, 1.28f, 1.31f, 1.33f, 1.36f, 1.42f, 1.55f, 1.68f, 1.81f, 1.92f, 2.0f, 2.2f, 99f };
+        private const int HalfCount = 4 + 2 + 24 + 4 + 4;
         private const int RingCount = HalfCount * 2 - 2;
 
         /// <summary>One cross-section of the body at z: right half from the bottom centre up to the roof centre, then mirrored.</summary>
@@ -290,9 +296,10 @@ namespace DonkaPhiPisa.Props.EditorTools
                 int region = Region(new Vector3(mid.x, mid.y, (zs[k] + zs[k + 1]) * 0.5f), tag);
                 Vector3 centroid = (verts[a] + verts[b] + verts[c] + verts[d]) * 0.25f;
                 var outward = new Vector3(centroid.x, centroid.y - (centres[k] + centres[k + 1]) * 0.5f, 0f);
+                if (region == SubDoorway) continue; // the open doorway: a real hole you can step through
                 if (lining)
                 {
-                    if (region == SubCabGlass) continue;
+                    if (region == SubCabGlass || region == SubDarkGlass) continue; // see out through the windows
                     Quad(subs[0], verts, a, b, c, d, -outward);
                 }
                 else Quad(subs[region], verts, a, b, c, d, outward);
@@ -479,14 +486,14 @@ namespace DonkaPhiPisa.Props.EditorTools
 
         private static Transform BuildSlidingDoor(Transform root, Mats m)
         {
-            var origin = new Vector3(HalfW, 1.2f, -0.6f);
+            var origin = new Vector3(HalfW, (DoorY0 + DoorY1) * 0.5f, (DoorZ0 + DoorZ1) * 0.5f);
             var door = new GameObject("SlidingDoor").transform;
             door.SetParent(root, false);
             door.localPosition = origin;
             int DoorRegion(float z, float y)
             {
                 const float g = 0.03f;
-                float z0 = DoorZ0 + 0.08f, z1 = DoorZ1 - 0.08f, y0 = Belt + 0.07f, y1 = DoorY1 - 0.07f;
+                float z0 = DoorZ0 + 0.08f, z1 = DoorZ1 - 0.08f, y0 = Belt + 0.07f, y1 = WindowCap;
                 if (y > y0 && y < y1 && z > z0 && z < z1) return 1;
                 if (y > y0 - g && y < y1 + g && z > z0 - g && z < z1 + g) return 2;
                 return 0;
@@ -499,6 +506,9 @@ namespace DonkaPhiPisa.Props.EditorTools
             Part(door, "Spray", SidePatch("Van_DoorSpray", 1, DoorZ0 + 0.06f, DoorZ1 - 0.06f, 0.54f, 0.91f, 0.031f, -1f, origin, true), m.Spray, Vector3.zero, shadows: false);
             Part(door, "Handle", Box("Van_DoorHandle", new Vector3(0.03f, 0.04f, 0.16f), 0.01f, new Vector3Int(1, 1, 2), 0f), m.Chrome,
                 OnSide(1, DoorZ1 - 0.16f, 1.26f, 0.04f) - origin);
+            var col = door.gameObject.AddComponent<BoxCollider>(); // shut, it keeps everyone out
+            col.center = new Vector3(0.0f, 0f, 0f);
+            col.size = new Vector3(0.06f, DoorY1 - DoorY0, DoorZ1 - DoorZ0);
             return door;
         }
 
@@ -588,7 +598,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             Part(rear, "Seam", Box("Van_RearSeam", new Vector3(0.012f, 1.52f, 0.006f), 0.003f, new Vector3Int(1, 4, 1), 0f), m.Trim,
                 new Vector3(0f, 1.27f, face - 0.003f), shadows: false);
             Part(rear, "BrakeLight", Box("Van_ThirdBrake", new Vector3(0.32f, 0.05f, 0.02f), 0.01f, new Vector3Int(2, 1, 1), 0f), m.TailOff,
-                new Vector3(0f, 2.0f, face - 0.008f), shadows: false);
+                new Vector3(0f, Roof - 0.12f, face - 0.008f), shadows: false);
 
             // tall tail lights in the rear corners
             Mesh tail = Box("Van_Taillight", new Vector3(0.12f, 0.5f, 0.03f), 0.015f, new Vector3Int(1, 3, 1), 0f);
@@ -673,9 +683,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         {
             var cab = new GameObject("Cab").transform;
             cab.SetParent(root, false);
-            Part(cab, "Lining", BodyShell("Van_CabLining", CabBack - 0.02f, 1.88f, 0.03f, true), m.Interior, Vector3.zero, shadows: false);
-            Part(cab, "BackWall", Box("Van_CabBackWall", new Vector3(1.92f, 1.62f, 0.03f), 0.01f, new Vector3Int(4, 3, 1), 0f), m.Interior,
-                new Vector3(0f, 1.26f, CabBack), shadows: false);
+            Part(cab, "BackWall", Box("Van_CabBackWall", new Vector3(1.92f, Roof - 0.5f, 0.04f), 0.01f, new Vector3Int(4, 4, 1), 0f), m.Interior,
+                new Vector3(0f, (0.45f + Roof - 0.05f) * 0.5f, CabBack));
             Part(cab, "Dash", Box("Van_Dash", new Vector3(1.88f, 0.42f, 0.5f), 0.06f, new Vector3Int(6, 2, 2), 0f), m.Interior,
                 new Vector3(0f, 1.1f, 1.62f));
             Part(cab, "DashTop", Box("Van_DashTop", new Vector3(1.84f, 0.05f, 0.36f), 0.02f, new Vector3Int(6, 1, 2), 0f), m.Trim,
@@ -744,18 +753,84 @@ namespace DonkaPhiPisa.Props.EditorTools
             onWhenArrived.Add(dash);
         }
 
+        // where the team has to be to leave: inside, behind the sliding door (PledgeVan.zoneCentre / zoneSize)
+        private static readonly Vector3 ZoneCentre = new Vector3(0f, FloorY + 0.95f, (Rear + 0.1f + CabBack) * 0.5f);
+        private static readonly Vector3 ZoneSize = new Vector3(1.8f, 1.9f, CabBack - Rear - 0.1f);
+
+        /// <summary>Behind the sliding door: a floor to stand on, a step up, a bench at the back, a dome light.</summary>
+        private static void BuildPassengerArea(Transform root, Mats m, List<GameObject> onWhenArrived)
+        {
+            var area = new GameObject("PassengerArea").transform;
+            area.SetParent(root, false);
+            // the inside of the whole van (cab and back), open at the windows and the doorway
+            Part(area, "Lining", BodyShell("Van_Lining", Rear + 0.07f, 1.88f, 0.03f, true), m.Interior, Vector3.zero, shadows: false);
+            float len = CabBack - Rear - 0.1f, mid = (Rear + 0.08f + CabBack) * 0.5f;
+            Part(area, "Floor", Box("Van_Floor", new Vector3(1.9f, 0.06f, len), 0.01f, new Vector3Int(4, 1, 8), 0f), m.Rubber,
+                new Vector3(0f, FloorY - 0.03f, mid));
+            Part(area, "RearWall", Box("Van_InnerRearWall", new Vector3(1.86f, Roof - 0.6f, 0.03f), 0.01f, new Vector3Int(4, 4, 1), 0f), m.Interior,
+                new Vector3(0f, (FloorY + Roof - 0.1f) * 0.5f, Rear + 0.08f), shadows: false);
+            // door jambs, so the opening has thickness
+            Part(area, "JambBack", SidePatch("Van_JambBack", 1, DoorZ0 - 0.04f, DoorZ0, DoorY0, DoorY1, -0.002f, -0.045f, Vector3.zero, false), m.Trim, Vector3.zero);
+            Part(area, "JambFront", SidePatch("Van_JambFront", 1, DoorZ1, DoorZ1 + 0.04f, DoorY0, DoorY1, -0.002f, -0.045f, Vector3.zero, false), m.Trim, Vector3.zero);
+            Part(area, "JambTop", SidePatch("Van_JambTop", 1, DoorZ0 - 0.04f, DoorZ1 + 0.04f, DoorY1, DoorY1 + 0.04f, -0.002f, -0.045f, Vector3.zero, false), m.Trim, Vector3.zero);
+            // a step plate at the doorway (an invisible ramp under it makes the step up easy)
+            Part(area, "Step", Box("Van_DoorStep", new Vector3(0.32f, 0.04f, DoorZ1 - DoorZ0), 0.01f, new Vector3Int(1, 1, 6), 0f), m.Chrome,
+                new Vector3(HalfW + 0.12f, 0.27f, (DoorZ0 + DoorZ1) * 0.5f));
+            // a bench seat across the back
+            float benchZ = Rear + 0.45f;
+            Part(area, "BenchSeat", Box("Van_BenchSeat", new Vector3(1.8f, 0.14f, 0.5f), 0.05f, new Vector3Int(6, 1, 2), 0f), m.Seat,
+                new Vector3(0f, FloorY + 0.4f, benchZ + 0.1f));
+            Part(area, "BenchBack", Box("Van_BenchBack", new Vector3(1.8f, 0.7f, 0.13f), 0.05f, new Vector3Int(6, 3, 1), 0f), m.Seat,
+                new Vector3(0f, FloorY + 0.82f, benchZ - 0.17f), Quaternion.Euler(-8f, 0f, 0f));
+            foreach (int side in new[] { -1, 1 })
+                Part(area, "BenchLeg", Box("Van_BenchLeg", new Vector3(0.05f, 0.33f, 0.4f), 0.01f, new Vector3Int(1, 1, 1), 0f), m.Trim,
+                    new Vector3(side * 0.8f, FloorY + 0.165f, benchZ + 0.1f));
+            // a weak dome light, on when it arrives
+            Part(area, "DomeLens", Box("Van_DomeLens", new Vector3(0.3f, 0.03f, 0.15f), 0.01f, new Vector3Int(2, 1, 1), 0f), m.LensOff,
+                new Vector3(0f, Roof - 0.05f, -1.2f), shadows: false);
+            var dome = new GameObject("DomeLight");
+            dome.transform.SetParent(area, false);
+            dome.transform.localPosition = new Vector3(0f, Roof - 0.2f, -1.2f);
+            Light dl = dome.AddComponent<Light>();
+            dl.type = LightType.Point;
+            dl.range = 4f;
+            dl.intensity = 1.2f;
+            dl.color = new Color(1f, 0.78f, 0.5f);
+            dl.shadows = LightShadows.None;
+            onWhenArrived.Add(dome);
+        }
+
         private static void BuildColliders(Transform root)
         {
-            void Box(string name, Vector3 centre, Vector3 size)
+            void Box(string name, Vector3 centre, Vector3 size, Quaternion? rot = null)
             {
                 var go = new GameObject(name);
                 go.transform.SetParent(root, false);
                 go.transform.localPosition = centre;
+                go.transform.localRotation = rot ?? Quaternion.identity;
                 go.AddComponent<BoxCollider>().size = size;
             }
-            Box("Collider_Body", new Vector3(0f, (Bottom + Roof) * 0.5f, (Rear + ShieldTopZ) * 0.5f), new Vector3(HalfW * 2f, Roof - Bottom, ShieldTopZ - Rear));
+            const float wall = 0.1f;
+            float backZ = Rear + 0.08f;
+            // the passenger area is hollow: floor, roof, walls, with the doorway left open (the door has its own collider)
+            Box("Collider_Floor", new Vector3(0f, (Bottom + FloorY) * 0.5f, (Rear + CabBack) * 0.5f), new Vector3(HalfW * 2f, FloorY - Bottom, CabBack - Rear));
+            Box("Collider_Roof", new Vector3(0f, Roof - wall * 0.5f, (Rear + CabBack) * 0.5f), new Vector3(HalfW * 2f, wall, CabBack - Rear));
+            Box("Collider_Back", new Vector3(0f, (Bottom + Roof) * 0.5f, Rear + wall * 0.5f), new Vector3(HalfW * 2f, Roof - Bottom, wall));
+            Box("Collider_Left", new Vector3(-HalfW + wall * 0.5f, (Bottom + Roof) * 0.5f, (Rear + CabBack) * 0.5f), new Vector3(wall, Roof - Bottom, CabBack - Rear));
+            Box("Collider_RightRear", new Vector3(HalfW - wall * 0.5f, (Bottom + Roof) * 0.5f, (Rear + DoorZ0) * 0.5f), new Vector3(wall, Roof - Bottom, DoorZ0 - Rear));
+            Box("Collider_RightFront", new Vector3(HalfW - wall * 0.5f, (Bottom + Roof) * 0.5f, (DoorZ1 + CabBack) * 0.5f), new Vector3(wall, Roof - Bottom, CabBack - DoorZ1));
+            Box("Collider_AboveDoor", new Vector3(HalfW - wall * 0.5f, (DoorY1 + Roof) * 0.5f, (DoorZ0 + DoorZ1) * 0.5f), new Vector3(wall, Roof - DoorY1, DoorZ1 - DoorZ0));
+            Box("Collider_Bench", new Vector3(0f, FloorY + 0.45f, backZ + 0.3f), new Vector3(1.8f, 0.9f, 0.55f));
+            // the cab and the front are solid
+            Box("Collider_Cab", new Vector3(0f, (Bottom + Roof) * 0.5f, (CabBack + ShieldTopZ) * 0.5f), new Vector3(HalfW * 2f, Roof - Bottom, ShieldTopZ - CabBack));
             Box("Collider_Front", new Vector3(0f, (Bottom + 1.4f) * 0.5f, (ShieldTopZ + Nose) * 0.5f), new Vector3(HalfW * 2f, 1.4f - Bottom, Nose - ShieldTopZ));
             Box("Collider_Under", new Vector3(0f, Bottom * 0.5f, (Rear + Nose) * 0.5f), new Vector3(HalfW * 2f - 0.2f, Bottom, Nose - Rear)); // no crawling under it
+            // an invisible ramp from the ground up to the doorway floor (a 0.5 m step is too high to walk up)
+            float run = 1.0f, rise = FloorY + 0.12f;
+            float ang = Mathf.Atan2(rise, run) * Mathf.Rad2Deg;
+            float rampLen = Mathf.Sqrt(run * run + rise * rise);
+            Box("Collider_DoorRamp", new Vector3(HalfW + run * 0.5f, FloorY - rise * 0.5f - 0.05f, (DoorZ0 + DoorZ1) * 0.5f),
+                new Vector3(rampLen, 0.1f, DoorZ1 - DoorZ0 - 0.02f), Quaternion.Euler(0f, 0f, -ang)); // high end at the van
         }
 
         // =====================================================================

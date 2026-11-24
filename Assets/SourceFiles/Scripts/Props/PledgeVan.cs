@@ -13,7 +13,7 @@ namespace DonkaPhiPisa.Props
     /// (PledgeVanSpawner), dark and silent, door shut. When the night's work is done (the altar's ritual ends, or
     /// every required objective is finished) it "arrives": headlights snap on, the horn honks, the engine idles,
     /// a dim red dash light shows the two hooded brothers up front, and the sliding door rolls open.
-    /// Once every living player stands at the open door, it slams shut, the screen fades, and the next map loads.
+    /// Once every living player has climbed inside, it slams shut, the screen fades, and the next map loads.
     /// </summary>
     public class PledgeVan : NetworkBehaviour
     {
@@ -23,8 +23,8 @@ namespace DonkaPhiPisa.Props
         public Transform slidingDoor;
         [Tooltip("How far back the door slides, in metres (local -Z).")]
         public float doorTravel = 1.15f;
-        [Tooltip("The area beside the open door where the team gathers to leave (local to the van).")]
-        public Vector3 zoneCentre = new Vector3(2f, 1f, -0.6f), zoneSize = new Vector3(2f, 2f, 2.4f);
+        [Tooltip("The area inside the van, behind the sliding door, where the whole team has to be to leave (local to the van).")]
+        public Vector3 zoneCentre = new Vector3(0f, 1.43f, -1.2f), zoneSize = new Vector3(1.8f, 1.9f, 3.4f);
         [Tooltip("Objects switched on when it arrives (headlights, their glow, the dash light).")]
         public GameObject[] onWhenArrived = new GameObject[0];
         public float fadeTime = 1.5f, holdBlack = 0.75f;

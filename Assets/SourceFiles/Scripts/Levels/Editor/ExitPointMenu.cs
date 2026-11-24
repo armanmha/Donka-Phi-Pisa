@@ -92,7 +92,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                         float nearestTree = 20f;
                         foreach (Vector3 tr in trees) nearestTree = Mathf.Min(nearestTree, Flat(tr, p));
                         if (nearestTree < 4.5f) continue;
-                        foreach (Collider c in Physics.OverlapBox(p + Vector3.up * 1.2f + right * 0.6f, new Vector3(2.4f, 1f, 3.4f), rot, ~0, QueryTriggerInteraction.Ignore))
+                        foreach (Collider c in Physics.OverlapBox(p + Vector3.up * 1.5f + right * 0.6f, new Vector3(2.4f, 1.3f, 3.4f), rot, ~0, QueryTriggerInteraction.Ignore))
                             if (!(c is TerrainCollider) && !boundary.WallColliders.Contains(c)) { ok = false; break; }
                         if (!ok) continue;
                         if (water.InWater(p, MinWater, Ground)) continue;
