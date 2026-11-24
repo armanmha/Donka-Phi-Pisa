@@ -219,20 +219,28 @@ namespace DonkaPhiPisa.Objectives
             GUIStyle valueStyle = HudTheme.Body(19f, TextAnchor.MiddleRight);
             GUIStyle tagStyle = HudTheme.Body(14f, TextAnchor.MiddleRight);
 
+            float titleW = right - valueW - gap - (r.x + pad);
             foreach (ObjectiveState o in _tracker.objectives)
             {
+                // a long order wraps onto more lines instead of running out of the box
+                List<string> lines = TitleLines(o, titleStyle, titleW);
+                float rowFull = RowHeight(lines.Count, s);
                 Rect valueRect = new Rect(right - valueW, y, valueW, rowH);
-                Rect titleRect = new Rect(r.x + pad, y, valueRect.x - gap - (r.x + pad), rowH);
-                string title = o.optional ? "Optional: " + o.title : o.title;
+                Rect titleRect = new Rect(r.x + pad, y, titleW, rowH);
+                string title = lines[0];
 
                 if (o.done)
                 {
                     Color faded = WithAlpha(bone, 0.32f);
-                    HudTheme.Text(titleRect, title, titleStyle, faded);
                     HudTheme.Text(valueRect, "done", valueStyle, faded);
-                    float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
-                    // the line through it is dark green (a bit thicker so the colour reads)
-                    HudTheme.Fill(new Rect(titleRect.xMax - tw, y + rowH * 0.52f - s, tw, Mathf.Max(2f, 2.5f * s)), DoneLine);
+                    for (int li = 0; li < lines.Count; li++)
+                    {
+                        Rect lr = LineRect(titleRect, li, lines.Count, s);
+                        HudTheme.Text(lr, lines[li], titleStyle, faded);
+                        float tw = Mathf.Min(HudTheme.Width(lines[li], titleStyle), titleRect.width);
+                        // the line through it is dark green (a bit thicker so the colour reads)
+                        HudTheme.Fill(new Rect(titleRect.xMax - tw, lr.y + lr.height * 0.52f - s, tw, Mathf.Max(2f, 2.5f * s)), DoneLine);
+                    }
                 }
                 else
                 {
@@ -246,14 +254,19 @@ namespace DonkaPhiPisa.Objectives
                         Color halo = WithAlpha(bone, 0.18f * glow);
                         float o2 = 1.5f * s;
                         foreach (Vector2 d in new[] { new Vector2(o2, 0), new Vector2(-o2, 0), new Vector2(0, o2), new Vector2(0, -o2) })
-                            HudTheme.Text(new Rect(titleRect.x + d.x, titleRect.y + d.y, titleRect.width, titleRect.height), title, titleStyle, halo);
+                            for (int li = 0; li < lines.Count; li++)
+                            {
+                                Rect lr = LineRect(titleRect, li, lines.Count, s);
+                                HudTheme.Text(new Rect(lr.x + d.x, lr.y + d.y, lr.width, lr.height), lines[li], titleStyle, halo);
+                            }
                         float tw = Mathf.Min(HudTheme.Width(title, titleStyle), titleRect.width);
                         HudTheme.Text(new Rect(titleRect.xMax - tw - 70f * s, y, 60f * s, rowH), "NEW", tagStyle, WithAlpha(bone, 0.55f * glow + 0.1f));
                     }
-                    HudTheme.Text(titleRect, title, titleStyle, titleColor);
+                    for (int li = 0; li < lines.Count; li++)
+                        HudTheme.Text(LineRect(titleRect, li, lines.Count, s), lines[li], titleStyle, titleColor);
                     HudTheme.Text(valueRect, ValueText(o, me), valueStyle, WithAlpha(bone, 0.5f));
                 }
-                y += rowH;
+                y += rowFull;
             }
 
             // rule + whether you can leave
@@ -261,7 +274,7 @@ namespace DonkaPhiPisa.Objectives
             HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
             y += 10f * s;
             if (!showLeaveLine) return;
-            bool canLeave = _tracker.AllMainDone;
+            bool canLeave = _tracker.ReadyToLeave;
             HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
                 HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
         }
@@ -341,12 +354,43 @@ namespace DonkaPhiPisa.Objectives
                 string title = o.optional ? "Optional: " + o.title : o.title;
                 widest = Mathf.Max(widest, HudTheme.Width(title, titleStyle));
             }
-            float needed = pad + widest + 6f * s + gap + valueW + pad;
+            float needed = pad + widest + 6f * s + gap + valueW + pad; // long ones wrap instead (see TitleLines)
             return Mathf.Clamp(needed, panelWidth * s, Mathf.Max(panelWidth * s, Screen.width * maxWidthFraction));
         }
 
-        private float ListHeight(float s) =>
-            18f * s + 30f * s + _tracker.objectives.Count * 30f * s + 16f * s + 26f * s + 18f * s;
+        private float ListHeight(float s)
+        {
+            float pad = 18f * s, valueW = 74f * s, gap = 18f * s;
+            float titleW = PanelWidth(s) - pad - valueW - gap - pad;
+            GUIStyle titleStyle = HudTheme.Body(22f, TextAnchor.MiddleRight);
+            float rows = 0f;
+            foreach (ObjectiveState o in _tracker.objectives) rows += RowHeight(TitleLines(o, titleStyle, titleW).Count, s);
+            return 18f * s + 30f * s + rows + 16f * s + 26f * s + 18f * s;
+        }
+
+        private static float LineHeight(float s) => 25f * s;
+        private static float RowHeight(int lines, float s) => lines <= 1 ? 30f * s : lines * LineHeight(s) + 6f * s;
+
+        /// <summary>Where line <paramref name="i"/> of a wrapped title goes (a one-line title fills the row as before).</summary>
+        private static Rect LineRect(Rect row, int i, int count, float s) =>
+            count <= 1 ? row : new Rect(row.x, row.y + 3f * s + i * LineHeight(s), row.width, LineHeight(s));
+
+        /// <summary>An order's title split into lines that fit <paramref name="width"/> (breaking between words).</summary>
+        private static List<string> TitleLines(ObjectiveState o, GUIStyle style, float width)
+        {
+            string title = o.optional ? "Optional: " + o.title : o.title;
+            var lines = new List<string>();
+            if (string.IsNullOrEmpty(title) || width <= 0f || HudTheme.Width(title, style) <= width) { lines.Add(title ?? ""); return lines; }
+            string line = "";
+            foreach (string word in title.Split(' '))
+            {
+                string attempt = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && HudTheme.Width(attempt, style) > width) { lines.Add(line); line = word; }
+                else line = attempt;
+            }
+            if (line.Length > 0) lines.Add(line);
+            return lines;
+        }
 
         private void OnDisable() => LocalPanelBottom = -1f;
 

@@ -118,6 +118,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             if (i < 0 || i >= 8 || IsCandleLit(i)) return;
             candlesLit = (byte)(candlesLit | (1 << i));
+            PaddlePieceSpawner.ServerSetCandlesLit(LitCount);
+            if (CandleCount > 0 && LitCount >= CandleCount) PaddlePieceSpawner.ServerCompleteStep(PaddlePieceSpawner.CandlesStepId);
             ServerCheckRitual();
         }
 
@@ -132,7 +134,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (!player.TryGetComponent(out PlayerInventory inventory)) return;
             if (!inventory.TryRemoveFromSlot(inventory.selectedSlot, 1)) return;
             piecesPlaced = (byte)(piecesPlaced | (1 << part));
-            if (paddleWhole) Debug.Log("[OldPaddle] The paddle is whole: the candles can be lit.");
+            if (paddleWhole)
+            {
+                Debug.Log("[OldPaddle] The paddle is whole: the candles can be lit.");
+                PaddlePieceSpawner.ServerCompleteStep(PaddlePieceSpawner.PlaceStepId);
+            }
         }
 
         private void OnPiecesChanged(byte before, byte after) => ApplyPieces(before, after, playSound: true);

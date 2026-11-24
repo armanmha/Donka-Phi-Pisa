@@ -61,6 +61,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             piecesPlaced = (byte)((1 << PaddlePiece.PieceCount) - 1);
             candlesLit = (byte)((1 << CandleCount) - 1);
+            PaddlePieceSpawner.ServerCompleteStep(PaddlePieceSpawner.ObjectiveId);
+            PaddlePieceSpawner.ServerCompleteStep(PaddlePieceSpawner.PlaceStepId);
+            PaddlePieceSpawner.ServerCompleteStep(PaddlePieceSpawner.CandlesStepId);
             ServerCheckRitual();
         }
 
@@ -90,6 +93,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 foreach (WereDonkey d in FindObjectsByType<WereDonkey>(FindObjectsSortMode.None)) d.ServerStartChase();
                 // and the brothers' van shows up at the edge of the map: headlights, horn, door open
                 DonkaPhiPisa.Props.PledgeVan.ServerArriveAll();
+                PaddlePieceSpawner.ServerCompleteStep(PaddlePieceSpawner.RitualStepId);
             }
         }
 

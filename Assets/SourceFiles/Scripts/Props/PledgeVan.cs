@@ -147,6 +147,7 @@ namespace DonkaPhiPisa.Props
             }
             _inside = inside;
             _needed = needed;
+            if (inside > 0) DonkaPhiPisa.Objectives.OldPaddle.PaddlePieceSpawner.ServerCompleteStep(DonkaPhiPisa.Objectives.OldPaddle.PaddlePieceSpawner.ExitStepId);
             if (needed > 0 && inside == needed)
             {
                 _leaving = true;

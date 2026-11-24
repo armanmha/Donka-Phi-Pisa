@@ -173,7 +173,7 @@ namespace DonkaPhiPisa.Objectives.EditorTools
                 new ObjectiveDefinition { id = "candles", title = "Light the candle circle", goal = 5, completeOn = ObjectiveEvents.CandleLit },
                 new ObjectiveDefinition { id = "pins", title = "Find the pledge pins", goal = 5, completeOn = ObjectiveEvents.PledgePinFound },
                 new ObjectiveDefinition { id = "rock", title = "Paint the letters on the rock", goal = 1, completeOn = ObjectiveEvents.RockPainted },
-                new ObjectiveDefinition { id = "paddle", title = "Find the broken paddle pieces", goal = 4, completeOn = ObjectiveEvents.PaddlePieceFound },
+                new ObjectiveDefinition { id = "paddle", title = "Find the broken pledge paddle pieces", goal = 4, completeOn = ObjectiveEvents.PaddlePieceFound },
                 new ObjectiveDefinition { id = "cups", title = "Collect the red cups", goal = 12, optional = true, completeOn = ObjectiveEvents.RedCupCollected },
                 new ObjectiveDefinition { id = "jacket", title = "Find the lost frat jacket", goal = 1, optional = true, completeOn = ObjectiveEvents.JacketFound },
             };

@@ -20,12 +20,48 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     ///   - far enough from the spawn point, the exit and the other pieces
     /// If a map is too tight for those distances they are relaxed step by step, so all 4 always spawn.
     ///
-    /// Picking up each piece for the first time counts toward "Find the broken paddle pieces".
+    /// Picking up each piece for the first time counts toward "Find the broken pledge paddle pieces".
+    /// The objective then has its next steps on the HUD: place the pieces on the altar, light the candles, finish the
+    /// ritual, find the exit (StoneAltar and PledgeVan tick them off).
     /// </summary>
     public class PaddlePieceSpawner : MonoBehaviour
     {
         public const string ObjectiveId = "paddle";
-        public const string ObjectiveTitle = "Find the broken paddle pieces";
+        public const string ObjectiveTitle = "Find the broken pledge paddle pieces";
+
+        // the steps after finding the pieces, in order (ticked off by StoneAltar and PledgeVan)
+        public const string PlaceStepId = "paddle_place", CandlesStepId = "paddle_candles", RitualStepId = "paddle_ritual", ExitStepId = "exit";
+        public const int CandleCount = 4; // the altar's candles
+        private static readonly (string id, string title, int goal)[] Steps =
+        {
+            (PlaceStepId, "Place the broken pledge paddle pieces onto the stone altar", 1),
+            (CandlesStepId, "Light the candles with a lighter", CandleCount), // shown as 0/4
+            (RitualStepId, "Finish the ritual", 1),
+            (ExitStepId, "Find the exit", 1),
+        };
+
+        /// <summary>Server: puts the objective's later steps on the list, right after "find the pieces".</summary>
+        private static void ServerAddSteps(ObjectiveTracker tracker)
+        {
+            string after = ObjectiveId;
+            foreach ((string id, string title, int goal) in Steps)
+            {
+                tracker.ServerInsertAfter(after, new ObjectiveDefinition { id = id, title = title, goal = goal });
+                after = id;
+            }
+        }
+
+        /// <summary>Server: ticks off one of the steps (nothing happens if this map doesn't have the objective).</summary>
+        public static void ServerCompleteStep(string id)
+        {
+            if (NetworkServer.active && ObjectiveTracker.Instance != null) ObjectiveTracker.Instance.ServerComplete(id);
+        }
+
+        /// <summary>Server: sets how many candles are lit (the step finishes itself at 4/4).</summary>
+        public static void ServerSetCandlesLit(int lit)
+        {
+            if (NetworkServer.active && ObjectiveTracker.Instance != null) ObjectiveTracker.Instance.ServerSetProgress(CandlesStepId, lit);
+        }
 
         /// <summary>
         /// For now every forest map gets this objective even if it didn't roll: it's the only objective that works yet.
@@ -148,7 +184,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (forestMap) ServerEnsureAltar();
 
             bool paddle = tracker.IndexOf(ObjectiveId) >= 0;
-            if (paddle) ServerSpawnPieces();
+            if (paddle) { ServerSpawnPieces(); ServerAddSteps(tracker); }
 
             // the frat cooler at the team's spawn, with the tools the objectives need on its lid
             if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
@@ -439,6 +475,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     completeOn = ObjectiveEvents.PaddlePieceFound,
                 });
             }
+            ServerAddSteps(tracker);
             foreach (PaddlePiece existing in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
                 if (existing.TryGetComponent(out NetworkIdentity id) && id.isServer) NetworkServer.Destroy(existing.gameObject);
             // and any lighter lying around (one a player is holding stays in their inventory); a fresh one goes on the cooler

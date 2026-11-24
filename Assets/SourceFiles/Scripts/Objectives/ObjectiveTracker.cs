@@ -96,6 +96,18 @@ namespace DonkaPhiPisa.Objectives
         [Tooltip("Random From Pool: prefer objectives that weren't picked last time this pool was used (this session).")]
         public bool avoidLastPicks = true;
 
+        /// <summary>
+        /// Objectives that are actually built and playable. While this is set, random picks only come from these, so the
+        /// HUD never lists an order nobody can do. Add an objective's id here once it works.
+        /// </summary>
+        public static readonly HashSet<string> Playable = new HashSet<string> { "paddle" };
+
+        /// <summary>
+        /// One random objective per map (with its own steps on the list, e.g. find the pieces, place them, light the
+        /// candles...), and no optional side orders for now. Overrides Random Count / Optional Count while true.
+        /// </summary>
+        public static bool OneObjectivePerMap = true;
+
         // per pool: what was picked last time, so the next level/night mixes it up
         private static readonly Dictionary<ObjectivePool, HashSet<string>> LastPicks = new Dictionary<ObjectivePool, HashSet<string>>();
 
@@ -114,6 +126,22 @@ namespace DonkaPhiPisa.Objectives
                 foreach (ObjectiveState o in objectives)
                 {
                     if (o.optional) continue;
+                    main++;
+                    if (!o.done) return false;
+                }
+                return main > 0;
+            }
+        }
+
+        /// <summary>True when everything required is done except "Find the exit" itself (the way out is open).</summary>
+        public bool ReadyToLeave
+        {
+            get
+            {
+                int main = 0;
+                foreach (ObjectiveState o in objectives)
+                {
+                    if (o.optional || o.id == "exit") continue;
                     main++;
                     if (!o.done) return false;
                 }
@@ -147,8 +175,8 @@ namespace DonkaPhiPisa.Objectives
             }
             LastPicks.TryGetValue(pool, out HashSet<string> last);
             var picked = new HashSet<string>();
-            PickFrom(pool.objectives, false, randomCount, last, picked);
-            PickFrom(pool.objectives, true, optionalCount, last, picked);
+            PickFrom(pool.objectives, false, OneObjectivePerMap ? 1 : randomCount, last, picked);
+            PickFrom(pool.objectives, true, OneObjectivePerMap ? 0 : optionalCount, last, picked);
             LastPicks[pool] = picked;
         }
 
@@ -161,6 +189,7 @@ namespace DonkaPhiPisa.Objectives
             foreach (ObjectiveDefinition d in all)
             {
                 if (d == null || string.IsNullOrEmpty(d.id) || d.optional != optional) continue;
+                if (Playable != null && !Playable.Contains(d.id)) continue; // not built yet
                 if (!seen.Add(d.id) || IndexOf(d.id) >= 0) continue; // never the same objective twice
                 if (avoidLastPicks && last != null && last.Contains(d.id)) repeats.Add(d); else fresh.Add(d);
             }
@@ -254,6 +283,19 @@ namespace DonkaPhiPisa.Objectives
                 target = target != null ? target.position : Vector3.zero,
             });
             _allDoneFired = false; // a new required order re-locks the exit
+        }
+
+        /// <summary>Server: add an order straight after another one on the list (or at the end if that one isn't there).</summary>
+        [Server]
+        public void ServerInsertAfter(string afterId, ObjectiveDefinition d)
+        {
+            if (d == null || IndexOf(d.id) >= 0) return;
+            ServerAdd(d);
+            int from = IndexOf(d.id), anchor = IndexOf(afterId);
+            if (from < 0 || anchor < 0 || anchor == from - 1) return;
+            ObjectiveState o = objectives[from];
+            objectives.RemoveAt(from);
+            objectives.Insert(anchor < from ? anchor + 1 : anchor, o);
         }
 
         /// <summary>Server: count progress on a counter order (e.g. another scavenger item found).</summary>
