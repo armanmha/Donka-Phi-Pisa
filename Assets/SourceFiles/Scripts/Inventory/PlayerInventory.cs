@@ -183,6 +183,7 @@ namespace DonkaPhiPisa.Inventory
             {
                 worldItem.item = item;
                 worldItem.amount = 1;
+                worldItem.itemIdOverride = item.itemId; // keeps items like a teammate's paddle exactly what they were
             }
             SitOnGround(dropped, position.y);
 
@@ -225,6 +226,7 @@ namespace DonkaPhiPisa.Inventory
             {
                 worldItem.item = item;
                 worldItem.amount = 1;
+                worldItem.itemIdOverride = item.itemId;
             }
             // the prefab's pivot is at its bottom: move it so its middle is at the start point
             Renderer[] renderers = thrown.GetComponentsInChildren<Renderer>();
@@ -272,6 +274,7 @@ namespace DonkaPhiPisa.Inventory
             {
                 worldItem.item = item;
                 worldItem.amount = 1;
+                worldItem.itemIdOverride = item.itemId; // keeps items like a teammate's paddle exactly what they were
             }
             // prefab pivots sit at the bottom: put the item's middle in your hand
             Renderer[] renderers = dropped.GetComponentsInChildren<Renderer>();

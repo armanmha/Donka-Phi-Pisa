@@ -134,7 +134,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Revive.PaddleTreeSpawner.PrefabResource));
-            var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId };
+            var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
             {
                 ItemData item = ItemDatabase.Get(id);

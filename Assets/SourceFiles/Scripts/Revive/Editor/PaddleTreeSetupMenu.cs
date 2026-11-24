@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using DonkaPhiPisa.Inventory;
 using DonkaPhiPisa.Objectives.OldPaddle;
 using Mirror;
 using UnityEditor;
@@ -88,9 +89,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
                 float rBase = TrunkRadius(verts, centre, 0.3f, scale);
                 tree.trunkBase = new Vector3(centre.x, 0f, centre.z);
                 tree.trunkRadius = rHook;
-                tree.revivePaddlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Revive/RevivePaddle.prefab");
-                if (tree.revivePaddlePrefab == null)
-                    Debug.LogWarning("[PaddleTree] No revive paddle prefab yet (Tools > Donka Phi Pisa > Revive > Set Up Everything): hung paddles won't show.");
+                tree.revivePaddlePrefab = BuildPaddleItem(); // the dead player's paddle (an inventory item); it's also what hangs on a hook
 
                 Mats m = MakeMaterials();
                 tree.hangSpots = BuildHooks(root.transform, m, centre, rHook);
@@ -132,6 +131,103 @@ namespace DonkaPhiPisa.Revive.EditorTools
             Selection.activeGameObject = go;
             if (view != null) view.FrameSelected();
             Debug.Log("[PaddleTree] Added a preview Paddle Tree where the Scene view is looking. Delete it when you're done looking (it'll spawn on its own later).");
+        }
+
+        // =====================================================================
+        // The dead player's paddle, as an item
+        // =====================================================================
+
+        private const string PaddleItemPath = "Assets/SourceFiles/Resources/Items/Revive Paddle.asset";
+        private const string PaddleItemPrefabPath = "Assets/Prefabs/Items/Revive Paddle_Dropped.prefab";
+
+        [MenuItem(Menu + "Build Dead Player's Paddle Item", priority = 42)]
+        private static void BuildPaddleItemMenu() => BuildPaddleItem();
+
+        /// <summary>
+        /// The paddle a player drops when they die, as a real item: a whole paddle (the objective's four piece models
+        /// put together), solid, with physics, picked up with E into an inventory slot. Every player's copy is named
+        /// after them at runtime (RevivePaddleItem). Returns its world prefab.
+        /// </summary>
+        public static GameObject BuildPaddleItem()
+        {
+            EnsureFolder("Assets/SourceFiles/Resources/Items");
+            EnsureFolder("Assets/Prefabs/Items");
+            ItemData item = AssetDatabase.LoadAssetAtPath<ItemData>(PaddleItemPath);
+            if (item == null)
+            {
+                item = ScriptableObject.CreateInstance<ItemData>();
+                AssetDatabase.CreateAsset(item, PaddleItemPath);
+            }
+            item.itemId = RevivePaddleItem.BaseId;
+            item.displayName = "Paddle";
+            item.description = "A dead teammate's paddle. Hang it on the Paddle Tree to bring them back.";
+            item.maxStack = 1;
+            item.weight = 0.6f;
+            item.throwable = false;
+            item.consumable = false;
+            Texture2D picture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SourceFiles/Resources/HUD/Paddle_Stage0_Full_Clean.png");
+            if (picture != null && item.icon == null)
+            {
+                Sprite sprite = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(picture)) is Object[] subs
+                    ? System.Array.Find(subs, o => o is Sprite) as Sprite : null;
+                if (sprite != null) item.icon = sprite; // otherwise RevivePaddleItem makes one at runtime
+            }
+
+            var root = new GameObject("Revive Paddle");
+            try
+            {
+                var model = new GameObject("Model").transform;
+                model.SetParent(root.transform, false);
+                for (int part = 0; part < PieceNames.Length; part++)
+                {
+                    var piecePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PiecePrefabFolder + PieceNames[part] + "_Dropped.prefab");
+                    Transform pieceModel = piecePrefab != null ? piecePrefab.transform.Find("Model") : null;
+                    if (pieceModel == null) continue;
+                    PaddlePiece piece = piecePrefab.GetComponent<PaddlePiece>();
+                    GameObject copy = Object.Instantiate(pieceModel.gameObject, model, false);
+                    copy.name = PieceNames[part];
+                    copy.transform.localPosition = piece != null ? piece.assembledOffset : Vector3.zero;
+                    copy.transform.localRotation = Quaternion.identity;
+                    copy.transform.localScale = pieceModel.localScale;
+                    foreach (Collider c in copy.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                    foreach (Light l in copy.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+                }
+                if (model.childCount == 0)
+                    Debug.LogWarning("[PaddleTree] The paddle piece models are missing: run Broken Paddle Pieces > Set Up Paddle Pieces, then build again.");
+
+                // a solid slab, and a bigger trigger so it's easy to aim at with E
+                var solid = root.AddComponent<BoxCollider>();
+                solid.size = new Vector3(0.8f, 0.284f, 0.024f);
+                var grab = root.AddComponent<BoxCollider>();
+                grab.isTrigger = true;
+                grab.size = new Vector3(0.85f, 0.34f, 0.2f);
+
+                // a faint warm glow so it can be found in the dark
+                var glow = new GameObject("Glow");
+                glow.transform.SetParent(root.transform, false);
+                glow.transform.localPosition = new Vector3(0f, 0f, -0.25f);
+                Light light = glow.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = new Color(1f, 0.55f, 0.3f);
+                light.range = 2f;
+                light.intensity = 0.8f;
+                light.shadows = LightShadows.None;
+
+                WorldItem worldItem = root.AddComponent<WorldItem>(); // adds the NetworkIdentity
+                worldItem.item = item;
+                worldItem.amount = 1;
+
+                PrefabUtility.SaveAsPrefabAsset(root, PaddleItemPrefabPath);
+            }
+            finally { Object.DestroyImmediate(root); }
+            DonkaPhiPisa.Inventory.EditorTools.ItemPhysicsSetupMenu.AddPhysics(PaddleItemPrefabPath, null);
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PaddleItemPrefabPath);
+            item.worldPrefab = prefab;
+            EditorUtility.SetDirty(item);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[PaddleTree] Built the dead player's paddle item ({PaddleItemPath}).");
+            return prefab;
         }
 
         // =====================================================================

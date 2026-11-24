@@ -234,7 +234,7 @@ namespace DonkaPhiPisa.Health
                 HudTheme.Text(new Rect(0, 112f * s, Screen.width, 28f * s), "carrying your paddle", HudTheme.Body(20f), HudTheme.Green);
 
             // bottom: a board with where your paddle is, and the controls
-            string paddleLine = PaddleStatus(paddle);
+            string paddleLine = PaddleStatus(paddle) ?? PaddleItemStatus();
             GUIStyle lineStyle = HudTheme.Body(19f);
             float w = Mathf.Max(paddleLine != null ? HudTheme.Width(paddleLine, lineStyle) : 0f, 560f * s) + 60f * s;
             float h = (paddleLine != null ? 88f : 52f) * s;
@@ -254,6 +254,35 @@ namespace DonkaPhiPisa.Health
         {
             foreach (RevivePaddle paddle in FindObjectsByType<RevivePaddle>(FindObjectsSortMode.None))
                 if (paddle.owner == _me) return paddle;
+            return null;
+        }
+
+        /// <summary>Where my paddle is now that it's an item: lying somewhere, or in a teammate's inventory.</summary>
+        private string PaddleItemStatus()
+        {
+            if (_me == null) return null;
+            string prefix = $"revive_paddle:{_me.netId}:";
+            string tree = "";
+            if (PaddleTree.Current != null)
+                tree = PaddleTree.Current.FreeHooks == 0 ? "  —  the Paddle Tree has no hooks left" : "";
+            foreach (DonkaPhiPisa.Inventory.WorldItem w in FindObjectsByType<DonkaPhiPisa.Inventory.WorldItem>(FindObjectsSortMode.None))
+                if (w != null && w.itemIdOverride != null && w.itemIdOverride.StartsWith(prefix))
+                {
+                    string far = PaddleTree.Current != null && tree.Length == 0
+                        ? $"  —  {Mathf.RoundToInt(Vector3.Distance(w.transform.position, PaddleTree.Current.transform.position))} m from the Paddle Tree" : tree;
+                    return $"Your paddle is lying on the ground{far}";
+                }
+            foreach (PlayerHealth p in PlayerHealth.ClientPlayers)
+            {
+                if (p == null || !p.TryGetComponent(out DonkaPhiPisa.Inventory.PlayerInventory inv)) continue;
+                foreach (DonkaPhiPisa.Inventory.InventorySlot slot in inv.slots)
+                    if (!slot.IsEmpty && slot.itemId.StartsWith(prefix))
+                    {
+                        string far = PaddleTree.Current != null && tree.Length == 0
+                            ? $"  —  {Mathf.RoundToInt(Vector3.Distance(p.transform.position, PaddleTree.Current.transform.position))} m from the Paddle Tree" : tree;
+                        return $"A teammate is carrying your paddle{far}";
+                    }
+            }
             return null;
         }
 

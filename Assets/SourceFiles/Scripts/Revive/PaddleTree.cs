@@ -12,7 +12,7 @@ namespace DonkaPhiPisa.Revive
     /// The Paddle Tree: where the dead come back. A big old dead birch (like the forest's, only wider) hung with the
     /// paddles of pledges who never made it, with a burned ΔΦΠ plank nailed to it and four iron hooks in the trunk.
     ///
-    /// Carry a dead teammate's paddle here and press E: it's hung on a free hook (for good), the candles at the roots
+    /// Bring a dead teammate's paddle here (it's in your inventory) and press E: it's hung on a free hook (for good), the candles at the roots
     /// flare up, and a moment later they rise at the foot of the tree at half health. Four hooks = four revives per
     /// map; once every hook holds a paddle, the tree can't bring anyone else back.
     /// Built by Tools > Donka Phi Pisa > Revive > Build Paddle Tree; planted somewhere new each match by PaddleTreeSpawner.
@@ -28,7 +28,7 @@ namespace DonkaPhiPisa.Revive
         [Tooltip("The trunk's radius at chest height, in metres.")]
         public float trunkRadius = 0.4f;
 
-        [Tooltip("The revive paddle prefab: its Model is what hangs on a used hook.")]
+        [Tooltip("What hangs on a used hook: the dead player's paddle item (its \"Model\" child).")]
         public GameObject revivePaddlePrefab;
 
         [Tooltip("Health a revived player comes back with, as a fraction of max.")]
@@ -47,7 +47,7 @@ namespace DonkaPhiPisa.Revive
         public int FreeHooks { get { int n = 0; for (int i = 0; i < HookCount; i++) if (!IsUsed(i)) n++; return n; } }
         public bool IsUsed(int hook) => (hooksUsed & (1 << hook)) != 0;
 
-        private const float PaddleHalfLength = 0.4f; // the revive paddle is 0.8 m long, handle at -X
+        private const float PaddleHalfLength = 0.4f; // the paddle is 0.8 m long, handle at -X, letters facing -Z
         private readonly Dictionary<int, GameObject> _hung = new Dictionary<int, GameObject>();
 
         private void OnEnable() => Current = this;
@@ -67,43 +67,58 @@ namespace DonkaPhiPisa.Revive
 
         public string GetPrompt(PlayerInteractor player)
         {
-            RevivePaddle paddle = RevivePaddle.CarriedByLocalPlayer;
             if (FreeHooks == 0) return "No hooks left on the tree";
-            return paddle != null ? $"Hang {paddle.ownerName}'s paddle on the tree" : "Hang the paddle";
+            string name = RevivePaddle.CarriedByLocalPlayer != null ? RevivePaddle.CarriedByLocalPlayer.ownerName : null;
+            if (name == null && player.TryGetComponent(out PlayerInventory inventory))
+            {
+                int slot = RevivePaddleItem.SlotWithPaddle(inventory);
+                if (slot >= 0) name = RevivePaddleItem.OwnerName(inventory.slots[slot].itemId);
+            }
+            return $"Hang {name ?? "the"}'s paddle on the tree".Replace("the's", "the");
         }
 
-        // only while carrying a dead teammate's paddle
-        public bool CanInteract(PlayerInteractor player) => RevivePaddle.CarriedByLocalPlayer != null;
+        // only while you have a dead teammate's paddle (in your inventory, or the old carried kind)
+        public bool CanInteract(PlayerInteractor player) =>
+            RevivePaddle.CarriedByLocalPlayer != null ||
+            (player.TryGetComponent(out PlayerInventory inventory) && RevivePaddleItem.SlotWithPaddle(inventory) >= 0);
 
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
             NetworkIdentity who = player.GetComponentInParent<NetworkIdentity>();
-            RevivePaddle paddle = null;
-            foreach (RevivePaddle p in RevivePaddle.ServerPaddles)
-                if (p != null && p.carrier == who) { paddle = p; break; }
-            if (paddle == null) return;
-
             player.TryGetComponent(out PlayerInventory inventory);
+
+            // the paddle: in the inventory (the item), or the old carried kind
+            int slot = RevivePaddleItem.SlotWithPaddle(inventory);
+            RevivePaddle carried = null;
+            if (slot < 0)
+                foreach (RevivePaddle p in RevivePaddle.ServerPaddles)
+                    if (p != null && p.carrier == who) { carried = p; break; }
+            if (slot < 0 && carried == null) return;
+            string itemId = slot >= 0 ? inventory.slots[slot].itemId : null;
+            string ownerName = slot >= 0 ? RevivePaddleItem.OwnerName(itemId) : carried.ownerName;
+            PlayerHealth owner = slot >= 0 ? RevivePaddleItem.OwnerOf(itemId)
+                : carried.owner != null ? carried.owner.GetComponentInChildren<PlayerHealth>() : null;
+
             int hook = FreeHookNearest(player.transform.position);
             if (hook < 0)
             {
                 if (inventory != null) inventory.TargetShowMessage("Every hook on the tree holds a paddle. It can't bring anyone else back.");
                 return;
             }
-            PlayerHealth owner = paddle.owner != null ? paddle.owner.GetComponentInChildren<PlayerHealth>() : null;
             if (owner == null || !owner.isDead)
             {
-                if (inventory != null) inventory.TargetShowMessage($"{paddle.ownerName} isn't dead.");
+                if (inventory != null) inventory.TargetShowMessage(owner == null ? $"{ownerName} isn't here any more." : $"{ownerName} isn't dead.");
                 return;
             }
 
             // the paddle stays on the hook for good; its owner rises at the foot of the tree
+            if (slot >= 0) { if (!inventory.TryRemoveFromSlot(slot, 1)) return; }
+            else NetworkServer.Destroy(carried.gameObject);
             hooksUsed = (byte)(hooksUsed | (1 << hook));
-            NetworkServer.Destroy(paddle.gameObject);
             RpcFlare();
             StartCoroutine(ServerReviveSoon(owner, hook));
-            Debug.Log($"[PaddleTree] {paddle.ownerName}'s paddle is on hook {hook + 1} ({FreeHooks} hooks left).");
+            Debug.Log($"[PaddleTree] {ownerName}'s paddle is on hook {hook + 1} ({FreeHooks} hooks left).");
         }
 
         [Server]
@@ -151,9 +166,10 @@ namespace DonkaPhiPisa.Revive
                 if (model == null) continue;
                 GameObject hung = Instantiate(model.gameObject, hangSpots[i], false);
                 hung.name = "HungPaddle";
-                // hanging from its handle, blade down
-                hung.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
-                hung.transform.localPosition = hung.transform.localRotation * new Vector3(PaddleHalfLength, 0f, 0f);
+                // hanging from its handle on the hook, blade down, letters facing out from the trunk
+                hung.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * Quaternion.Euler(0f, 0f, -90f);
+                hung.transform.localPosition = new Vector3(0f, -PaddleHalfLength + 0.02f, 0.03f);
+                foreach (Light l in hung.GetComponentsInChildren<Light>()) Destroy(l);
                 hung.transform.localScale = model.localScale;
                 foreach (Collider c in hung.GetComponentsInChildren<Collider>()) Destroy(c);
                 _hung[i] = hung;
