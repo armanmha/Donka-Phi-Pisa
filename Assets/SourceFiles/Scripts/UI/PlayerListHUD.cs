@@ -93,10 +93,15 @@ namespace DonkaPhiPisa.UI
             _hint = Text("Hint", Panel, TextFont, 22f, WithAlpha(MenuStyle.Bone, 0.6f), TextAlignmentOptions.Left);
 
             PlayerRoster.Changed += MarkDirty;
+            DonkaPhiPisa.Junk.TeamRep.Changed += MarkDirty;
             _canvas.enabled = false;
         }
 
-        protected virtual void OnDestroy() => PlayerRoster.Changed -= MarkDirty;
+        protected virtual void OnDestroy()
+        {
+            PlayerRoster.Changed -= MarkDirty;
+            DonkaPhiPisa.Junk.TeamRep.Changed -= MarkDirty;
+        }
 
         private void MarkDirty() => _dirty = true;
 
@@ -178,6 +183,9 @@ namespace DonkaPhiPisa.UI
         {
             IReadOnlyList<RosterEntry> entries = PlayerRoster.Entries;
             _heading.text = entries.Count == 1 ? "1 pledge" : $"{entries.Count} pledges";
+            // the team's rep with the brothers, on maps with party junk or once there is any
+            if (DonkaPhiPisa.Junk.TeamRep.Rep > 0 || DonkaPhiPisa.Junk.TeamRep.Wanted.Count > 0)
+                _heading.text += $"<size=75%><color=#{ColorUtility.ToHtmlStringRGB(MenuStyle.Bone)}>   {DonkaPhiPisa.Junk.TeamRep.Rep} rep</color></size>";
 
             while (Rows.Count < entries.Count) Rows.Add(NewRow());
             uint me = NetworkClient.localPlayer != null ? NetworkClient.localPlayer.netId : 0;

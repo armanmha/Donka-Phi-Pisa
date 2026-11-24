@@ -287,11 +287,31 @@ namespace DonkaPhiPisa.Objectives
             y += 6f * s;
             HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
             y += 10f * s;
-            if (!showLeaveLine) return;
-            bool canLeave = _tracker.ReadyToLeave;
-            HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
-                HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
+            if (showLeaveLine)
+            {
+                bool canLeave = _tracker.ReadyToLeave;
+                HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
+                    HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
+                y += 26f * s;
+            }
+
+            // the team's rep with the brothers (party junk), ticking up when someone hands junk in at the van
+            if (!ShowRep) return;
+            if (Event.current.type == EventType.Repaint)
+            {
+                float behind = DonkaPhiPisa.Junk.TeamRep.Rep - _shownRep;
+                if (behind > 0f) _repGlowUntil = Time.unscaledTime + 0.6f;
+                _shownRep = Mathf.MoveTowards(_shownRep, DonkaPhiPisa.Junk.TeamRep.Rep, Mathf.Max(30f, Mathf.Abs(behind) * 3f) * Time.unscaledDeltaTime);
+            }
+            float glowK = Mathf.Clamp01((_repGlowUntil - Time.unscaledTime) / 0.6f);
+            Color repColor = Color.Lerp(WithAlpha(bone, 0.75f), HudTheme.Yellow, glowK);
+            HudTheme.Text(new Rect(r.x, y, right - r.x, 26f * s), $"Rep {Mathf.RoundToInt(_shownRep)}", HudTheme.Body(21f, TextAnchor.MiddleRight), repColor);
         }
+
+        private float _shownRep, _repGlowUntil;
+
+        /// <summary>The rep line shows on maps with party junk, or once the team has any.</summary>
+        private static bool ShowRep => DonkaPhiPisa.Junk.TeamRep.Rep > 0 || DonkaPhiPisa.Junk.TeamRep.Wanted.Count > 0;
 
         // ---------------- the border: scratched in by hand, not a clean frame ----------------
 
@@ -391,7 +411,7 @@ namespace DonkaPhiPisa.Objectives
                 group = o.group ?? "";
                 rows += RowHeight(TitleLines(o, titleStyle, titleW).Count, s);
             }
-            return 18f * s + 30f * s + rows + 16f * s + 26f * s + 18f * s;
+            return 18f * s + 30f * s + rows + 16f * s + 26f * s + 18f * s + (ShowRep ? 26f * s : 0f);
         }
 
         private static float LineHeight(float s) => 25f * s;

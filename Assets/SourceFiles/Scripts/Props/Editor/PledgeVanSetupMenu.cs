@@ -41,6 +41,11 @@ namespace DonkaPhiPisa.Props.EditorTools
         private const float HoodFrontY = 1.18f; // short hood that slopes down to the grille // the hood runs nearly flat out to the grille (about a metre of hood, like a real van)
         private const float DoorZ0 = -1.16f, DoorZ1 = -0.04f, DoorY0 = 0.41f, DoorY1 = 2.17f;
         private const float FloorY = 0.30f, WindowCap = 2.10f; // passenger floor; side windows stop here (the raised roof is solid above)
+        // the back doors open on the brothers' shop (the Pledge Commissary): a doorway in the back, shelves behind it,
+        // and a wall between the shop and the seats
+        private const float BackX = 0.74f, BackY0 = 0.62f, BackY1 = 2.06f; // the doorway: half width, bottom, top
+        private const float ShopWallZ = Rear + 0.70f;                       // the wall between the shop and the seats
+        private const float CounterY = 0.95f;                                // the top of the counter the goods sit on
         private const float TexMetres = 3f; // the paint texture covers 3 x 3 m; on the sides v = height above the ground / 3 m
 
         /// <summary>
@@ -89,11 +94,12 @@ namespace DonkaPhiPisa.Props.EditorTools
                     BuildBody(root.transform, m);
                     van.slidingDoor = BuildSlidingDoor(root.transform, m);
                     BuildFront(root.transform, m, onWhenArrived);
-                    BuildRear(root.transform, m, onWhenArrived);
+                    BuildRear(root.transform, m, onWhenArrived, out van.backDoorLeft, out van.backDoorRight);
                     BuildWheels(root.transform, m);
                     BuildUnderside(root.transform, m);
                     BuildCab(root.transform, m, onWhenArrived);
                     BuildPassengerArea(root.transform, m, onWhenArrived);
+                    BuildShop(root.transform, m, onWhenArrived);
                     van.zoneCentre = ZoneCentre;
                     van.zoneSize = ZoneSize;
                     van.onWhenArrived = onWhenArrived.ToArray();
@@ -329,6 +335,12 @@ namespace DonkaPhiPisa.Props.EditorTools
                 // flat end caps (the shell is already rounded into them)
                 foreach ((int k, float dir) in new[] { (0, -1f), (n - 1, 1f) })
                 {
+                    // the back has the shop's doorway in it (the back doors close it)
+                    if (k == 0 && zs[0] <= Rear + 1e-4f)
+                    {
+                        CapAroundBackDoorway(subs[SubPaint], verts, 0, centres[0], zs[0]);
+                        continue;
+                    }
                     int centre = verts.Count;
                     verts.Add(new Vector3(0f, centres[k], zs[k]));
                     for (int i = 0; i < RingCount; i++)
@@ -347,6 +359,42 @@ namespace DonkaPhiPisa.Props.EditorTools
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return SaveMesh(mesh);
+        }
+
+        /// <summary>
+        /// The back end cap with the shop's doorway left open: a ring of faces from the body's outline in to the doorway's
+        /// rectangle (with its corners kept square).
+        /// </summary>
+        private static void CapAroundBackDoorway(List<int> tris, List<Vector3> verts, int ring, float cy, float z)
+        {
+            var normal = new Vector3(0f, 0f, -1f);
+            var corners = new[] { new Vector3(BackX, BackY1, z), new Vector3(-BackX, BackY1, z), new Vector3(-BackX, BackY0, z), new Vector3(BackX, BackY0, z) };
+            // straight out from the middle of the doorway to its edge: 0 right, 1 top, 2 left, 3 bottom
+            Vector3 OnDoorway(Vector3 p, out int edge)
+            {
+                float dx = p.x, dy = p.y - cy, s = float.MaxValue;
+                edge = 0;
+                if (Mathf.Abs(dx) > 1e-6f) { s = BackX / Mathf.Abs(dx); edge = dx > 0f ? 0 : 2; }
+                if (dy > 1e-6f && (BackY1 - cy) / dy < s) { s = (BackY1 - cy) / dy; edge = 1; }
+                if (dy < -1e-6f && (cy - BackY0) / -dy < s) { s = (cy - BackY0) / -dy; edge = 3; }
+                return new Vector3(dx * s, cy + dy * s, z);
+            }
+            int start = verts.Count;
+            var edges = new int[RingCount];
+            for (int i = 0; i < RingCount; i++) verts.Add(OnDoorway(verts[ring + i], out edges[i]));
+            for (int i = 0; i < RingCount; i++)
+            {
+                int i2 = (i + 1) % RingCount;
+                int a = ring + i, b = ring + i2, ra = start + i, rb = start + i2;
+                int ea = edges[i], eb = edges[i2];
+                if (ea == eb || (ea - eb + 4) % 4 == 2) { Quad(tris, verts, a, b, rb, ra, normal); continue; }
+                // the outline turns a corner of the doorway between these two: keep the corner square
+                int corner = verts.Count;
+                verts.Add(corners[eb == (ea + 1) % 4 ? ea : eb]);
+                Tri(tris, verts, a, b, corner, normal);
+                Tri(tris, verts, a, corner, ra, normal);
+                Tri(tris, verts, b, rb, corner, normal);
+            }
         }
 
         /// <summary>Sides: u along the van, v = height / 3 m (so mud and rust sit low). Roof: a clean band of the texture.</summary>
@@ -594,7 +642,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             }
         }
 
-        private static void BuildRear(Transform root, Mats m, List<GameObject> onWhenArrived)
+        private static void BuildRear(Transform root, Mats m, List<GameObject> onWhenArrived, out Transform doorLeft, out Transform doorRight)
         {
             var rear = new GameObject("Rear").transform;
             rear.SetParent(root, false);
@@ -604,24 +652,49 @@ namespace DonkaPhiPisa.Props.EditorTools
             Part(rear, "Step", Box("Van_RearStep", new Vector3(0.6f, 0.025f, 0.12f), 0.008f, new Vector3Int(3, 1, 1), 0f), m.Trim,
                 new Vector3(0f, 0.59f, Rear - 0.08f));
             Part(rear, "Plate", Box("Van_PlateRear", new Vector3(0.3f, 0.15f, 0.01f), 0.005f, new Vector3Int(2, 1, 1), 0f), m.Plate,
-                new Vector3(0f, 0.82f, face - 0.008f), shadows: false);
-            // two back doors: dark windows in black rubber, the seam between them, handles, hinges
-            Mesh gasket = Box("Van_RearWindowGasket", new Vector3(0.8f, 0.56f, 0.012f), 0.04f, new Vector3Int(3, 2, 1), 0f);
-            Mesh backWin = Box("Van_RearWindow", new Vector3(0.74f, 0.5f, 0.012f), 0.04f, new Vector3Int(3, 2, 1), 0f);
+                new Vector3(0f, 0.5f, Rear - 0.165f), shadows: false); // on the bumper (the doors open)
             foreach (int side in new[] { -1, 1 })
-            {
-                Part(rear, "WindowGasket", gasket, m.Trim, new Vector3(side * 0.46f, 1.66f, face - 0.002f), shadows: false);
-                Part(rear, "Window", backWin, m.DarkGlass, new Vector3(side * 0.46f, 1.66f, face - 0.006f), shadows: false);
-                Part(rear, "Handle", Box("Van_RearHandle", new Vector3(0.14f, 0.035f, 0.025f), 0.01f, new Vector3Int(2, 1, 1), 0f), m.Chrome,
-                    new Vector3(side * 0.12f, 1.2f, face - 0.015f));
                 foreach (float y in new[] { 0.78f, 1.72f })
-                    Part(rear, "Hinge", Box("Van_Hinge", new Vector3(0.05f, 0.1f, 0.025f), 0.008f, new Vector3Int(1, 1, 1), 0f), m.Trim,
-                        new Vector3(side * 0.9f, y, face - 0.01f));
-            }
-            Part(rear, "Seam", Box("Van_RearSeam", new Vector3(0.012f, 1.52f, 0.006f), 0.003f, new Vector3Int(1, 4, 1), 0f), m.Trim,
-                new Vector3(0f, 1.27f, face - 0.003f), shadows: false);
+                    Part(rear, "Hinge", Box("Van_Hinge", new Vector3(0.05f, 0.1f, 0.025f), 0.01f, new Vector3Int(1, 1, 1), 0f), m.Trim,
+                        new Vector3(side * (BackX + 0.04f), y, face - 0.01f));
+            // the doorway's frame, so the opening has thickness
+            Mesh frameSide = Box("Van_BackJambSide", new Vector3(0.03f, BackY1 - BackY0 + 0.06f, 0.09f), 0.005f, new Vector3Int(1, 4, 1), 0f);
+            Mesh frameTop = Box("Van_BackJambTop", new Vector3(BackX * 2f + 0.06f, 0.03f, 0.09f), 0.005f, new Vector3Int(4, 1, 1), 0f);
+            foreach (int side in new[] { -1, 1 })
+                Part(rear, "Jamb", frameSide, m.Trim, new Vector3(side * (BackX + 0.015f), (BackY0 + BackY1) * 0.5f, face + 0.045f));
+            Part(rear, "JambTop", frameTop, m.Trim, new Vector3(0f, BackY1 + 0.015f, face + 0.045f));
+            Part(rear, "JambBottom", frameTop, m.Trim, new Vector3(0f, BackY0 - 0.015f, face + 0.045f));
             Part(rear, "BrakeLight", Box("Van_ThirdBrake", new Vector3(0.32f, 0.05f, 0.02f), 0.01f, new Vector3Int(2, 1, 1), 0f), m.TailOff,
                 new Vector3(0f, Roof - 0.12f, face - 0.008f), shadows: false);
+
+            // two back doors on hinges at the sides (PledgeVan swings them open on the shop when it arrives):
+            // dark windows in black rubber, handles, the seam between them
+            Transform Door(int side)
+            {
+                float hinge = side * (BackX + 0.012f), width = BackX + 0.012f - 0.003f;
+                var pivot = new GameObject(side < 0 ? "BackDoorLeft" : "BackDoorRight").transform;
+                pivot.SetParent(rear, false);
+                pivot.localPosition = new Vector3(hinge, 0f, face - 0.025f);
+                Vector3 L(float x, float y, float dz) => new Vector3(x - hinge, y, dz);
+                float midY = (BackY0 + BackY1) * 0.5f, h = BackY1 - BackY0 + 0.03f;
+                Part(pivot, "Panel", Box("Van_BackDoor", new Vector3(width, h, 0.04f), 0.012f, new Vector3Int(4, 6, 1), BackY0), m.Paint,
+                    L(side * (BackX + 0.012f - width * 0.5f), midY, 0f));
+                Part(pivot, "WindowGasket", Box("Van_RearWindowGasket", new Vector3(0.6f, 0.52f, 0.012f), 0.04f, new Vector3Int(3, 2, 1), 0f), m.Trim,
+                    L(side * 0.39f, 1.66f, -0.022f), shadows: false);
+                Part(pivot, "Window", Box("Van_RearWindow", new Vector3(0.54f, 0.46f, 0.012f), 0.04f, new Vector3Int(3, 2, 1), 0f), m.DarkGlass,
+                    L(side * 0.39f, 1.66f, -0.026f), shadows: false);
+                Part(pivot, "Handle", Box("Van_RearHandle", new Vector3(0.14f, 0.035f, 0.025f), 0.01f, new Vector3Int(2, 1, 1), 0f), m.Chrome,
+                    L(side * 0.12f, 1.2f, -0.035f));
+                if (side > 0)
+                    Part(pivot, "Seam", Box("Van_RearSeam", new Vector3(0.012f, h, 0.006f), 0.003f, new Vector3Int(1, 4, 1), 0f), m.Trim,
+                        L(0.003f, midY, -0.022f), shadows: false);
+                var col = pivot.gameObject.AddComponent<BoxCollider>(); // shut, it closes the back
+                col.center = L(side * (BackX + 0.012f - width * 0.5f), midY, 0f);
+                col.size = new Vector3(width, h, 0.06f);
+                return pivot;
+            }
+            doorLeft = Door(-1);
+            doorRight = Door(1);
 
             // tall tail lights in the rear corners
             Mesh tail = Box("Van_Taillight", new Vector3(0.12f, 0.5f, 0.03f), 0.015f, new Vector3Int(1, 3, 1), 0f);
@@ -777,8 +850,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         }
 
         // where the team has to be to leave: inside, behind the sliding door (PledgeVan.zoneCentre / zoneSize)
-        private static readonly Vector3 ZoneCentre = new Vector3(0f, FloorY + 0.95f, (Rear + 0.1f + CabBack) * 0.5f);
-        private static readonly Vector3 ZoneSize = new Vector3(1.8f, 1.9f, CabBack - Rear - 0.1f);
+        private static readonly Vector3 ZoneCentre = new Vector3(0f, FloorY + 0.95f, (ShopWallZ + 0.04f + CabBack) * 0.5f);
+        private static readonly Vector3 ZoneSize = new Vector3(1.8f, 1.9f, CabBack - ShopWallZ - 0.04f);
 
         /// <summary>Behind the sliding door: a floor to stand on, a step up, a bench at the back, a dome light.</summary>
         private static void BuildPassengerArea(Transform root, Mats m, List<GameObject> onWhenArrived)
@@ -791,7 +864,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             Part(area, "Floor", Box("Van_Floor", new Vector3(1.9f, 0.06f, len), 0.01f, new Vector3Int(4, 1, 8), 0f), m.Rubber,
                 new Vector3(0f, FloorY - 0.03f, mid));
             Part(area, "RearWall", Box("Van_InnerRearWall", new Vector3(1.86f, Roof - 0.6f, 0.03f), 0.01f, new Vector3Int(4, 4, 1), 0f), m.Interior,
-                new Vector3(0f, (FloorY + Roof - 0.1f) * 0.5f, Rear + 0.08f), shadows: false);
+                new Vector3(0f, (FloorY + Roof - 0.1f) * 0.5f, ShopWallZ), shadows: false); // the shop is behind it
             // door jambs, so the opening has thickness
             Part(area, "JambBack", SidePatch("Van_JambBack", 1, DoorZ0 - 0.04f, DoorZ0, DoorY0, DoorY1, -0.002f, -0.045f, Vector3.zero, false), m.Trim, Vector3.zero);
             Part(area, "JambFront", SidePatch("Van_JambFront", 1, DoorZ1, DoorZ1 + 0.04f, DoorY0, DoorY1, -0.002f, -0.045f, Vector3.zero, false), m.Trim, Vector3.zero);
@@ -800,7 +873,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             Part(area, "Step", Box("Van_DoorStep", new Vector3(0.32f, 0.04f, DoorZ1 - DoorZ0), 0.01f, new Vector3Int(1, 1, 6), 0f), m.Chrome,
                 new Vector3(HalfW + 0.12f, 0.27f, (DoorZ0 + DoorZ1) * 0.5f));
             // a bench seat across the back
-            float benchZ = Rear + 0.45f;
+            float benchZ = ShopWallZ + 0.37f; // against the wall between the seats and the shop
             Part(area, "BenchSeat", Box("Van_BenchSeat", new Vector3(1.8f, 0.14f, 0.5f), 0.05f, new Vector3Int(6, 1, 2), 0f), m.Seat,
                 new Vector3(0f, FloorY + 0.4f, benchZ + 0.1f));
             Part(area, "BenchBack", Box("Van_BenchBack", new Vector3(1.8f, 0.7f, 0.13f), 0.05f, new Vector3Int(6, 3, 1), 0f), m.Seat,
@@ -823,6 +896,79 @@ namespace DonkaPhiPisa.Props.EditorTools
             onWhenArrived.Add(dome);
         }
 
+        /// <summary>
+        /// The brothers' shop behind the back doors (open from the start of the map): a counter and a shelf, pegs for a paddle on the wall, a crate for the
+        /// haul with a robed arm resting on it, and a bulb. The goods themselves are set out on the "ShopSlot:..." spots
+        /// when the game runs (VanShopShelves, from each item's own model), so new prices or items need no rebuild.
+        /// </summary>
+        private static void BuildShop(Transform root, Mats m, List<GameObject> onWhenArrived)
+        {
+            var shop = new GameObject("Shop").transform;
+            shop.SetParent(root, false);
+            Material wood = Lit("Van_ShopWood", new Color(0.26f, 0.16f, 0.09f), 0f, 0.25f);
+            Material darkWood = Lit("Van_ShopCrate", new Color(0.18f, 0.11f, 0.06f), 0f, 0.2f);
+            Material skin = Lit("Van_BrotherHand", new Color(0.62f, 0.5f, 0.42f), 0f, 0.3f);
+            float back = Rear + 0.08f, depth = 0.54f;
+            Part(shop, "Cabinet", Box("Van_ShopCabinet", new Vector3(1.66f, CounterY - FloorY - 0.03f, depth - 0.04f), 0.01f, new Vector3Int(6, 3, 2), FloorY), wood,
+                new Vector3(0f, (FloorY + CounterY - 0.03f) * 0.5f, back + depth * 0.5f));
+            Part(shop, "Counter", Box("Van_ShopCounter", new Vector3(1.72f, 0.03f, depth), 0.008f, new Vector3Int(6, 1, 2), CounterY), wood,
+                new Vector3(0f, CounterY - 0.015f, back + depth * 0.5f));
+            float shelfY = 1.42f, shelfZ = ShopWallZ - 0.15f;
+            Part(shop, "Shelf", Box("Van_ShopShelf", new Vector3(1.7f, 0.03f, 0.28f), 0.006f, new Vector3Int(6, 1, 1), shelfY), wood,
+                new Vector3(0f, shelfY - 0.015f, shelfZ));
+            foreach (int side in new[] { -1, 1 })
+                Part(shop, "ShelfBracket", Box("Van_ShopBracket", new Vector3(0.03f, 0.12f, 0.24f), 0.004f, new Vector3Int(1, 1, 1), shelfY), m.Trim,
+                    new Vector3(side * 0.7f, shelfY - 0.09f, shelfZ + 0.01f));
+            foreach (int side in new[] { -1, 1 })
+                Part(shop, "Peg", Box("Van_ShopPeg", new Vector3(0.025f, 0.025f, 0.08f), 0.005f, new Vector3Int(1, 1, 1), 1.75f), m.Trim,
+                    new Vector3(side * 0.25f, 1.75f, ShopWallZ - 0.06f));
+
+            // the haul goes in the crate; a hooded brother's arm rests on it (he's crouched out of sight)
+            float crateX = -0.62f, crateZ = back + 0.3f;
+            Part(shop, "HaulCrate", Box("Van_ShopCrate", new Vector3(0.32f, 0.22f, 0.3f), 0.01f, new Vector3Int(2, 2, 2), CounterY), darkWood,
+                new Vector3(crateX, CounterY + 0.11f, crateZ));
+            Part(shop, "Sleeve", Box("Van_BrotherSleeve", new Vector3(0.34f, 0.11f, 0.12f), 0.04f, new Vector3Int(2, 1, 1), CounterY), m.Robe,
+                new Vector3(crateX - 0.2f, CounterY + 0.27f, crateZ + 0.02f), Quaternion.Euler(0f, 0f, -8f));
+            Part(shop, "Hand", Box("Van_BrotherHand", new Vector3(0.1f, 0.035f, 0.085f), 0.015f, new Vector3Int(1, 1, 1), CounterY), skin,
+                new Vector3(crateX + 0.01f, CounterY + 0.24f, crateZ + 0.02f));
+            for (int i = 0; i < 4; i++)
+                Part(shop, "Finger", Box("Van_BrotherFinger", new Vector3(0.07f, 0.018f, 0.016f), 0.007f, new Vector3Int(1, 1, 1), CounterY), skin,
+                    new Vector3(crateX + 0.09f, CounterY + 0.232f, crateZ - 0.012f + i * 0.019f), Quaternion.Euler(0f, 0f, -20f));
+
+            // where the goods go (VanShopShelves fills them in): the front of the counter, the shelf, the pegs
+            void Slot(string id, Vector3 at)
+            {
+                var t = new GameObject("ShopSlot:" + id).transform;
+                t.SetParent(shop, false);
+                t.localPosition = at;
+            }
+            float frontZ = back + 0.32f;
+            Slot("battery", new Vector3(-0.27f, CounterY, frontZ));
+            Slot("gatorade", new Vector3(0.0f, CounterY, frontZ));
+            Slot("energy_drink", new Vector3(0.27f, CounterY, frontZ));
+            Slot("tp_roll", new Vector3(0.56f, CounterY, frontZ));
+            Slot("flare", new Vector3(-0.4f, shelfY, shelfZ));
+            Slot("pledge_rope", new Vector3(0.3f, shelfY, shelfZ));
+            Slot(DonkaPhiPisa.Junk.JunkCatalog.SparePaddleId, new Vector3(0f, 1.78f, ShopWallZ - 0.07f));
+            var haul = new GameObject("ShopHaul").transform;
+            haul.SetParent(shop, false);
+            haul.localPosition = new Vector3(crateX, CounterY + 0.11f, crateZ);
+            var sign = new GameObject("ShopSign").transform;
+            sign.SetParent(shop, false);
+            sign.localPosition = new Vector3(0f, 1.98f, ShopWallZ - 0.035f);
+
+            // a bare bulb, on from the start of the map (the shop is open the whole time)
+            var bulb = new GameObject("ShopLight");
+            bulb.transform.SetParent(shop, false);
+            bulb.transform.localPosition = new Vector3(0f, Roof - 0.25f, back + 0.3f);
+            Light l = bulb.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.range = 3.2f;
+            l.intensity = 1.8f;
+            l.color = new Color(1f, 0.72f, 0.42f);
+            l.shadows = LightShadows.Soft;
+        }
+
         private static void BuildColliders(Transform root)
         {
             void Box(string name, Vector3 centre, Vector3 size, Quaternion? rot = null)
@@ -834,11 +980,19 @@ namespace DonkaPhiPisa.Props.EditorTools
                 go.AddComponent<BoxCollider>().size = size;
             }
             const float wall = 0.1f;
-            float backZ = Rear + 0.08f;
+            float backZ = ShopWallZ;
             // the passenger area is hollow: floor, roof, walls, with the doorway left open (the door has its own collider)
             Box("Collider_Floor", new Vector3(0f, FloorY - 0.06f, (Rear + CabBack) * 0.5f), new Vector3(HalfW * 2f, 0.12f, CabBack - Rear));
             Box("Collider_Roof", new Vector3(0f, Roof - wall * 0.5f, (Rear + CabBack) * 0.5f), new Vector3(HalfW * 2f, wall, CabBack - Rear));
-            Box("Collider_Back", new Vector3(0f, (Bottom + Roof) * 0.5f, Rear + wall * 0.5f), new Vector3(HalfW * 2f, Roof - Bottom, wall));
+            // the back, round the shop's doorway (the back doors have their own colliders), the shop's counter, and the wall
+            // between the shop and the seats
+            Box("Collider_BackBelow", new Vector3(0f, (Bottom + BackY0) * 0.5f, Rear + wall * 0.5f), new Vector3(HalfW * 2f, BackY0 - Bottom, wall));
+            Box("Collider_BackAbove", new Vector3(0f, (BackY1 + Roof) * 0.5f, Rear + wall * 0.5f), new Vector3(HalfW * 2f, Roof - BackY1, wall));
+            foreach (int side in new[] { -1, 1 })
+                Box(side < 0 ? "Collider_BackLeft" : "Collider_BackRight", new Vector3(side * (BackX + HalfW) * 0.5f, (BackY0 + BackY1) * 0.5f, Rear + wall * 0.5f),
+                    new Vector3(HalfW - BackX, BackY1 - BackY0, wall));
+            Box("Collider_ShopCounter", new Vector3(0f, (FloorY + CounterY) * 0.5f, Rear + 0.08f + 0.27f), new Vector3(HalfW * 2f - 0.2f, CounterY - FloorY, 0.54f));
+            Box("Collider_ShopWall", new Vector3(0f, (Bottom + Roof) * 0.5f, ShopWallZ), new Vector3(HalfW * 2f, Roof - Bottom, 0.06f));
             Box("Collider_Left", new Vector3(-HalfW + wall * 0.5f, (Bottom + Roof) * 0.5f, (Rear + CabBack) * 0.5f), new Vector3(wall, Roof - Bottom, CabBack - Rear));
             Box("Collider_RightRear", new Vector3(HalfW - wall * 0.5f, (Bottom + Roof) * 0.5f, (Rear + DoorZ0) * 0.5f), new Vector3(wall, Roof - Bottom, DoorZ0 - Rear));
             Box("Collider_RightFront", new Vector3(HalfW - wall * 0.5f, (Bottom + Roof) * 0.5f, (DoorZ1 + CabBack) * 0.5f), new Vector3(wall, Roof - Bottom, CabBack - DoorZ1));

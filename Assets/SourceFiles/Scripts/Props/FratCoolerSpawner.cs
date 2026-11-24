@@ -72,7 +72,8 @@ namespace DonkaPhiPisa.Props
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward);
 
-            // the first spot that's clear ground
+            // the first spot that's clear ground (and clear of the van, if it's dropping the team off here)
+            Physics.SyncTransforms();
             Vector3 spot = origin + forward * 3.5f;
             foreach (Vector2 o in Offsets)
             {

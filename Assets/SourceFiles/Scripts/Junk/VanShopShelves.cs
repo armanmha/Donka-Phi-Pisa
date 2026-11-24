@@ -1,0 +1,168 @@
+using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.UI;
+using TMPro;
+using UnityEngine;
+
+namespace DonkaPhiPisa.Junk
+{
+    /// <summary>
+    /// Sets out the brothers' goods in the shop behind the van's back doors (every game builds its own): a copy of each
+    /// item's own model on its "ShopSlot:item_id" spot (made by the van builder), a price tag in front of it, and the
+    /// shop's sign. Each item can be bought with E (VanShopItem). PledgeVan adds this to its "Shop" when it wakes up.
+    /// </summary>
+    public class VanShopShelves : MonoBehaviour
+    {
+        private const string SlotPrefix = "ShopSlot:";
+        private static Material _paper;
+
+        private void Start()
+        {
+            foreach (Transform slot in transform)
+            {
+                if (!slot.name.StartsWith(SlotPrefix)) continue;
+                string id = slot.name.Substring(SlotPrefix.Length);
+                if (JunkCatalog.TryGetShop(id, out ShopEntry entry)) SetOut(slot, entry);
+            }
+            Transform sign = transform.Find("ShopSign");
+            if (sign != null)
+            {
+                Transform holder = Unstretched(sign);
+                Card(holder, new Vector3(0f, 0f, 0f), new Vector2(1.1f, 0.16f), new Color(0.1f, 0.07f, 0.05f));
+                Label(holder, "PLEDGE COMMISSARY", new Vector3(0f, 0f, -0.002f), new Vector2(1.02f, 0.13f), MenuStyle.Bone, title: true);
+            }
+        }
+
+        /// <summary>
+        /// A child that undoes the van's sideways stretch (the van is built narrow and widened), so the goods keep their
+        /// own shape.
+        /// </summary>
+        private static Transform Unstretched(Transform parent)
+        {
+            var go = new GameObject("Unstretched");
+            go.transform.SetParent(parent, false);
+            Vector3 s = parent.lossyScale;
+            go.transform.localScale = new Vector3(1f / Mathf.Max(0.01f, s.x), 1f / Mathf.Max(0.01f, s.y), 1f / Mathf.Max(0.01f, s.z));
+            return go.transform;
+        }
+
+        private static void SetOut(Transform slot, ShopEntry entry)
+        {
+            bool paddle = entry.itemId == JunkCatalog.SparePaddleId;
+            ItemData item = ItemDatabase.Find(paddle ? DonkaPhiPisa.Revive.RevivePaddleItem.BaseId : entry.itemId);
+            Transform holder = Unstretched(slot);
+            var display = new GameObject(entry.name).transform;
+            display.SetParent(holder, false);
+
+            // a copy of the item's own look: just its meshes, nothing that acts like a real item
+            Bounds b = default;
+            bool any = false;
+            if (item != null && item.worldPrefab != null)
+            {
+                Transform root = item.worldPrefab.transform;
+                foreach (MeshFilter mf in item.worldPrefab.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf.sharedMesh == null || !mf.TryGetComponent(out MeshRenderer mr)) continue;
+                    Matrix4x4 m = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    var part = new GameObject(mf.name);
+                    part.transform.SetParent(display, false);
+                    part.transform.localPosition = m.GetColumn(3);
+                    part.transform.localRotation = m.rotation;
+                    part.transform.localScale = m.lossyScale;
+                    part.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                    var r = part.AddComponent<MeshRenderer>();
+                    r.sharedMaterials = mr.sharedMaterials;
+                    Bounds pb = TransformBounds(m, mf.sharedMesh.bounds);
+                    if (!any) { b = pb; any = true; } else b.Encapsulate(pb);
+                }
+            }
+            if (!any)
+            {
+                // no model: a plain box so there's still something to buy
+                GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(box.GetComponent<Collider>());
+                box.transform.SetParent(display, false);
+                box.transform.localScale = new Vector3(0.12f, 0.12f, 0.12f);
+                b = new Bounds(Vector3.zero, box.transform.localScale);
+            }
+
+            // sized to fit its spot: small things as they are, the rope and the paddle no bigger than the shelf allows
+            float limit = paddle ? 0.85f : 0.3f;
+            float biggest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            float scale = biggest > limit ? limit / biggest : 1f;
+            display.localScale = Vector3.one * scale;
+            // stood on the spot (the paddle hangs centred on its pegs, letters out)
+            Vector3 centre = b.center * scale;
+            display.localPosition = paddle
+                ? -centre
+                : new Vector3(-centre.x, -b.min.y * scale + 0.002f, -centre.z);
+
+            // look at it and press E to buy it
+            var col = display.gameObject.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = b.center;
+            col.size = Vector3.Max(b.size, Vector3.one * (0.14f / Mathf.Max(0.01f, scale)));
+            VanShopItem buy = display.gameObject.AddComponent<VanShopItem>();
+            buy.entry = entry;
+
+            // the price tag, propped in front
+            Vector3 tagAt = paddle ? new Vector3(0f, -b.size.y * scale * 0.5f - 0.06f, -0.02f) : new Vector3(0f, 0.035f, -0.11f);
+            Card(holder, tagAt, new Vector2(0.15f, 0.07f), new Color(0.86f, 0.82f, 0.7f));
+            Label(holder, $"{entry.name}\n<b>{entry.price} rep</b>", tagAt + new Vector3(0f, 0f, -0.002f), new Vector2(0.14f, 0.062f),
+                new Color(0.14f, 0.1f, 0.08f), title: false);
+        }
+
+        private static Bounds TransformBounds(Matrix4x4 m, Bounds local)
+        {
+            var b = new Bounds(m.MultiplyPoint3x4(local.center), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                b.Encapsulate(m.MultiplyPoint3x4(c));
+            }
+            return b;
+        }
+
+        /// <summary>A flat card facing out of the back of the van (toward -Z).</summary>
+        private static void Card(Transform parent, Vector3 at, Vector2 size, Color colour)
+        {
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Card";
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(parent, false);
+            quad.transform.localPosition = at;
+            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
+            Renderer r = quad.GetComponent<Renderer>();
+            if (_paper == null)
+            {
+                Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                _paper = new Material(lit);
+                _paper.SetFloat("_Smoothness", 0.05f);
+            }
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", colour);
+            block.SetColor("_Color", colour);
+            r.sharedMaterial = _paper;
+            r.SetPropertyBlock(block);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        private static void Label(Transform parent, string text, Vector3 at, Vector2 size, Color colour, bool title)
+        {
+            var go = new GameObject("Label", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            ((RectTransform)go.transform).sizeDelta = size;
+            var tmp = go.AddComponent<TextMeshPro>();
+            MenuStyle style = MenuStyle.Instance;
+            TMP_FontAsset font = style != null ? (title ? style.titleFont : style.textFont) : null;
+            if (font != null) tmp.font = font;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 0.02f;
+            tmp.fontSizeMax = 1.2f;
+            tmp.color = colour;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+            tmp.text = text;
+        }
+    }
+}

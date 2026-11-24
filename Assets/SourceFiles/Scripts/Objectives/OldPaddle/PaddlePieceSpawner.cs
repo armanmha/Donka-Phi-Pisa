@@ -242,19 +242,22 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
             else DonkaPhiPisa.Objectives.TPTrees.TPTreeSpawner.ServerRemove();
 
-            // the frat cooler at the team's spawn, with the tools the objectives need on its lid
+            // the brothers' van: it drops the team off at the spawn (with its shop), then waits at one of the map's exit
+            // points (picked after the altar is placed, so it can be a good run from it)
+            DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
+
+            // the frat cooler at the team's spawn (beside the van), with the tools the objectives need on its lid
             var tools = new System.Collections.Generic.List<string>();
             if (paddle || forestMap) tools.Add(LighterItemId); // the pieces are out there on every forest map, so the lighter is too
             if (tpTrees) tools.AddRange(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerTools()); // 4 piles of TP
             if (forestMap)
                 DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(tools, tpTrees ? DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.CoolerAmounts() : null);
 
-            // the way out: the brothers' van waits, dark, at one of the map's exit points (after the altar is placed,
-            // so it can be a good run from it)
-            DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
-
             // the Paddle Tree (where dead teammates are revived): somewhere new on every forest map, away from both
             if (forestMap) DonkaPhiPisa.Revive.PaddleTreeSpawner.ServerSpawn();
+
+            // party junk around the landmarks, and the brothers' wanted list for tonight (on the cooler)
+            if (forestMap) DonkaPhiPisa.Junk.JunkSpawner.ServerSpawn();
         }
 
         // =====================================================================
@@ -346,7 +349,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         }
 
         /// <summary>What the spawner knows about the current map.</summary>
-        private class MapInfo
+        /// <summary>The map's playable ground (also used by the party junk spawner).</summary>
+        internal class MapInfo
         {
             public bool Valid;
             public Vector3 Spawn;
@@ -426,6 +430,66 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 }
                 spot = default;
                 return false;
+            }
+
+            /// <summary>
+            /// A usable spot within <paramref name="radius"/> of <paramref name="centre"/> (flat, dry, inside the map, room to
+            /// stand), at least <paramref name="minBetween"/> from the others. Ignores the distances from the spawn and exits.
+            /// </summary>
+            public bool FindSpotNear(Vector3 centre, float radius, List<Vector3> placed, float minBetween, out Vector3 spot)
+            {
+                for (int i = 0; i < 80; i++)
+                {
+                    Vector2 r = Random.insideUnitCircle * radius;
+                    var p = new Vector3(centre.x + r.x, 0f, centre.z + r.y);
+                    if (p.x < _area.min.x || p.x > _area.max.x || p.z < _area.min.z || p.z > _area.max.z) continue;
+                    if (!Usable(p, out spot)) continue;
+                    bool crowded = false;
+                    foreach (Vector3 o in placed) if (FlatDistance(o, spot) < minBetween) { crowded = true; break; }
+                    if (!crowded) return true;
+                }
+                spot = default;
+                return false;
+            }
+
+            /// <summary>A usable spot anywhere on the map, at least <paramref name="minFromSpawn"/> from the spawn.</summary>
+            public bool FindSpotAnywhere(List<Vector3> placed, float minFromSpawn, float minBetween, out Vector3 spot)
+            {
+                for (int i = 0; i < 200; i++)
+                {
+                    var p = new Vector3(Random.Range(_area.min.x, _area.max.x), 0f, Random.Range(_area.min.z, _area.max.z));
+                    if (FlatDistance(p, Spawn) < minFromSpawn) continue;
+                    if (FindSpotNear(p, 0.01f, placed, minBetween, out spot)) return true;
+                }
+                spot = default;
+                return false;
+            }
+
+            /// <summary>Flat, dry, not on top of something, room to stand, away from death zones and inside the walls.</summary>
+            private bool Usable(Vector3 p, out Vector3 spot)
+            {
+                spot = default;
+                if (!Ground(p, out RaycastHit hit)) return false;
+                Vector3 q = hit.point;
+                if (Vector3.Angle(hit.normal, Vector3.up) > MaxSlope) return false;
+                Terrain terrain = TerrainAt(q);
+                if (terrain != null)
+                {
+                    float ground = terrain.SampleHeight(q) + terrain.transform.position.y;
+                    if (q.y > ground + MaxAboveTerrain || q.y < ground - 0.5f) return false;
+                }
+                if (Physics.CheckCapsule(q + Vector3.up * 0.5f, q + Vector3.up * 1.6f, 0.35f, ~0, QueryTriggerInteraction.Ignore))
+                    return false;
+                if (_water.IsWater(hit.collider)) return false;
+                if (_water.InWater(q, WaterMargin, GroundHeight)) return false;
+                foreach (Bounds d in _deathZones)
+                {
+                    Bounds b = d; b.Expand(new Vector3(DeathZoneMargin * 2f, 0f, DeathZoneMargin * 2f));
+                    if (InsideXZ(b, q)) return false;
+                }
+                if (!_boundary.Inside(q, Spawn)) return false;
+                spot = q;
+                return true;
             }
 
             private bool TryPoint(Vector3 p, List<Vector3> placed, float k, out Vector3 spot)
@@ -557,8 +621,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 }
             FoundThisMap.Clear();
             ServerSpawnPieces();
-            DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(new[] { LighterItemId });
             DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
+            DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(new[] { LighterItemId });
         }
     }
 

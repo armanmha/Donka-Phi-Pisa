@@ -7,7 +7,8 @@ using UnityEngine.SceneManagement;
 namespace DonkaPhiPisa.Props
 {
     /// <summary>
-    /// Server: picks which of the map's ExitPoints the Pledge Van waits at this match and parks it there, dark.
+    /// Server: picks which of the map's ExitPoints the Pledge Van waits at this match. The van starts the map at the
+    /// team's spawn (they're inside it, and its shop opens), then drives off to that exit and waits there, dark.
     /// The pick is far from where the team started and, if there's an altar, a good run from it (80-150 m) so the
     /// escape from the Were-Donkey is a real chase; never the same exit twice in a row on a map.
     /// A map without ExitPoints keeps its old exit (LevelExitZone); a map with them has its old exit switched off.
@@ -94,8 +95,13 @@ namespace DonkaPhiPisa.Props
                 at.y = groundY;
                 rot = Quaternion.FromToRotation(Vector3.up, groundUp) * rot;
             }
-            _van = Object.Instantiate(prefab, at, rot);
+            // it starts the map at the spawn with the team inside (the drop-off and the shop), then drives off to the exit
+            bool dropOff = DropOffPose(out Vector3 dropAt, out Quaternion dropRot);
+            _van = Object.Instantiate(prefab, dropOff ? dropAt : at, dropOff ? dropRot : rot);
             PledgeVan van = _van.GetComponent<PledgeVan>();
+            van.exitPosition = at;
+            van.exitRotation = rot;
+            van.phase = dropOff ? PledgeVan.Phase.DropOff : PledgeVan.Phase.AtExit;
             van.nextScene = string.IsNullOrEmpty(chosen.nextScene) ? "Camp" : chosen.nextScene;
             // for now the forest maps loop forever: Forest1 -> Forest2 -> Forest1 -> ... (a fresh objective each time)
             string here = SceneManager.GetActiveScene().name;
@@ -107,5 +113,53 @@ namespace DonkaPhiPisa.Props
         }
 
         private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>
+        /// Where the van stands at the start of the map, with the team inside: in the middle of the spawn area, side-on,
+        /// its sliding door toward the way the area faces. It's turned whichever way has fewer trees ahead, since it
+        /// drives off forward when the shop closes. False if the map has no spawn.
+        /// </summary>
+        private static bool DropOffPose(out Vector3 at, out Quaternion rot)
+        {
+            at = default;
+            rot = Quaternion.identity;
+            Vector3 forward;
+            if (SpawnAreaPicker.Current != null) { at = SpawnAreaPicker.Current.transform.position; forward = SpawnAreaPicker.Current.transform.forward; }
+            else if (Object.FindAnyObjectByType<NetworkStartPosition>() is NetworkStartPosition s) { at = s.transform.position; forward = s.transform.forward; }
+            else return false;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            // driving toward -right puts the sliding door (the van's right side) toward the area's facing
+            Vector3 drive = TreesAhead(at, -right) <= TreesAhead(at, right) ? -right : right;
+            float yaw = Quaternion.LookRotation(drive).eulerAngles.y;
+            rot = Quaternion.Euler(0f, yaw, 0f);
+            if (ExitPoint.MeasureGround(at, yaw, out float groundY, out Vector3 groundUp, out _, out _))
+            {
+                at.y = groundY;
+                rot = Quaternion.FromToRotation(Vector3.up, groundUp) * rot;
+            }
+            return true;
+        }
+
+        /// <summary>Trees within a couple of metres of the line 30 m ahead (the drive-off path).</summary>
+        private static int TreesAhead(Vector3 from, Vector3 dir)
+        {
+            int n = 0;
+            foreach (Terrain t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                foreach (TreeInstance tree in t.terrainData.treeInstances)
+                {
+                    Vector3 p = Vector3.Scale(tree.position, t.terrainData.size) + t.transform.position - from;
+                    p.y = 0f;
+                    float along = Vector3.Dot(p, dir);
+                    if (along < 2f || along > 30f) continue;
+                    if ((p - dir * along).magnitude < 2.2f) n++;
+                }
+            }
+            return n;
+        }
     }
 }
