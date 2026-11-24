@@ -12,8 +12,9 @@ namespace DonkaPhiPisa.Junk
     /// <summary>
     /// Server: what the van ride carries into the next map. Every player object is made fresh on each map, so this
     /// remembers, per connection:
-    ///  - what they bought in the van's shop: it lands in their inventory when they spawn, or by the frat cooler if
-    ///    their slots are full;
+    ///  - what they're holding when the van leaves (including anything bought at the van's back doors): it's back in
+    ///    their inventory when they spawn, or by the frat cooler if it somehow doesn't fit. Not the night's tools
+    ///    (paddle pieces, teammates' paddles, the lighter), and junk is handed in before the van leaves;
     ///  - their health, so paddle swats (and every other hit) are a real trade: you start the next map where you left off
     ///    (a dead player who wasn't revived starts fresh);
     ///  - spare paddles bought: each is one more hook on the next map's Paddle Tree.
@@ -56,14 +57,30 @@ namespace DonkaPhiPisa.Junk
         /// <summary>Server: one more hook on the next map's Paddle Tree.</summary>
         public static void ServerAddSpareHook() => _spareHooks++;
 
-        /// <summary>Server: the van is about to leave this map. Remembers every living player's health.</summary>
+        /// <summary>Server: the van is about to leave this map. Remembers every living player's health and what they hold.</summary>
         public static void ServerLeavingMap()
         {
             _leftScene = SceneManager.GetActiveScene();
             HealthByConnection.Clear();
+            Items.Clear();
             foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
-                if (p != null && !p.isDead && p.connectionToClient != null) HealthByConnection[p.connectionToClient.connectionId] = p.health;
+            {
+                if (p == null || p.isDead || p.connectionToClient == null) continue;
+                int id = p.connectionToClient.connectionId;
+                HealthByConnection[id] = p.health;
+                if (!(p.GetComponent<PlayerInventory>() is PlayerInventory inventory)) continue;
+                foreach (InventorySlot slot in inventory.slots)
+                {
+                    if (slot.IsEmpty || !Carries(slot.itemId)) continue;
+                    for (int n = 0; n < slot.count; n++) ServerQueueItem(id, slot.itemId);
+                }
+            }
         }
+
+        /// <summary>Gear rides along; the night's own things don't (pieces of the old paddle, teammates' paddles, the cooler's lighter).</summary>
+        private static bool Carries(string itemId) =>
+            !itemId.Contains(":") && !itemId.StartsWith("paddle_piece") && itemId != DonkaPhiPisa.Revive.RevivePaddleItem.BaseId &&
+            itemId != "lighter"; // the cooler has a fresh one every map
 
         public static void ServerReset()
         {
@@ -98,19 +115,14 @@ namespace DonkaPhiPisa.Junk
                     PlayerInventory inventory = p.GetComponentInChildren<PlayerInventory>();
                     if (inventory == null || inventory.slots.Count == 0) continue; // not set up yet: next frame
                     Items.Remove(id);
-                    var names = new List<string>();
                     bool spilled = false;
                     foreach (string itemId in bought)
                     {
                         ItemData item = ItemDatabase.Get(itemId);
                         if (item == null) continue;
-                        names.Add(item.displayName);
                         if (inventory.TryAdd(item, 1) > 0) { Overflow.Add(itemId); spilled = true; }
                     }
-                    if (names.Count > 0)
-                        inventory.TargetShowMessage(spilled
-                            ? $"From the van: {string.Join(", ", names)} (no room for some: they're by the cooler)"
-                            : $"From the van: {string.Join(", ", names)}");
+                    if (spilled) inventory.TargetShowMessage("No room for everything you brought: the rest is by the cooler.");
                 }
             }
 

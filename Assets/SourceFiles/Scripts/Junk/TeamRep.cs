@@ -21,8 +21,9 @@ namespace DonkaPhiPisa.Junk
 
     /// <summary>
     /// Rep: the team's standing with the brothers, and the only currency (one shared wallet, like a pledge class's
-    /// dues). Earned when the van leaves (VanRide counts the haul), spent in the van's shop, carried over from map to
-    /// map, and gone when the game ends (a team wipe goes back to the main menu).
+    /// dues). Earned by handing junk over at the van's back doors (VanShop), finishing the night's work and getting
+    /// out alive; spent in the shop behind those doors; carried over from map to map, and gone when the game ends
+    /// (a team wipe goes back to the main menu). Tonight's earnings are kept line by line for the ride (VanRide).
     ///
     /// Also tonight's wanted list: the brothers name 2-4 of the junk that spawned on this map (JunkSpawner rolls it).
     /// It's an optional line on the objectives list, "The brothers want: a trophy and 3 red cups (1/4)", and a note
@@ -50,6 +51,12 @@ namespace DonkaPhiPisa.Junk
         private static int _serverRep;
         private static readonly List<WantedEntry> _serverWanted = new List<WantedEntry>();
         private static int _serverHave;
+        private static readonly Dictionary<string, int> Delivered = new Dictionary<string, int>(); // junk handed in tonight
+        private static readonly List<HaulLine> Tonight = new List<HaulLine>();
+        private static bool _fullListPaid;
+
+        /// <summary>Server: what the team earned on this map, line by line (for the ride).</summary>
+        public static IReadOnlyList<HaulLine> ServerTonight => Tonight;
         public static int ServerRep => _serverRep;
         public static IReadOnlyList<WantedEntry> ServerWanted => _serverWanted;
 
@@ -81,6 +88,9 @@ namespace DonkaPhiPisa.Junk
             // a new map: tonight's list is rolled again once its junk spawns
             _serverWanted.Clear();
             _serverHave = 0;
+            Delivered.Clear();
+            Tonight.Clear();
+            _fullListPaid = false;
         }
 
         // ---------------- server API ----------------
@@ -89,6 +99,51 @@ namespace DonkaPhiPisa.Junk
         public static void ServerAddRep(int amount)
         {
             if (amount > 0) _serverRep += amount;
+        }
+
+        /// <summary>Server: rep earned tonight, remembered as a line for the ride ("Finished the night's work +20").</summary>
+        [Server]
+        public static void ServerEarn(string label, int amount)
+        {
+            if (amount <= 0) return;
+            _serverRep += amount;
+            Tonight.Add(new HaulLine { label = label, rep = amount });
+        }
+
+        /// <summary>
+        /// Server: junk handed over at the van. Wanted items pay their list value until the list's amount is reached,
+        /// the rest their base value; the first time the whole list is in, the brothers add the bonus.
+        /// Returns the lines (also added to tonight's earnings); <paramref name="total"/> is the rep earned.
+        /// </summary>
+        [Server]
+        public static List<HaulLine> ServerHandIn(IDictionary<string, int> junk, out int total)
+        {
+            var lines = new List<HaulLine>();
+            total = 0;
+            foreach (JunkInfo j in JunkCatalog.Junk)
+            {
+                if (junk == null || !junk.TryGetValue(j.id, out int n) || n <= 0) continue;
+                int wantedLeft = 0;
+                foreach (WantedEntry w in _serverWanted) if (w.itemId == j.id) wantedLeft += w.count;
+                Delivered.TryGetValue(j.id, out int before);
+                wantedLeft = Math.Max(0, wantedLeft - before);
+                int atList = Math.Min(n, wantedLeft), atBase = n - atList;
+                Delivered[j.id] = before + n;
+                if (atList > 0) lines.Add(new HaulLine { label = (atList == 1 ? j.name : $"{j.name} x{atList}") + " (wanted)", rep = atList * j.listRep });
+                if (atBase > 0) lines.Add(new HaulLine { label = atBase == 1 ? j.name : $"{j.name} x{atBase}", rep = atBase * j.rep });
+            }
+            if (!_fullListPaid && _serverWanted.Count > 0 && JunkCatalog.WantedHave(_serverWanted, Delivered) >= JunkCatalog.WantedTotal(_serverWanted))
+            {
+                _fullListPaid = true;
+                lines.Add(new HaulLine { label = "The whole list", rep = JunkCatalog.FullListBonus });
+            }
+            foreach (HaulLine l in lines)
+            {
+                total += l.rep;
+                _serverRep += l.rep;
+                Tonight.Add(l);
+            }
+            return lines;
         }
 
         /// <summary>Takes rep from the wallet if there's enough. False (and nothing taken) if there isn't.</summary>
@@ -170,6 +225,9 @@ namespace DonkaPhiPisa.Junk
                     _serverWanted.Clear();
                     _serverHave = 0;
                     _lastSignature = null;
+                    Delivered.Clear();
+                    Tonight.Clear();
+                    _fullListPaid = false;
                     MapCarryOver.ServerReset();
                 }
                 return;
@@ -181,7 +239,9 @@ namespace DonkaPhiPisa.Junk
             {
                 _nextRecount = Time.unscaledTime + RecountSeconds;
                 PledgeVan van = FindAnyObjectByType<PledgeVan>();
-                int have = JunkCatalog.WantedHave(_serverWanted, ServerCountTeamJunk(van, onlyPlayersInVan: false));
+                Dictionary<string, int> counts = ServerCountTeamJunk(van, onlyPlayersInVan: false);
+                foreach (KeyValuePair<string, int> d in Delivered) Add(counts, d.Key, d.Value); // already handed in
+                int have = JunkCatalog.WantedHave(_serverWanted, counts);
                 if (have != _serverHave)
                 {
                     _serverHave = have;

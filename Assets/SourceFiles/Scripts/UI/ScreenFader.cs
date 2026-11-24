@@ -16,6 +16,18 @@ namespace DonkaPhiPisa.UI
         private bool _fadeInOnLoad;
         private float _fadeInTime = 1.5f, _fadeInDelay = 0.6f;
 
+        /// <summary>
+        /// While this returns true the screen is held black, whatever else is fading (e.g. a map is still putting the
+        /// player in place; VanWakeUp). Set to null when not needed.
+        /// </summary>
+        public static System.Func<bool> HoldBlackWhile;
+
+        /// <summary>True while the screen is being held black by <see cref="HoldBlackWhile"/>.</summary>
+        public static bool Holding { get; private set; }
+
+        /// <summary>Makes sure the fader exists (so a hold can show even before anything has faded).</summary>
+        public static void Ensure() => Get();
+
         /// <summary>0 = clear, 1 = black.</summary>
         public static float Alpha => _instance != null ? _instance._alpha : 0f;
 
@@ -61,7 +73,12 @@ namespace DonkaPhiPisa.UI
             FadeIn(_fadeInTime);
         }
 
-        private void Update() => _alpha = Mathf.MoveTowards(_alpha, _target, _speed * Time.unscaledDeltaTime);
+        private void Update()
+        {
+            Holding = HoldBlackWhile != null && HoldBlackWhile();
+            if (Holding) { _alpha = 1f; return; }
+            _alpha = Mathf.MoveTowards(_alpha, _target, _speed * Time.unscaledDeltaTime);
+        }
 
         private void OnGUI()
         {

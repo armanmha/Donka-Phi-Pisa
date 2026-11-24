@@ -187,12 +187,12 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             bool paddle = tracker.IndexOf(ObjectiveId) >= 0;
             if (paddle) { ServerSpawnPieces(); ServerAddSteps(tracker); }
 
-            // the frat cooler at the team's spawn, with the tools the objectives need on its lid
-            if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
-
-            // the way out: the brothers' van waits, dark, at one of the map's exit points (after the altar is placed,
-            // so it can be a good run from it)
+            // the brothers' van: it drops the team off at the spawn (with its shop), then waits at one of the map's exit
+            // points (picked after the altar is placed, so it can be a good run from it)
             DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
+
+            // the frat cooler at the team's spawn, with the tools the objectives need on its lid (beside the van)
+            if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
 
             // the Paddle Tree (where dead teammates are revived): somewhere new on every forest map, away from both
             if (forestMap) DonkaPhiPisa.Revive.PaddleTreeSpawner.ServerSpawn();
@@ -558,8 +558,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 }
             FoundThisMap.Clear();
             ServerSpawnPieces();
-            DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(new[] { LighterItemId });
             DonkaPhiPisa.Props.PledgeVanSpawner.ServerSpawn();
+            DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(new[] { LighterItemId });
         }
     }
 

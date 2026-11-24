@@ -48,6 +48,65 @@ namespace DonkaPhiPisa.Junk.EditorTools
             Debug.Log($"[Junk] Built {built.Count} party junk items: {string.Join(", ", built)}. They spawn on the forest maps by themselves.");
         }
 
+        // ---------------- testing (Play mode, as host) ----------------
+
+        [MenuItem(Menu + "Play Mode: Open The Van Shop And Take Me There", priority = 40)]
+        public static void OpenShop()
+        {
+            if (!HostingInPlayMode("[Junk]")) return;
+            DonkaPhiPisa.Props.PledgeVan van = Object.FindAnyObjectByType<DonkaPhiPisa.Props.PledgeVan>();
+            if (van == null) { Debug.LogWarning("[Junk] No Pledge Van on this map (forest maps only, once it's parked)."); return; }
+            if (van.backDoorLeft == null) Debug.LogWarning("[Junk] This van has no back doors yet: run Tools > Donka Phi Pisa > Props > Build Pledge Van (outside Play mode).");
+            // the shop normally opens once everyone's out of the van at the start; this skips straight to it
+            van.ServerDebugOpenShop();
+            // stand a couple of metres behind it, facing the back doors
+            Mirror.NetworkIdentity me = Mirror.NetworkClient.localPlayer;
+            Transform body = me != null && me.GetComponentInChildren<CharacterController>() is CharacterController cc ? cc.transform : null;
+            if (body == null) return;
+            Vector3 behind = van.transform.TransformPoint(new Vector3(0f, 0f, -5.2f));
+            if (Physics.Raycast(behind + Vector3.up * 20f, Vector3.down, out RaycastHit ground, 40f, ~0, QueryTriggerInteraction.Ignore)) behind = ground.point;
+            CharacterController controller = body.GetComponent<CharacterController>();
+            controller.enabled = false;
+            body.position = behind + Vector3.up * 0.1f;
+            body.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(van.transform.position - behind, Vector3.up));
+            controller.enabled = true;
+        }
+
+        [MenuItem(Menu + "Play Mode: Give The Team 100 Rep", priority = 42)]
+        public static void GiveRep()
+        {
+            if (!HostingInPlayMode("[Junk]")) return;
+            TeamRep.ServerAddRep(100);
+            Debug.Log($"[Junk] The team has {TeamRep.ServerRep} rep.");
+        }
+
+        [MenuItem(Menu + "Play Mode: Give Me The Wanted List", priority = 41)]
+        public static void GiveWanted()
+        {
+            if (!HostingInPlayMode("[Junk]")) return;
+            Mirror.NetworkIdentity me = Mirror.NetworkClient.localPlayer;
+            PlayerInventory inventory = me != null ? me.GetComponentInChildren<PlayerInventory>() : null;
+            if (inventory == null) { Debug.LogWarning("[Junk] No local player yet."); return; }
+            if (TeamRep.ServerWanted.Count == 0) { Debug.LogWarning("[Junk] No wanted list on this map (forest maps only, once the junk has spawned)."); return; }
+            var given = new List<string>();
+            foreach (WantedEntry w in TeamRep.ServerWanted)
+            {
+                ItemData item = ItemDatabase.Get(w.itemId);
+                if (item == null) continue;
+                int left = inventory.TryAdd(item, w.count);
+                if (left < w.count) given.Add($"{item.displayName} x{w.count - left}");
+                if (left > 0) Debug.LogWarning($"[Junk] No room for {left} {item.displayName}.");
+            }
+            Debug.Log($"[Junk] Gave you: {string.Join(", ", given)}.");
+        }
+
+        private static bool HostingInPlayMode(string tag)
+        {
+            if (Application.isPlaying && Mirror.NetworkServer.active) return true;
+            Debug.LogWarning($"{tag} Enter Play mode and host a game first.");
+            return false;
+        }
+
         private static IEnumerable<Spec> Specs()
         {
             yield return new Spec
