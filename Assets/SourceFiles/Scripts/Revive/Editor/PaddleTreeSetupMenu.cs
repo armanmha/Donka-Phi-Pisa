@@ -590,39 +590,85 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return mat;
         }
 
-        /// <summary>ΔΦΠ burned into the plank: black char in the middle, browned wood around it.</summary>
+        /// <summary>
+        /// The frat's letters burned into the plank: Donka (the Δ with donkey ears), Φ and Pisa (the leaning two-bar Π),
+        /// taken straight from the paddle artwork so they match everywhere else. Black char in the letters, browned wood
+        /// around them.
+        /// </summary>
         private static Material BurnMaterial()
         {
-            const int w = 224, h = 80;
-            var strokes = new List<(Vector2 a, Vector2 b)>();
-            void S(float ax, float ay, float bx, float by) => strokes.Add((new Vector2(ax, ay), new Vector2(bx, by)));
-            // Δ
-            S(18, 66, 70, 66); S(18, 66, 44, 14); S(70, 66, 44, 14);
-            // Φ
-            for (int i = 0; i < 20; i++)
+            const int w = 224, h = 80, pad = 6;
+            const string art = "Assets/SourceFiles/Resources/HUD/Paddle_Stage0_Full_Clean.png";
+            bool[] letter = new bool[w * h];
+
+            var source = new Texture2D(2, 2);
+            if (File.Exists(art) && source.LoadImage(File.ReadAllBytes(art)))
             {
-                float a0 = i / 20f * Mathf.PI * 2f, a1 = (i + 1) / 20f * Mathf.PI * 2f;
-                S(112 + Mathf.Cos(a0) * 19, 40 + Mathf.Sin(a0) * 20, 112 + Mathf.Cos(a1) * 19, 40 + Mathf.Sin(a1) * 20);
+                Color32[] src = source.GetPixels32();
+                int sw = source.width, sh = source.height;
+                // only the middle of the blade, where the three letters are (not the grain lines, the knot or the edge)
+                int areaX0 = Mathf.RoundToInt(sw * 0.375f), areaX1 = Mathf.RoundToInt(sw * 0.8f);
+                int areaY0 = sh - 1 - Mathf.RoundToInt(sh * 0.623f), areaY1 = sh - 1 - Mathf.RoundToInt(sh * 0.275f);
+                bool IsLetter(int x, int y) // y from the bottom; the dark red letters
+                {
+                    if (x < areaX0 || x > areaX1 || y < areaY0 || y > areaY1) return false;
+                    Color32 c = src[y * sw + x];
+                    return c.a > 127 && c.r > 95 && c.g < 70 && c.b < 80;
+                }
+                // the letters' bounding box
+                int minX = sw, maxX = -1, minY = sh, maxY = -1;
+                for (int y = 0; y < sh; y++)
+                for (int x = 0; x < sw; x++)
+                    if (IsLetter(x, y)) { minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y); }
+                if (maxX >= minX)
+                {
+                    // fit them in the plank, keeping their shape
+                    float scale = Mathf.Min((w - 2f * pad) / (maxX - minX + 1), (h - 2f * pad) / (maxY - minY + 1));
+                    float offX = (w - (maxX - minX + 1) * scale) * 0.5f, offY = (h - (maxY - minY + 1) * scale) * 0.5f;
+                    for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int sx = minX + Mathf.FloorToInt((x + 0.5f - offX) / scale);
+                        int sy = minY + Mathf.FloorToInt((y + 0.5f - offY) / scale);
+                        letter[y * w + x] = IsLetter(sx, sy);
+                    }
+                }
             }
-            S(112, 10, 112, 70);
-            // Π
-            S(150, 16, 206, 16); S(160, 16, 158, 68); S(196, 16, 198, 68);
+            else Debug.LogWarning($"[PaddleTree] Couldn't read {art}; the plank will be blank.");
+            Object.DestroyImmediate(source);
+
+            // how far each pixel is from the nearest letter pixel (a two-pass chamfer distance)
+            var dist = new float[w * h];
+            for (int i = 0; i < dist.Length; i++) dist[i] = letter[i] ? 0f : 999f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float d = dist[y * w + x];
+                if (x > 0) d = Mathf.Min(d, dist[y * w + x - 1] + 1f);
+                if (y > 0) d = Mathf.Min(d, dist[(y - 1) * w + x] + 1f);
+                if (x > 0 && y > 0) d = Mathf.Min(d, dist[(y - 1) * w + x - 1] + 1.414f);
+                if (x < w - 1 && y > 0) d = Mathf.Min(d, dist[(y - 1) * w + x + 1] + 1.414f);
+                dist[y * w + x] = d;
+            }
+            for (int y = h - 1; y >= 0; y--)
+            for (int x = w - 1; x >= 0; x--)
+            {
+                float d = dist[y * w + x];
+                if (x < w - 1) d = Mathf.Min(d, dist[y * w + x + 1] + 1f);
+                if (y < h - 1) d = Mathf.Min(d, dist[(y + 1) * w + x] + 1f);
+                if (x < w - 1 && y < h - 1) d = Mathf.Min(d, dist[(y + 1) * w + x + 1] + 1.414f);
+                if (x > 0 && y < h - 1) d = Mathf.Min(d, dist[(y + 1) * w + x - 1] + 1.414f);
+                dist[y * w + x] = d;
+            }
+
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                var p = new Vector2(x, h - 1 - y);
-                float d = float.MaxValue;
-                foreach ((Vector2 a, Vector2 b) in strokes)
-                {
-                    Vector2 ab = b - a;
-                    float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(0.001f, ab.sqrMagnitude));
-                    d = Mathf.Min(d, Vector2.Distance(p, a + ab * t));
-                }
-                float jitter = Hash(x, y) * 0.8f;
-                float core = Mathf.Clamp01((3.2f + jitter - d) / 1.2f);
-                float scorch = Mathf.Clamp01((7.5f + jitter * 2f - d) / 4f) * 0.55f;
-                Color c = Color.Lerp(new Color(0.24f, 0.15f, 0.08f, scorch), new Color(0.03f, 0.02f, 0.015f, 1f), core);
+                float d = dist[y * w + x] - Hash(x, y) * 0.8f; // ragged, like it was burned in by hand
+                float core = letter[y * w + x] ? 1f : 0f;
+                float scorch = Mathf.Clamp01((4.5f - d) / 4f) * 0.55f;
+                Color c = Color.Lerp(new Color(0.24f, 0.15f, 0.08f), new Color(0.03f, 0.02f, 0.015f), core);
                 c.a = Mathf.Max(core, scorch);
                 px[y * w + x] = c;
             }
