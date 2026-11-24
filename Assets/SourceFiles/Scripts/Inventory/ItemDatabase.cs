@@ -12,11 +12,23 @@ namespace DonkaPhiPisa.Inventory
     {
         private static Dictionary<string, ItemData> _items;
 
+        /// <summary>
+        /// For item ids that aren't assets (e.g. a dead player's paddle, "revive_paddle:12:Paolo"): a system returns the
+        /// ItemData for ids it owns, or null.
+        /// </summary>
+        public static event System.Func<string, ItemData> Resolve;
+
         public static ItemData Get(string itemId)
         {
             if (string.IsNullOrEmpty(itemId)) return null;
             if (_items == null) Load();
             _items.TryGetValue(itemId, out ItemData item);
+            if (item == null && Resolve != null)
+                foreach (System.Func<string, ItemData> resolve in Resolve.GetInvocationList())
+                {
+                    item = resolve(itemId);
+                    if (item != null) return item;
+                }
             if (item == null) Debug.LogWarning($"[ItemDatabase] No ItemData with id '{itemId}'. Is it inside a Resources/Items folder?");
             return item;
         }

@@ -27,12 +27,28 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             // within 75-125 m of the spawn; if nothing fits, allow a little further out
             foreach (float extra in new[] { 0f, 25f, 50f })
-                if (FindClearing(out best, rng, MinFromSpawn, MaxFromSpawn + extra)) return true;
+                if (FindClearing(out best, rng, MinFromSpawn, MaxFromSpawn + extra, RingRadius, null)) return true;
             best = default;
             return false;
         }
 
-        private static bool FindClearing(out Vector3 best, System.Random rng, float minFromSpawn, float maxFromSpawn)
+        /// <summary>
+        /// The same search for anything else that needs an open spot (e.g. the Paddle Tree): <paramref name="minFromSpawn"/>
+        /// to <paramref name="maxFromSpawn"/> metres from the spawn, <paramref name="room"/> metres of clear flat ground
+        /// around it, and at least the given distance from each of <paramref name="keepAway"/>. Tries a bit further
+        /// out if nothing fits.
+        /// </summary>
+        public static bool FindOpenSpot(out Vector3 best, System.Random rng, float minFromSpawn, float maxFromSpawn, float room,
+            IList<(Vector3 point, float minDistance)> keepAway)
+        {
+            foreach (float extra in new[] { 0f, 25f, 50f })
+                if (FindClearing(out best, rng, minFromSpawn, maxFromSpawn + extra, room, keepAway)) return true;
+            best = default;
+            return false;
+        }
+
+        private static bool FindClearing(out Vector3 best, System.Random rng, float minFromSpawn, float maxFromSpawn, float room,
+            IList<(Vector3 point, float minDistance)> keepAway)
         {
             best = default;
             Terrain[] terrains = Terrain.activeTerrains;
@@ -82,9 +98,13 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     if (p.x > e.min.x && p.x < e.max.x && p.z > e.min.z && p.z < e.max.z) { blocked = true; break; }
                 }
                 if (blocked) continue;
+                if (keepAway != null)
+                    foreach ((Vector3 point, float minDistance) in keepAway)
+                        if (FlatDistance(point, p) < minDistance) { blocked = true; break; }
+                if (blocked) continue;
 
                 // dry: the whole clearing (candles and stone ring too) clear of the lake and the river
-                if (water.InWater(p, RingRadius + 1.5f, Ground)) continue;
+                if (water.InWater(p, room + 1.5f, Ground)) continue;
 
                 // flat: the ground 2.5 m and 4 m out stays within half a metre of the centre
                 bool flat = true;
@@ -118,7 +138,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 for (int k = 0; k < 8 && ringInside; k++)
                 {
                     float a = k / 8f * Mathf.PI * 2f;
-                    ringInside = boundary.Inside(p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (RingRadius + 1f), spawn);
+                    ringInside = boundary.Inside(p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (room + 1f), spawn);
                 }
                 if (!ringInside) continue;
 

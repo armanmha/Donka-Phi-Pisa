@@ -181,7 +181,7 @@ namespace DonkaPhiPisa.Health
             {
                 HudTheme.Text(line, "Your paddle fell where you died.", lineStyle, HudTheme.White);
                 line.y += 36f * scale;
-                HudTheme.Text(line, "A teammate has to carry it to a respawn point to bring you back.", lineStyle, HudTheme.WhiteDim);
+                HudTheme.Text(line, "A teammate has to find the Paddle Tree and hang it there to bring you back.", lineStyle, HudTheme.WhiteDim);
             }
         }
 

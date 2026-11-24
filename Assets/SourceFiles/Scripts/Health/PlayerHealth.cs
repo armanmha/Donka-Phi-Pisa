@@ -99,6 +99,7 @@ namespace DonkaPhiPisa.Health
             ServerPlayers.Remove(this);
             RevivePaddle.ServerDropAllCarriedBy(netIdentity);
             RevivePaddle.ServerDestroyPaddlesOwnedBy(netIdentity);
+            RevivePaddleItem.ServerRemoveAllOf(netIdentity);
         }
 
         public override void OnStartClient() => ClientPlayers.Add(this);
@@ -160,6 +161,8 @@ namespace DonkaPhiPisa.Health
 
             // a paddle we were carrying falls where we stand
             RevivePaddle.ServerDropAllCarriedBy(netIdentity);
+            if (TryGetComponent(out DonkaPhiPisa.Inventory.PlayerInventory inventory))
+                RevivePaddleItem.ServerSpillFrom(inventory, transform.position);
 
             if (autoRespawn)
             {
@@ -174,6 +177,10 @@ namespace DonkaPhiPisa.Health
         [Server]
         private void DropPaddle()
         {
+            // the paddle as a real item (picked up into the inventory, hung on the Paddle Tree)
+            Transform at = _paddleSpawnOverride != null ? _paddleSpawnOverride : transform;
+            if (RevivePaddleItem.ServerDrop(netIdentity, at.position, at.eulerAngles.y)) return;
+            // not set up yet: the old carried paddle
             if (revivePaddlePrefab == null)
             {
                 Debug.LogWarning("[PlayerHealth] No revive paddle prefab set (run Tools > Donka Phi Pisa > Revive), " +
