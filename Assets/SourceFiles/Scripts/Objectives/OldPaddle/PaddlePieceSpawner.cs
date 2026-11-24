@@ -28,17 +28,25 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     {
         public const string ObjectiveId = "paddle";
         public const string ObjectiveTitle = "Find the broken pledge paddle pieces";
+        /// <summary>The heading this objective's steps are listed under (Tab).</summary>
+        public const string ObjectiveGroup = "The Old Paddle";
 
         // the steps after finding the pieces, in order (ticked off by StoneAltar and PledgeVan)
-        public const string PlaceStepId = "paddle_place", CandlesStepId = "paddle_candles", RitualStepId = "paddle_ritual", ExitStepId = "exit";
+        public const string PlaceStepId = "paddle_place", CandlesStepId = "paddle_candles", RitualStepId = "paddle_ritual", ExitStepId = ObjectiveTracker.ExitId;
         public const int CandleCount = 4; // the altar's candles
         private static readonly (string id, string title, int goal)[] Steps =
         {
             (PlaceStepId, "Place the broken pledge paddle pieces onto the stone altar", 1),
             (CandlesStepId, "Light the candles with a lighter", CandleCount), // shown as 0/4
             (RitualStepId, "Finish the ritual", 1),
-            (ExitStepId, "Find the exit", 1),
         };
+
+        /// <summary>Server: "Find the exit", the last order on every forest map (after every objective's steps).</summary>
+        public static void ServerAddExit(ObjectiveTracker tracker)
+        {
+            if (tracker == null || tracker.IndexOf(ExitStepId) >= 0) return;
+            tracker.ServerAdd(new ObjectiveDefinition { id = ExitStepId, title = "Find the exit", goal = 1 });
+        }
 
         /// <summary>Server: puts the objective's later steps on the list, right after "find the pieces".</summary>
         private static void ServerAddSteps(ObjectiveTracker tracker)
@@ -46,7 +54,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             string after = ObjectiveId;
             foreach ((string id, string title, int goal) in Steps)
             {
-                tracker.ServerInsertAfter(after, new ObjectiveDefinition { id = id, title = title, goal = goal });
+                tracker.ServerInsertAfter(after, new ObjectiveDefinition { id = id, title = title, goal = goal, group = ObjectiveGroup });
                 after = id;
             }
         }
@@ -180,12 +188,18 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     title = ObjectiveTitle,
                     goal = PaddlePiece.PieceCount,
                     completeOn = ObjectiveEvents.PaddlePieceFound,
+                    group = ObjectiveGroup,
                 });
             }
             if (forestMap) ServerEnsureAltar();
 
             bool paddle = tracker.IndexOf(ObjectiveId) >= 0;
-            if (paddle) { ServerSpawnPieces(); ServerAddSteps(tracker); }
+            if (paddle) { tracker.ServerSetGroup(ObjectiveId, ObjectiveGroup); ServerSpawnPieces(); ServerAddSteps(tracker); }
+
+            // the second objective: TP the trees around the forest
+            if (forestMap) DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ServerAddTo(tracker);
+            // and the way out, always last
+            if (forestMap || paddle) ServerAddExit(tracker);
 
             // the frat cooler at the team's spawn, with the tools the objectives need on its lid
             if (forestMap) DonkaPhiPisa.Props.FratCoolerSpawner.ServerSpawn(paddle ? new[] { LighterItemId } : new string[0]);
@@ -477,9 +491,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                     title = ObjectiveTitle,
                     goal = PaddlePiece.PieceCount,
                     completeOn = ObjectiveEvents.PaddlePieceFound,
+                    group = ObjectiveGroup,
                 });
             }
             ServerAddSteps(tracker);
+            ServerAddExit(tracker);
             foreach (PaddlePiece existing in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
                 if (existing.TryGetComponent(out NetworkIdentity id) && id.isServer) NetworkServer.Destroy(existing.gameObject);
             // and any lighter lying around (one a player is holding stays in their inventory); a fresh one goes on the cooler

@@ -46,8 +46,17 @@ namespace DonkaPhiPisa.Props
             foreach (GameObject g in onWhenArrived) if (g != null) g.SetActive(false);
         }
 
-        public override void OnStartServer() => ObjectiveTracker.ServerAllMainDone += ServerArrive;
-        public override void OnStopServer() => ObjectiveTracker.ServerAllMainDone -= ServerArrive;
+        public override void OnStartServer()
+        {
+            ObjectiveTracker.ServerAllMainDone += ServerArrive;
+            ObjectiveTracker.ServerReadyToLeave += ServerArrive; // every objective done (only "Find the exit" left)
+        }
+
+        public override void OnStopServer()
+        {
+            ObjectiveTracker.ServerAllMainDone -= ServerArrive;
+            ObjectiveTracker.ServerReadyToLeave -= ServerArrive;
+        }
 
         public override void OnStartClient()
         {
@@ -65,10 +74,15 @@ namespace DonkaPhiPisa.Props
             Debug.Log($"[Van] The Pledge Van is waiting at {transform.position}. Next stop: {nextScene}.");
         }
 
-        /// <summary>Server: every van in the map arrives (the ritual calls this when it ends).</summary>
+        /// <summary>
+        /// Server: every van in the map arrives (the ritual calls this when it ends), but only once every objective on the
+        /// map is done: with another objective still open, the van comes when that one's finished instead
+        /// (ObjectiveTracker.ServerReadyToLeave).
+        /// </summary>
         public static void ServerArriveAll()
         {
             if (!NetworkServer.active) return;
+            if (ObjectiveTracker.Instance != null && ObjectiveTracker.Instance.objectives.Count > 0 && !ObjectiveTracker.Instance.ReadyToLeave) return;
             foreach (PledgeVan v in FindObjectsByType<PledgeVan>(FindObjectsSortMode.None)) v.ServerArrive();
         }
 
