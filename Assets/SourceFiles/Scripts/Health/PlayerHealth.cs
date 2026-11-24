@@ -35,8 +35,7 @@ namespace DonkaPhiPisa.Health
         [Tooltip("Dropped where the player dies. Set up by Tools > Donka Phi Pisa > Revive.")]
         public RevivePaddle revivePaddlePrefab;
 
-        [Tooltip("If the whole team is dead, everyone comes back at a RevivePoint after this many seconds. " +
-                 "Placeholder until there's a game over screen.")]
+        [Tooltip("If the whole team is dead, everyone goes back to the main menu after this many seconds.")]
         public float teamWipeRestartDelay = 6f;
 
         [Tooltip("Scripts switched off while dead. Leave empty to use FirstPersonController " +
@@ -189,31 +188,69 @@ namespace DonkaPhiPisa.Health
             NetworkServer.Spawn(paddle.gameObject);
         }
 
-        /// <summary>Nobody is left to carry paddles, so bring everyone back (placeholder for a game over screen).</summary>
+        // the map a team wipe is already restarting from (so two deaths in the same moment don't restart twice)
+        private static UnityEngine.SceneManagement.Scene _wipedScene;
+        private const float WipeFadeTime = 1.5f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _wipedScene = default;
+
+        /// <summary>
+        /// Nobody is left to carry paddles: the run is over. After a few seconds on the death screen everything fades
+        /// to black and the host ends the session, which sends everyone back to the main menu (like Leave Game).
+        /// (A proper "the whole team died" screen comes later.)
+        /// </summary>
         [Server]
         private IEnumerator RestartAfterTeamWipe()
         {
-            yield return new WaitForSeconds(teamWipeRestartDelay);
-            if (!AllDead(ServerPlayers)) yield break;
+            UnityEngine.SceneManagement.Scene here = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (_wipedScene == here) yield break;
+            _wipedScene = here;
+            Debug.Log("[PlayerHealth] The whole team is dead: back to the main menu.");
 
-            foreach (RevivePaddle paddle in new List<RevivePaddle>(RevivePaddle.ServerPaddles))
-                if (paddle != null) NetworkServer.Destroy(paddle.gameObject);
+            yield return new WaitForSeconds(Mathf.Max(0f, teamWipeRestartDelay - WipeFadeTime));
+            RpcTeamWipeFade();
+            yield return new WaitForSeconds(WipeFadeTime + 0.3f);
 
-            foreach (PlayerHealth player in new List<PlayerHealth>(ServerPlayers))
+            NetworkManager manager = NetworkManager.singleton;
+            if (manager == null || !NetworkServer.active) yield break;
+            // stopping the host disconnects everyone; every game goes to the offline scene (the main menu)
+            bool noMenuScene = string.IsNullOrEmpty(manager.offlineScene);
+            if (NetworkClient.isConnected) manager.StopHost();
+            else manager.StopServer();
+            if (noMenuScene) LoadMainMenuByHand(manager);
+        }
+
+        private const string MainMenuScene = "TitleScreen";
+
+        /// <summary>
+        /// Started from a map in the Editor (not from the title screen), the NetworkManager has no offline scene:
+        /// load the title screen ourselves, without this map's NetworkManager (the title screen has its own).
+        /// </summary>
+        private static void LoadMainMenuByHand(NetworkManager manager)
+        {
+            if (manager != null) Destroy(manager.gameObject);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(MainMenuScene);
+        }
+
+        private static void OnDisconnectedGoToMenu()
+        {
+            NetworkClient.OnDisconnectedEvent -= OnDisconnectedGoToMenu;
+            if (NetworkServer.active) return; // the host handles itself
+            LoadMainMenuByHand(NetworkManager.singleton);
+        }
+
+        [ClientRpc]
+        private void RpcTeamWipeFade()
+        {
+            ScreenFader.FadeOut(WipeFadeTime, fadeInOnNextScene: true);
+            Cursor.lockState = CursorLockMode.None; // the menu needs the mouse
+            Cursor.visible = true;
+            // a client whose NetworkManager has no offline scene (started from a map in the Editor) goes there by hand
+            if (!isServer && NetworkManager.singleton != null && string.IsNullOrEmpty(NetworkManager.singleton.offlineScene))
             {
-                if (player == null || !player.isDead) continue;
-
-                if (RevivePoint.All.Count > 0)
-                {
-                    RevivePoint.All[0].SpawnPose(out Vector3 position, out Quaternion rotation);
-                    player.ServerRevive(position, rotation, 1f);
-                }
-                else
-                {
-                    player.health = player.maxHealth;
-                    player.isDead = false;
-                    player.TargetRespawn();
-                }
+                NetworkClient.OnDisconnectedEvent -= OnDisconnectedGoToMenu;
+                NetworkClient.OnDisconnectedEvent += OnDisconnectedGoToMenu;
             }
         }
 

@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Health
         };
 
         private PlayerHealth _health;
+        private float _wipeSeenAt = -1f; // when this screen first saw the whole team dead (for the countdown)
         private DonkaPhiPisa.NPC.PlayerStrikes _strikes;
         private Texture2D[] _bloody, _clean;
         private Texture2D _vignette, _white;
@@ -168,7 +169,13 @@ namespace DonkaPhiPisa.Health
             }
             else if (PlayerHealth.EveryoneDead)
             {
-                HudTheme.Text(line, "Everyone is dead. Starting over...", lineStyle, HudTheme.White);
+                if (_wipeSeenAt < 0f) _wipeSeenAt = Time.time;
+                int seconds = Mathf.Max(0, Mathf.CeilToInt(_health.teamWipeRestartDelay - (Time.time - _wipeSeenAt)));
+                HudTheme.Text(line, "The whole pledge class is dead.", lineStyle, HudTheme.White);
+                line.y += 36f * scale;
+                HudTheme.Text(line, seconds > 0 ? $"Back to the main menu in {seconds}" : "Back to the main menu...",
+                    lineStyle, HudTheme.WhiteDim);
+                return;
             }
             else
             {
