@@ -24705,23 +24705,31 @@ MonoBehaviour:
     - {fileID: 427383997}
     - {fileID: 1432155301}
     - {fileID: 183262387}
-  campfireOutAt: 48
-  campfireFadeTime: 2.5
+  campfireDiesFrom: 44
+  campfireBurnDownTime: 6
+  campfireSmokes: 1
   campfireFlames: {fileID: 0}
   campfireLight: {fileID: 0}
   music: {fileID: 981349488}
   blackout: {fileID: 1560407535}
   shakeCamera: {fileID: 340395907}
+  menu: {fileID: 0}
+  pauseEaseTime: 1.5
   jumpscareOncePerSession: 1
-  falseCalmFor: 2.5
+  falseCalmFor: 5
   lungeDistance: 0.6
   lungeTime: 0.12
+  jumpscareHold: 2.75
   zoomPunch: 12
   staticTime: 1.2
   sting: {fileID: 8300000, guid: 81398a557c9f1954b838a554276304f1, type: 3}
   stingVolume: 0.75
+  staticSound: {fileID: 8300000, guid: bf1767eaebcc0a849b82b0f27d39e17a, type: 3}
+  staticVolume: 0.6
+  stingFadeOut: 0.8
   maxWarble: 0.08
   maxPitchSag: 0.1
+  musicFadeIntoStatic: 2.5
   blackAfterJumpscare: 1.2
   fadeBackTime: 1.5
 --- !u!4 &891847867

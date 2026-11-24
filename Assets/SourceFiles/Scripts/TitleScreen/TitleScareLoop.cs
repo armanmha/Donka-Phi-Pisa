@@ -1,11 +1,13 @@
 using System.Collections;
 using System.Collections.Generic;
 using DonkaPhiPisa.UI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
+using UnityEngine.VFX;
 
 namespace DonkaPhiPisa.TitleScreen
 {
@@ -15,9 +17,11 @@ namespace DonkaPhiPisa.TitleScreen
     ///   - the house lights start failing like old wiring: small dips, then brownouts, then dropouts that sputter back;
     ///   - the music warbles like a stretched tape;
     ///   - in a dropout he's suddenly standing in the forest on the left; he stares, then walks off the left of the view;
-    ///   - a final cut to black, and he's right in your face with a sting. Black, back to calm, repeat.
-    /// Only actually using the menu (pressing an item, opening a screen, going back) resets it; moving the mouse or
-    /// arrowing through the options doesn't.
+    ///   - the campfire burns down and goes out;
+    ///   - a final cut to static, a false calm, and he's right in your face with a sting. Black, back to calm.
+    /// It plays once per game launch: after the jumpscare the menu stays calm for good.
+    /// While the player is in a submenu (Settings, Play...) it holds: the clock stops and things settle down, and it
+    /// picks up where it left off once they're back on the main screen.
     ///
     /// The lights are built to unsettle, not to strobe: big flashes never come faster than about 3 a second.
     /// Set up by Tools > Donka Phi Pisa > Title Screen > Set Up Scare Loop. All times are seconds since the menu was last used.
@@ -108,10 +112,13 @@ namespace DonkaPhiPisa.TitleScreen
         public FlickerGroup[] flickerGroups = new FlickerGroup[0];
 
         [Header("The campfire")]
-        [Tooltip("The campfire dies out this long into the loop, just before the jumpscare.")]
-        public float campfireOutAt = 48f;
-        [Tooltip("Only used if the flames aren't particles: seconds for the light to fade. (With particles the light simply follows the flames out.)")]
-        public float campfireFadeTime = 1f;
+        [Tooltip("The campfire starts burning down this long into the loop.")]
+        public float campfireDiesFrom = 44f;
+        [Tooltip("How long it takes to burn down to nothing (seconds): the flames get lower, smaller and sparser, " +
+                 "struggle back up a little now and then, and go out, leaving a faint ember glow.")]
+        public float campfireBurnDownTime = 6f;
+        [Tooltip("A thin wisp of smoke rises as it goes out.")]
+        public bool campfireSmokes = true;
         [Tooltip("The fire's flames (the \"CampfireFlames\" object if left empty).")]
         public GameObject campfireFlames;
         [Tooltip("The fire's light (the \"FireLight\" object if left empty).")]
@@ -124,32 +131,62 @@ namespace DonkaPhiPisa.TitleScreen
         public Graphic blackout;
         [Tooltip("The camera, jolted by the jumpscare (\"TitleCamera\" if left empty).")]
         public Transform shakeCamera;
+        [Tooltip("The title menu: the scares hold while it's on a submenu (found in the scene if left empty).")]
+        public TitleMenu menu;
+        [Tooltip("How long things take to settle when the player goes into a submenu, and to come back after (seconds).")]
+        public float pauseEaseTime = 1.5f;
 
         [Header("The jumpscare")]
-        [Tooltip("Only once per game launch: after it's been seen, the loop ends with a cut back to calm instead. " +
-                 "(Each press of Play in the editor counts as a new launch.)")]
+        [Tooltip("Only once per game launch: after the jumpscare the menu stays calm for good (no figure, flicker, " +
+                 "warble or campfire). Each press of Play in the editor counts as a new launch. Off = it loops (for testing).")]
         public bool jumpscareOncePerSession = true;
         [Tooltip("After the static clears, everything is back to normal for this long, as if it reset... then he's there.")]
-        public float falseCalmFor = 2.5f;
+        public float falseCalmFor = 5f;
         [Tooltip("How far back he lunges from (metres).")]
         public float lungeDistance = 0.6f;
         [Tooltip("How long the lunge takes (seconds). Shorter = more violent.")]
         public float lungeTime = 0.12f;
+        [Tooltip("How long he stays in your face before the cut to black (seconds).")]
+        public float jumpscareHold = 2.75f;
         [Tooltip("How far the camera zooms in on the hit (degrees of field of view).")]
         public float zoomPunch = 12f;
         [Tooltip("How long the tape static lasts at the final cut, before the screen 'fixes itself' (seconds).")]
         public float staticTime = 1.2f;
 
+        [Header("After the scare")]
+        [Tooltip("Text that fades in on the black after the jumpscare. Empty = no text.")]
+        [TextArea] public string afterMessage = "YOU'RE RUNNING OUT OF TIME.";
+        public float messageSize = 64f;
+        [Tooltip("The least time the text stays up (seconds); the black waits for it.")]
+        public float messageFor = 2.5f;
+        [Tooltip("How long the tape rewind lasts before the menu comes back (seconds). 0 = no rewind.")]
+        public float rewindTime = 1.2f;
+        [Tooltip("Plays during the rewind (optional).")]
+        public AudioClip rewindSound;
+        [Range(0f, 1f)] public float rewindVolume = 0.6f;
+        [Tooltip("The menu comes back on its main screen with Play picked.")]
+        public bool selectPlayAfter = true;
+
         [Header("Sound")]
         [Tooltip("The jumpscare sound. Empty = the jumpscare is silent.")]
         public AudioClip sting;
         [Range(0f, 1f)] public float stingVolume = 1f;
+        [Tooltip("Plays during the tape static (loops if it's shorter than the static). Empty = the static is silent.")]
+        public AudioClip staticSound;
+        [Range(0f, 1f)] public float staticVolume = 0.6f;
+        [Tooltip("Silence at the start and end of the static sound is found and skipped automatically. " +
+                 "If that gets it wrong, put the second the sound really starts here (0 = automatic).")]
+        public float staticSoundStartsAt = 0f;
+        [Tooltip("The last this-many seconds of the jumpscare sound fade out, so it never ends abruptly.")]
+        public float stingFadeOut = 0.8f;
 
         [Header("Feel")]
         [Tooltip("How much the music's pitch wobbles by the jumpscare (0.08 = 8%).")]
         [Range(0f, 0.3f)] public float maxWarble = 0.08f;
         [Tooltip("How far the music's pitch sags by the jumpscare.")]
         [Range(0f, 0.3f)] public float maxPitchSag = 0.1f;
+        [Tooltip("The menu music fades out over this many seconds leading into the static.")]
+        public float musicFadeIntoStatic = 2.5f;
         [Tooltip("The least time it stays black after the jumpscare. It also waits for the jumpscare sound to finish.")]
         public float blackAfterJumpscare = 1.2f;
         [Tooltip("Seconds for the menu and its music to fade back in after the black.")]
@@ -190,7 +227,8 @@ namespace DonkaPhiPisa.TitleScreen
         }
 
         private float _idle;
-        private bool _used;                 // the menu was used since last frame
+        private bool _paused;               // the player is in a submenu: the clock is stopped
+        private float _scareWeight = 1f;    // 1 = the scares at full strength, 0 = settled down (while paused)
         private bool _scaring;              // the jumpscare is playing: nothing cancels it
         private Figure _figureState = Figure.Hidden;
         private bool _walkDone, _forestDone;
@@ -212,28 +250,26 @@ namespace DonkaPhiPisa.TitleScreen
         private Camera _camera;
         private float _cameraFov = 60f;
         private AudioSource _stingSource;
-
-        private void OnEnable() => TitleMenu.Used += OnMenuUsed;
+        private AudioSource _staticSource;
 
         private void OnDisable()
         {
-            TitleMenu.Used -= OnMenuUsed;
             if (_graph.IsValid()) _graph.Destroy();
         }
-
-        private void OnMenuUsed() => _used = true;
 
         private void OnDestroy()
         {
             EndFade();
             if (_noise != null) Destroy(_noise);
             CamcorderOverlay.Frozen = false;
+            CamcorderOverlay.Rewind = 0f;
         }
 
         private void Start()
         {
             if (music == null) music = FindNamed<AudioSource>("Title Ambience");
             if (shakeCamera == null) shakeCamera = FindNamed<Transform>("TitleCamera");
+            if (menu == null) menu = FindAnyObjectByType<TitleMenu>();
             if (music != null) _musicVolume = music.volume;
             if (shakeCamera != null)
             {
@@ -242,6 +278,7 @@ namespace DonkaPhiPisa.TitleScreen
                 if (_camera != null) _cameraFov = _camera.fieldOfView;
             }
             SetUpStatic();
+            SetUpAfterScare();
 
             // the campfire first, so its light is kept out of the flicker groups (it's a fire, not a house light)
             if (campfireFlames == null) campfireFlames = GameObject.Find("CampfireFlames");
@@ -267,22 +304,25 @@ namespace DonkaPhiPisa.TitleScreen
             _stingSource = gameObject.AddComponent<AudioSource>();
             _stingSource.playOnAwake = false;
             _stingSource.spatialBlend = 0f;
+            _staticSource = gameObject.AddComponent<AudioSource>();
+            _staticSource.playOnAwake = false;
+            _staticSource.loop = true;
+            _staticSource.spatialBlend = 0f;
 
             Calm();
         }
 
         private void Update()
         {
-            if (_scaring) { _used = false; return; }
+            if (_scaring) return;
 
-            if (_used)
-            {
-                _used = false;
-                Calm();
-                return;
-            }
+            // seen it this launch: the menu stays calm from now on (Calm() already put everything back)
+            if (jumpscareOncePerSession && SeenThisSession) return;
 
-            _idle += Time.deltaTime;
+            // in a submenu the clock stops and things settle; back on the main screen it picks up where it was
+            _paused = menu != null && !menu.AtRoot;
+            _scareWeight = Mathf.MoveTowards(_scareWeight, _paused ? 0f : 1f, Time.deltaTime / Mathf.Max(0.1f, pauseEaseTime));
+            if (!_paused) _idle += Time.deltaTime;
             if (_idle >= jumpscareAt) { StartCoroutine(Jumpscare()); return; }
 
             UpdateFigure();
@@ -307,9 +347,8 @@ namespace DonkaPhiPisa.TitleScreen
                 }
             }
 
-            // the campfire's light fades as the fire dies, on top of whatever its group is doing
-            if (campfireLight != null)
-                campfireLight.intensity = (_fireLightInGroup ? campfireLight.intensity : _fireLightBase) * _fireLevel;
+            // the campfire's light goes down with the fire
+            if (campfireLight != null) campfireLight.intensity = _fireLightBase * _fireLevel;
 
             if (blackout != null)
             {
@@ -327,7 +366,9 @@ namespace DonkaPhiPisa.TitleScreen
             if (figure == null) return;
 
             // the walk: right to left behind the house, until the house hides him
-            if (!_walkDone && _idle >= walkStartAt && walkStart != null && walkEnd != null)
+            // (paused, he finishes whatever he's already doing, but doesn't start anything new)
+            if (!_walkDone && _idle >= walkStartAt && walkStart != null && walkEnd != null
+                && (_figureState == Figure.Walking || !_paused))
             {
                 if (_figureState != Figure.Walking)
                 {
@@ -364,6 +405,7 @@ namespace DonkaPhiPisa.TitleScreen
         {
             if (_figureState != Figure.Forest)
             {
+                if (_paused) return; // doesn't turn up while the player's in a submenu
                 if (leftEntry != null)
                 {
                     Show(Figure.Forest, leftEntry, silhouetteInForest);
@@ -380,7 +422,7 @@ namespace DonkaPhiPisa.TitleScreen
                     }
                     Show(Figure.Forest, leftSpot, silhouetteInForest);
                     _forestPhase = ForestPhase.Watching;
-                    _forestSince = _idle;
+                    _forestSince = Time.time;
                 }
                 _walkDistance = 0f;
             }
@@ -391,7 +433,7 @@ namespace DonkaPhiPisa.TitleScreen
                     if (StepAlong(leftEntry, leftSpot, walkSpeed, walkClip, WalkClipSpeed))
                     {
                         _forestPhase = ForestPhase.Watching;
-                        _forestSince = _idle;
+                        _forestSince = Time.time;
                     }
                     break;
 
@@ -405,10 +447,11 @@ namespace DonkaPhiPisa.TitleScreen
                         if (look.sqrMagnitude > 0.0001f)
                             figure.rotation = Quaternion.Slerp(figure.rotation, Quaternion.LookRotation(look), 1f - Mathf.Exp(-5f * Time.deltaTime));
                     }
-                    if (_idle >= _forestSince + leftSightingFor)
+                    // (if the player goes into a submenu, he cuts his stare short and leaves)
+                    if (_paused || Time.time >= _forestSince + leftSightingFor)
                     {
                         _forestPhase = ForestPhase.Leaving;
-                        _forestSince = _idle;
+                        _forestSince = Time.time;
                         _walkDistance = 0f;
                         BeginFade();
                     }
@@ -417,7 +460,7 @@ namespace DonkaPhiPisa.TitleScreen
                 case ForestPhase.Leaving:
                     // off into the trees, fading into the dark
                     bool arrived = leftExit == null || StepAlong(leftSpot, leftExit, walkSpeed, walkClip, WalkClipSpeed);
-                    float alpha = 1f - Mathf.Clamp01((_idle - _forestSince) / Mathf.Max(0.1f, forestFadeTime));
+                    float alpha = 1f - Mathf.Clamp01((Time.time - _forestSince) / Mathf.Max(0.1f, forestFadeTime));
                     SetFade(alpha * alpha);
                     if (alpha <= 0f || arrived)
                     {
@@ -495,67 +538,133 @@ namespace DonkaPhiPisa.TitleScreen
 
         // ---------------------------------------------------------------- the campfire
 
-        private ParticleSystem[] _fireParticles = new ParticleSystem[0];
+        /// <summary>One of the fire effect's settings, remembered so it can be turned down and put back.</summary>
+        private class FireSetting
+        {
+            public string name;
+            public float floor;      // how far it goes down as the fire dies (0 = all the way to nothing)
+            public float power = 1f; // > 1: drops off sooner
+            public int kind;         // 0 float, 1 uint, 2 Vector2
+            public float f;
+            public uint u;
+            public Vector2 v;
+        }
+
+        // the fire effect's own controls (SkulmovskiStudio fire, a VFX Graph): what dying down does to each
+        private static readonly (string name, float floor, float power)[] FireDies =
+        {
+            ("Flame_SpawnRateByPercent", 0f, 1f),   // fewer and fewer flames
+            ("Flame_SpawnRateFixed", 0f, 1f),
+            ("FLA_SpawnSizeRnd", 0.35f, 1f),        // smaller ones
+            ("FLA_BaseHeightInUnit", 0.3f, 1f),     // lower ones
+            ("FLA_LifetimeRnd", 0.55f, 1f),         // that don't last as long
+            ("SPB_SpawnRate", 0f, 2f),              // the sparks stop early
+        };
+
+        private VisualEffect _fire;
+        private readonly List<FireSetting> _fireSettings = new List<FireSetting>();
+        private bool _fireHasSmoke, _smokeWasOn;
+        private float _smokeRate;
         private float _fireLightBase;
-        private bool _fireLightInGroup;
-        private bool _fireOut;
+        private Color _fireLightColor;
+        private bool _fireDying;
         private float _fireLevel = 1f; // the fire light x this
+
+        // the colour of the last of it: a deep ember red
+        private static readonly Color EmberColor = new Color(1f, 0.32f, 0.08f);
 
         private void SetUpCampfire()
         {
             if (campfireFlames == null) campfireFlames = GameObject.Find("CampfireFlames");
             if (campfireLight == null) campfireLight = FindNamed<Light>("FireLight");
-            if (campfireFlames != null) _fireParticles = campfireFlames.GetComponentsInChildren<ParticleSystem>(true);
             if (campfireLight != null)
             {
                 _fireLightBase = campfireLight.intensity;
-                foreach (LightGroup g in _groups) if (g.lights.Contains(campfireLight)) _fireLightInGroup = true;
+                _fireLightColor = campfireLight.color;
+            }
+
+            _fire = campfireFlames != null ? campfireFlames.GetComponentInChildren<VisualEffect>(true) : null;
+            if (_fire == null) return;
+            foreach (var (name, floor, power) in FireDies)
+            {
+                var s = new FireSetting { name = name, floor = floor, power = power };
+                if (_fire.HasFloat(name)) { s.kind = 0; s.f = _fire.GetFloat(name); }
+                else if (_fire.HasUInt(name)) { s.kind = 1; s.u = _fire.GetUInt(name); }
+                else if (_fire.HasVector2(name)) { s.kind = 2; s.v = _fire.GetVector2(name); }
+                else continue;
+                _fireSettings.Add(s);
+            }
+            _fireHasSmoke = _fire.HasBool("Smoke") && _fire.HasFloat("SL1_SpawnPerSecond_EXPENSIVE");
+            if (_fireHasSmoke)
+            {
+                _smokeWasOn = _fire.GetBool("Smoke");
+                _smokeRate = _fire.GetFloat("SL1_SpawnPerSecond_EXPENSIVE");
             }
         }
 
-        private int _flamesAtStop;     // how many flames there were when the fire stopped burning
+        // turns the fire's flames down: 1 = burning as normal, 0 = no new flames at all
+        private void SetFire(float amount)
+        {
+            if (_fire == null) return;
+            foreach (FireSetting s in _fireSettings)
+            {
+                float k = Mathf.Lerp(s.floor, 1f, Mathf.Pow(amount, s.power));
+                switch (s.kind)
+                {
+                    case 0: _fire.SetFloat(s.name, s.f * k); break;
+                    case 1: _fire.SetUInt(s.name, (uint)Mathf.RoundToInt(s.u * k)); break;
+                    case 2: _fire.SetVector2(s.name, s.v * k); break;
+                }
+            }
+        }
 
-        // the fire dies just before the jumpscare: the flames stop and burn off, and the light goes with them
+        /// <summary>
+        /// The fire burns down like a real one rather than switching off: the flames get sparser, smaller and lower,
+        /// struggling back up a little now and then, the sparks stop, a wisp of smoke rises, and the last of it is a
+        /// faint red ember glow that fades. The light follows, guttering more the lower it gets.
+        /// </summary>
         private void UpdateCampfire()
         {
-            if (_idle < campfireOutAt) { _fireLevel = 1f; return; }
-
-            if (!_fireOut)
+            float p = Mathf.Clamp01((_idle - campfireDiesFrom) / Mathf.Max(0.1f, campfireBurnDownTime));
+            if (p <= 0f)
             {
-                _fireOut = true;
-                _flamesAtStop = Flames();
-                foreach (ParticleSystem ps in _fireParticles)
-                    if (ps != null) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting); // the last flames burn off
-                if (_fireParticles.Length == 0 && campfireFlames != null) campfireFlames.SetActive(false); // not particles: just put it out
+                if (_fireDying) RelightCampfire();
+                return;
+            }
+            _fireDying = true;
+
+            // sinking, with the odd struggle back up (strongest midway, none at the very end)
+            float struggle = (Mathf.PerlinNoise(Time.time * 0.9f, 3.7f) - 0.5f) * 0.6f * Mathf.Sin(p * Mathf.PI);
+            float amount = p >= 1f ? 0f : Mathf.Clamp01(Mathf.Pow(1f - p, 1.5f) * (1f + struggle));
+            SetFire(amount);
+
+            // a thin wisp of smoke from about halfway, thinning out a few seconds after the flames are gone
+            float afterOut = _idle - campfireDiesFrom - campfireBurnDownTime;
+            if (_fireHasSmoke && campfireSmokes)
+            {
+                float smoke = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, p)) * (1f - Mathf.Clamp01(afterOut / 4f));
+                _fire.SetBool("Smoke", smoke > 0.01f || _smokeWasOn);
+                _fire.SetFloat("SL1_SpawnPerSecond_EXPENSIVE", Mathf.Max(_smokeRate, 2f) * smoke);
             }
 
-            // the light tracks the flames that are left, and is out the moment the last one is
-            float target = 0f;
-            if (_flamesAtStop > 0)
-            {
-                int left = Flames();
-                target = left > 0 ? Mathf.Clamp01(left / (float)_flamesAtStop) : 0f;
-            }
-            else if (_fireParticles.Length > 0)
-                target = 1f - Mathf.Clamp01((_idle - campfireOutAt) / Mathf.Max(0.1f, campfireFadeTime)); // no count to go by
-            _fireLevel = Mathf.Min(_fireLevel, Mathf.Lerp(_fireLevel, target, 1f - Mathf.Exp(-12f * Time.deltaTime)));
-            if (target <= 0f) _fireLevel = 0f;
-        }
-
-        private int Flames()
-        {
-            int count = 0;
-            foreach (ParticleSystem ps in _fireParticles) if (ps != null) count += ps.particleCount;
-            return count;
+            // the light: follows the flames, gutters more as they get low, ends as a dim red glow that fades out
+            float gutter = 1f + (Mathf.PerlinNoise(Time.time * 5f, 1.3f) - 0.5f) * 0.7f * p;
+            float ember = 0.07f * (1f - Mathf.Clamp01(afterOut / 3f));
+            _fireLevel = Mathf.Max(amount * gutter, ember);
+            if (campfireLight != null) campfireLight.color = Color.Lerp(_fireLightColor, EmberColor, p);
         }
 
         private void RelightCampfire()
         {
-            _fireOut = false;
+            _fireDying = false;
             _fireLevel = 1f;
-            if (campfireFlames != null && !campfireFlames.activeSelf) campfireFlames.SetActive(true);
-            foreach (ParticleSystem ps in _fireParticles)
-                if (ps != null) ps.Play(true);
+            SetFire(1f);
+            if (_fireHasSmoke)
+            {
+                _fire.SetBool("Smoke", _smokeWasOn);
+                _fire.SetFloat("SL1_SpawnPerSecond_EXPENSIVE", _smokeRate);
+            }
+            if (campfireLight != null) campfireLight.color = _fireLightColor;
         }
 
         private float _headLook;       // 0..1 how much his head is turned towards the camera
@@ -719,7 +828,7 @@ namespace DonkaPhiPisa.TitleScreen
             float dying = Ramp(dyingAt, jumpscareAt);        // 0..1 through the dying stage
             bool isDying = _idle >= dyingAt;
 
-            if (build > 0f && now >= _nextTurn && _groups.Count > 0)
+            if (build > 0f && !_paused && now >= _nextTurn && _groups.Count > 0)
             {
                 int busy = 0;
                 foreach (LightGroup g in _groups) if (g.Busy(now)) busy++;
@@ -743,7 +852,7 @@ namespace DonkaPhiPisa.TitleScreen
                 float hum = (Mathf.PerlinNoise(now * 1.3f, g.seed) - 0.5f) * 0.08f * build;
                 float level = g.Busy(now) ? GlitchLevel(g, now) : 1f;
                 if (!g.Busy(now)) g.glitch = Glitch.None;
-                g.factor = level * (rest + hum);
+                g.factor = Mathf.Lerp(1f, level * (rest + hum), _scareWeight); // settles back up while paused
             }
         }
 
@@ -850,13 +959,17 @@ namespace DonkaPhiPisa.TitleScreen
         private void UpdateMusic()
         {
             if (music == null) return;
-            float t = Ramp(warbleStart, jumpscareAt);
+            float t = Ramp(warbleStart, jumpscareAt) * _scareWeight; // evens out while paused
             float wobble = Mathf.Sin(Time.time * 2.3f) * 0.6f + Mathf.Sin(Time.time * 5.1f) * 0.4f;
             music.pitch = 1f - maxPitchSag * t * t + maxWarble * t * wobble;
 
             // the odd tape dropout, more often near the end
-            bool dropout = t > 0f && Mathf.PerlinNoise(Time.time * 1.7f, 9.3f) < 0.18f * t;
-            music.volume = _musicVolume * (dropout ? 0.35f : 1f);
+            bool dropout = t > 0f && !_paused && Mathf.PerlinNoise(Time.time * 1.7f, 9.3f) < 0.18f * t;
+
+            // fades away going into the static, so it's already gone when the tape cuts
+            float fade = Mathf.Clamp01((jumpscareAt - _idle) / Mathf.Max(0.01f, musicFadeIntoStatic));
+            fade = Mathf.Lerp(1f, fade * fade, _scareWeight);
+            music.volume = _musicVolume * (dropout ? 0.35f : 1f) * fade;
         }
 
         // ---------------------------------------------------------------- the jumpscare
@@ -870,29 +983,36 @@ namespace DonkaPhiPisa.TitleScreen
         private IEnumerator Jumpscare()
         {
             _scaring = true;
-            bool hit = !(jumpscareOncePerSession && SeenThisSession);
+            _scareWeight = 1f;
 
             // the final cut: the tape goes, static over a dark, silent scene, the timestamp stuck
             _forceLight = 0f;
             Hide();
             if (music != null) music.Stop(); // the menu music stops dead
             CamcorderOverlay.Frozen = true;
+            float soundFrom = 0f, soundTo = 0f;
+            if (staticSound != null)
+            {
+                // only the part that's actually sound, a different bit of it each time
+                FindStaticSound(out soundFrom, out soundTo);
+                _staticSource.clip = staticSound;
+                _staticSource.time = Random.Range(soundFrom, Mathf.Max(soundFrom, soundTo - staticTime));
+                _staticSource.volume = staticVolume;
+                _staticSource.Play();
+            }
             for (float t = 0f; t < staticTime; t += Time.deltaTime)
             {
                 float fadeOut = Mathf.Clamp01((staticTime - t) / 0.15f); // clears quickly at the end
                 ShowStatic(Random.Range(0.7f, 0.95f) * fadeOut);
+                _staticSource.volume = staticVolume * fadeOut; // the hiss clears with the picture
+                // short clip: loops back to where the sound starts, never through the silence
+                if (staticSound != null && (_staticSource.time >= soundTo || _staticSource.time < soundFrom))
+                    _staticSource.time = soundFrom;
                 yield return null;
             }
             ShowStatic(0f);
+            _staticSource.Stop();
             CamcorderOverlay.Frozen = false;
-
-            if (!hit)
-            {
-                // already seen it this session: the tape fixes itself and that's the end of it
-                Calm();
-                _scaring = false;
-                yield break;
-            }
 
             // the tape fixes itself: everything back to normal, the music starting over, as if the menu had reset...
             _forceLight = 1f;
@@ -928,16 +1048,18 @@ namespace DonkaPhiPisa.TitleScreen
                 jumpscareLight.enabled = true;
             }
             _forceLight = 0.4f;
-            float stingEnds = Time.time;
             if (sting != null)
             {
-                _stingSource.PlayOneShot(sting, stingVolume);
-                stingEnds = Time.time + sting.length;
+                _stingSource.clip = sting;
+                _stingSource.volume = stingVolume;
+                _stingSource.Play();
             }
 
-            float hold = 0.75f;
+            float hold = Mathf.Max(0.1f, jumpscareHold);
             for (float t = 0f; t < hold; t += Time.deltaTime)
             {
+                TaperSting();
+
                 // the lunge: fast, easing to a stop right in front of the lens
                 if (figure != null && jumpscareSpot != null)
                 {
@@ -953,7 +1075,11 @@ namespace DonkaPhiPisa.TitleScreen
                 }
 
                 if (shakeCamera != null)
-                    shakeCamera.localPosition = _cameraPosition + Random.insideUnitSphere * (0.06f * (1f - t / hold));
+                {
+                    // a hard jolt on the hit, settling into a steady tremble that lasts as long as he's there
+                    float jolt = Mathf.Clamp01(1f - t / 0.6f);
+                    shakeCamera.localPosition = _cameraPosition + Random.insideUnitSphere * Mathf.Lerp(0.025f, 0.06f, jolt);
+                }
                 yield return null;
             }
 
@@ -964,21 +1090,227 @@ namespace DonkaPhiPisa.TitleScreen
             if (jumpscareLight != null) jumpscareLight.enabled = false;
             Hide();
 
-            // stay black while the jumpscare sound plays out (at least Black After Jumpscare)
-            float blackUntil = Mathf.Max(Time.time + blackAfterJumpscare, stingEnds);
-            while (Time.time < blackUntil) yield return null;
+            // stay black while the jumpscare sound plays out to the end, fading (at least Black After Jumpscare),
+            // with the message fading in on the black and held long enough to read
+            bool hasMessage = _message != null && !string.IsNullOrWhiteSpace(afterMessage);
+            float cutAt = Time.time;
+            float messageFrom = cutAt + 0.5f;
+            float blackUntil = Mathf.Max(cutAt + blackAfterJumpscare, hasMessage ? messageFrom + messageFor : 0f);
+            if (hasMessage) _message.text = afterMessage;
+            while (Time.time < blackUntil || _stingSource.isPlaying)
+            {
+                TaperSting();
+                if (hasMessage) ShowMessage(Mathf.Clamp01((Time.time - messageFrom) / 0.5f));
+                yield return null;
+            }
+            if (hasMessage)
+            {
+                for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+                {
+                    ShowMessage(1f - t / 0.4f);
+                    yield return null;
+                }
+                ShowMessage(0f);
+            }
 
-            // back to calm: the menu and its music fade back in together
+            // back to calm for good (this launch), on the main screen with Play picked
             Calm();
+            if (music != null) music.Stop(); // starts over once the tape's rewound
+            if (selectPlayAfter && menu != null)
+            {
+                GameSettings.Save(); // in case they were partway through changing a setting
+                menu.ResetToFirst();
+            }
+
+            // the tape rewinds back to the start: the picture's back under rolling tracking lines and streaks,
+            // "<< REW" in the corner, the timestamp running backwards
+            if (rewindTime > 0f)
+            {
+                if (rewindSound != null)
+                {
+                    _staticSource.clip = rewindSound;
+                    _staticSource.time = 0f;
+                    _staticSource.volume = rewindVolume;
+                    _staticSource.Play();
+                }
+                if (_rewindLabel != null) _rewindLabel.enabled = true;
+                for (float t = 0f; t < rewindTime; t += Time.deltaTime)
+                {
+                    float p = t / rewindTime;
+                    _blackoutAlpha = Mathf.Clamp01(1f - t / 0.15f);
+                    ShowRewind(p);
+                    CamcorderOverlay.Rewind = Mathf.Max(0.001f, p);
+                    if (_rewindLabel != null) _rewindLabel.alpha = t % 0.6f < 0.4f ? 1f : 0f; // blinks like a VCR's
+                    if (shakeCamera != null) shakeCamera.localPosition = _cameraPosition + Vector3.up * (Random.Range(-1f, 1f) * 0.01f);
+                    if (rewindSound != null) _staticSource.volume = rewindVolume * Mathf.Clamp01((rewindTime - t) / 0.15f);
+                    yield return null;
+                }
+                CamcorderOverlay.Rewind = 0f;
+                if (_rewindLabel != null) _rewindLabel.enabled = false;
+                if (shakeCamera != null) shakeCamera.localPosition = _cameraPosition;
+                _staticSource.Stop();
+                ShowStatic(0f);
+            }
+
+            // the menu (and its music, from the top) fades back in
+            if (music != null)
+            {
+                music.volume = 0f;
+                music.Play();
+            }
+            float blackFrom = _blackoutAlpha;
             for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.1f, fadeBackTime))
             {
-                _blackoutAlpha = 1f - t;
+                _blackoutAlpha = blackFrom * (1f - t);
                 if (music != null) music.volume = _musicVolume * t;
                 yield return null;
             }
             _blackoutAlpha = 0f;
             if (music != null) music.volume = _musicVolume;
             _scaring = false;
+        }
+
+        // ---------------------------------------------------------------- the message and the rewind
+
+        private TMP_Text _message;
+        private TMP_Text _rewindLabel;
+
+        // the text on the black and the VCR's "<< REW", in the camcorder's font, over the blackout
+        private void SetUpAfterScare()
+        {
+            if (blackout == null) return;
+            Canvas canvas = blackout.canvas != null ? blackout.canvas.rootCanvas : null;
+            if (canvas != null && canvas.GetComponent<CanvasScaler>() == null)
+            {
+                // sized like the menu (1920x1080), so the text matches it on any screen
+                var scaler = canvas.gameObject.AddComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920f, 1080f);
+                scaler.matchWidthOrHeight = 1f;
+            }
+
+            var camcorder = FindAnyObjectByType<CamcorderOverlay>();
+            TMP_Text stamp = camcorder != null ? camcorder.timestamp : null;
+
+            _message = MakeText("After Scare Message", stamp);
+            _message.fontSize = messageSize;
+            _message.alignment = TextAlignmentOptions.Center;
+            var rect = _message.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(100f, 0f);
+            rect.offsetMax = new Vector2(-100f, 0f);
+            ShowMessage(0f);
+
+            _rewindLabel = MakeText("Rewind Label", stamp);
+            _rewindLabel.text = "<< REW";
+            _rewindLabel.fontSize = stamp != null ? stamp.fontSize : 34f;
+            _rewindLabel.alignment = TextAlignmentOptions.Left;
+            rect = _rewindLabel.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.anchoredPosition = new Vector2(150f, -107f); // level with REC, on the other side
+            rect.sizeDelta = new Vector2(400f, 60f);
+            _rewindLabel.enabled = false;
+        }
+
+        private TMP_Text MakeText(string objectName, TMP_Text styleFrom)
+        {
+            var go = new GameObject(objectName, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(blackout.transform.parent, false);
+            go.transform.SetAsLastSibling(); // over the blackout
+            var text = go.GetComponent<TextMeshProUGUI>();
+            if (styleFrom != null)
+            {
+                text.font = styleFrom.font;
+                text.fontSharedMaterial = styleFrom.fontSharedMaterial;
+            }
+            text.color = new Color(0.92f, 0.9f, 0.85f);
+            text.raycastTarget = false;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            return text;
+        }
+
+        // the message at this much visibility, with the odd VHS judder
+        private void ShowMessage(float alpha)
+        {
+            if (_message == null) return;
+            _message.enabled = alpha > 0.001f;
+            _message.alpha = alpha;
+            _message.rectTransform.anchoredPosition = Random.value < 0.08f ? new Vector2(Random.Range(-4f, 4f), 0f) : Vector2.zero;
+        }
+
+        // the tape rewinding: tracking bands rolling up the picture and horizontal streaks, strongest midway
+        private void ShowRewind(float progress)
+        {
+            if (_static == null) return;
+            _static.enabled = true;
+            int width = _noise.width, height = _noise.height;
+            float roll = Time.time * 160f; // the bands roll up fast
+            int bandA = height - 1 - Mathf.FloorToInt(roll % height);
+            int bandB = height - 1 - Mathf.FloorToInt((roll * 0.6f + height * 0.5f) % height);
+            for (int y = 0; y < height; y++)
+            {
+                bool band = Mathf.Abs(y - bandA) < 4 || Mathf.Abs(y - bandB) < 2;
+                int streakFrom = -1, streakTo = -1;
+                if (!band && Random.value < 0.12f)
+                {
+                    streakFrom = Random.Range(0, width);
+                    streakTo = streakFrom + Random.Range(8, 50);
+                }
+                for (int x = 0; x < width; x++)
+                {
+                    Color32 c;
+                    if (band) { byte v = (byte)Random.Range(90, 220); c = new Color32(v, v, v, 200); }
+                    else if (x >= streakFrom && x < streakTo) { byte v = (byte)Random.Range(170, 256); c = new Color32(v, v, v, 210); }
+                    else c = new Color32(0, 0, 0, 50); // the picture a little murky
+                    _noisePixels[y * width + x] = c;
+                }
+            }
+            _noise.SetPixels32(_noisePixels);
+            _noise.Apply(false);
+            _static.uvRect = new Rect(0f, 0f, 1f, 1f);
+            _static.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.6f, 1f, Mathf.Sin(progress * Mathf.PI)));
+        }
+
+        private AudioClip _staticChecked;     // the static sound the silence was last looked for in
+        private float _staticFrom, _staticTo; // where its actual sound starts and ends (seconds)
+
+        // finds where the static sound really starts and ends, skipping silence at either end
+        private void FindStaticSound(out float from, out float to)
+        {
+            if (_staticChecked != staticSound)
+            {
+                _staticChecked = staticSound;
+                _staticFrom = 0f;
+                _staticTo = staticSound.length;
+                if (staticSound.loadState != AudioDataLoadState.Loaded) staticSound.LoadAudioData();
+                var data = new float[staticSound.samples * staticSound.channels];
+                if (staticSound.loadState == AudioDataLoadState.Loaded && data.Length > 0 && staticSound.GetData(data, 0))
+                {
+                    const float quiet = 0.02f; // quieter than this counts as silence
+                    int first = 0, last = data.Length - 1;
+                    while (first < data.Length && Mathf.Abs(data[first]) < quiet) first++;
+                    while (last > first && Mathf.Abs(data[last]) < quiet) last--;
+                    if (first < last)
+                    {
+                        float perSecond = staticSound.frequency * staticSound.channels;
+                        _staticFrom = first / perSecond;
+                        _staticTo = (last + 1) / perSecond;
+                    }
+                }
+            }
+            from = staticSoundStartsAt > 0f ? Mathf.Min(staticSoundStartsAt, staticSound.length) : _staticFrom;
+            to = Mathf.Max(from + 0.05f, _staticTo);
+        }
+
+        // fades the jumpscare sound over its last few moments, going by where the sound actually is
+        private void TaperSting()
+        {
+            if (_stingSource == null || _stingSource.clip == null || !_stingSource.isPlaying) return;
+            float left = _stingSource.clip.length - _stingSource.time;
+            float k = Mathf.Clamp01(left / Mathf.Max(0.01f, stingFadeOut));
+            _stingSource.volume = stingVolume * k * k;
         }
 
         // ---------------------------------------------------------------- the tape static
@@ -1036,6 +1368,8 @@ namespace DonkaPhiPisa.TitleScreen
         private void Calm()
         {
             _idle = 0f;
+            _paused = false;
+            _scareWeight = 1f;
             _walkDone = _forestDone = false;
             _forceLight = -1f;
             _blackoutAlpha = 0f;
@@ -1049,6 +1383,7 @@ namespace DonkaPhiPisa.TitleScreen
             RelightCampfire();
             if (jumpscareLight != null) jumpscareLight.enabled = false;
             if (_stingSource != null) _stingSource.Stop(); // the jumpscare sound doesn't carry on into the calm
+            if (_staticSource != null) _staticSource.Stop();
             if (music != null)
             {
                 music.pitch = 1f;
