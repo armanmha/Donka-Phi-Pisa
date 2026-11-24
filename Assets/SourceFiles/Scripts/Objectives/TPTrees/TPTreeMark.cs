@@ -102,6 +102,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees
             _tree.transform.localRotation = Quaternion.identity;
             _tree.transform.localScale = new Vector3(widthScale, heightScale, widthScale);
             _tree.isStatic = false;
+            // TP rolls and their paper hit its branches and leaves, not just the trunk (like every other tree near a throw)
+            DonkaPhiPisa.Items.TPTreeCollision.AttachTo(_tree.transform, prototype);
         }
         private void OnPrototypeChanged(string before, string after) => Layout();
         private void OnSizeChanged(float before, float after) => Layout();

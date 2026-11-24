@@ -24,6 +24,12 @@ namespace DonkaPhiPisa.Inventory
         /// </summary>
         [SyncVar] public string itemIdOverride;
 
+        /// <summary>
+        /// Whether players can pick it up. Off for things that stay in the world as props once used, e.g. a thrown TP roll
+        /// after it stops: it can still be pushed and kicked around, just not taken. Synced.
+        /// </summary>
+        [SyncVar] public bool pickable = true;
+
         /// <summary>The item this really is (the override's, if set).</summary>
         public ItemData Item
         {
@@ -44,13 +50,13 @@ namespace DonkaPhiPisa.Inventory
             return amount > 1 ? $"Pick up {it.displayName} x{amount}" : $"Pick up {it.displayName}";
         }
 
-        public bool CanInteract(PlayerInteractor player) => Item != null;
+        public bool CanInteract(PlayerInteractor player) => Item != null && pickable;
 
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
             ItemData item = Item;
-            if (_taken || item == null) return;
+            if (_taken || item == null || !pickable) return;
 
             PlayerInventory inventory = player.GetComponent<PlayerInventory>();
             if (inventory == null) return;

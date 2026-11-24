@@ -53,6 +53,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             Material nozzleMat = Plastic("TPTree_NozzlePlastic", new Color(0.03f, 0.03f, 0.03f), 0.45f);
             Material puddleMat = PuddleMaterial();
             List<TPTreeMark.TrunkShape> shapes = MeasureTrees();
+            int baked = BakeTreeCollision();
 
             Mesh canMesh = Save(Lathe("TPTree_Can", CanProfile, 40));
             Mesh nozzleMesh = Save(Lathe("TPTree_Nozzle", NozzleProfile, 20));
@@ -110,7 +111,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             var names = new List<string>();
             foreach (TPTreeMark.TrunkShape s in shapes)
                 names.Add($"{s.prototype} ({TPTreeMark.MeanRadiusAt(s, 0.5f) * 2f:F2} m across at 0.5 m)");
-            Debug.Log($"[TPTrees] Built the tree mark at {PrefabPath}. Measured {shapes.Count} tree models: {string.Join(", ", names)}.");
+            Debug.Log($"[TPTrees] Built the tree mark at {PrefabPath}. Measured {shapes.Count} tree models: {string.Join(", ", names)}. " +
+                      $"Baked TP collision shapes for {baked} tree models (Resources/{DonkaPhiPisa.Items.TPTreeCollision.MeshFolder}).");
         }
 
         private static GameObject Part(Transform parent, string name, Mesh mesh, Material mat, bool shadows)
@@ -336,6 +338,58 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
                 foreach (Vector2 q in p) best = Mathf.Max(best, (q - c).magnitude);
             }
             return best;
+        }
+
+        // =====================================================================
+        // TP collision: every tree model's real shape (trunk, branches, leaves)
+        // =====================================================================
+
+        private const string CollisionFolder = "Assets/SourceFiles/Resources/" + DonkaPhiPisa.Items.TPTreeCollision.MeshFolder;
+
+        /// <summary>
+        /// For every tree model on the forest terrains: a copy of its mesh (in the tree's own space) that TP rolls and their
+        /// paper collide with. Single-sided like the model: rolls collide with both sides anyway, and the paper's casts
+        /// look at back faces too. (Doubling every face made each pair push a roll both ways, so it slipped through.)
+        /// Returns how many.
+        /// </summary>
+        [MenuItem(Menu + "Bake Tree Collision Only", priority = 61)]
+        private static void BakeTreeCollisionMenu() => Debug.Log($"[TPTrees] Baked TP collision shapes for {BakeTreeCollision()} tree models.");
+
+        private static int BakeTreeCollision()
+        {
+            EnsureFolder(CollisionFolder);
+            var done = new HashSet<string>();
+            foreach (string path in TerrainAssets)
+            {
+                var data = AssetDatabase.LoadAssetAtPath<TerrainData>(path);
+                if (data == null) continue;
+                foreach (TreePrototype p in data.treePrototypes)
+                {
+                    if (p.prefab == null || done.Contains(p.prefab.name)) continue;
+                    // every mesh in the model, in the tree's own space
+                    var v = new List<Vector3>();
+                    var t = new List<int>();
+                    foreach (MeshFilter mf in p.prefab.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (mf.sharedMesh == null) continue;
+                        Matrix4x4 m = p.prefab.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                        int start = v.Count;
+                        foreach (Vector3 q in mf.sharedMesh.vertices) v.Add(m.MultiplyPoint3x4(q));
+                        foreach (int i in mf.sharedMesh.triangles) t.Add(start + i);
+                    }
+                    if (t.Count == 0) continue;
+                    var mesh = new Mesh { name = p.prefab.name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                    mesh.SetVertices(v);
+                    mesh.SetTriangles(t, 0);
+                    mesh.RecalculateBounds();
+                    string assetPath = $"{CollisionFolder}/{p.prefab.name}.asset";
+                    if (AssetDatabase.LoadAssetAtPath<Mesh>(assetPath) != null) AssetDatabase.DeleteAsset(assetPath);
+                    AssetDatabase.CreateAsset(mesh, assetPath);
+                    done.Add(p.prefab.name);
+                }
+            }
+            AssetDatabase.SaveAssets();
+            return done.Count;
         }
 
         // =====================================================================
