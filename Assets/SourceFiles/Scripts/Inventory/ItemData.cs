@@ -34,7 +34,7 @@ namespace DonkaPhiPisa.Inventory
                  "0.5 kg falls at normal gravity.")]
         [Min(0.01f)] public float weight = 0.5f;
 
-        [Header("Throwing (hold G to charge, release to shoot)")]
+        [Header("Throwing (hold F to charge, release to throw; G drops it)")]
         [Tooltip("G shoots it where you're looking instead of setting it down. The world prefab needs a Rigidbody + NetworkRigidbodyReliable.")]
         public bool throwable;
         [Tooltip("Speed of a quick tap (m/s).")]
@@ -47,7 +47,7 @@ namespace DonkaPhiPisa.Inventory
         [Range(0f, 1f)] public float throwArc = 0.15f;
         [Tooltip("Backspin on release (radians/s).")]
         public float throwSpin = 8f;
-        [Tooltip("Word in the HUD prompt: 'Hold G  Shoot' / 'Hold G  Throw'.")]
+        [Tooltip("Word in the HUD prompt: 'Hold F  Shoot' / 'Hold F  Throw'.")]
         public string throwVerb = "Shoot";
         [Tooltip("While charging, draw the arc and a ring where it will land (green over a TP target). See ThrowAimPreview.")]
         public bool showLandingMarker;
