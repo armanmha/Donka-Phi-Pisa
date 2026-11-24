@@ -41,7 +41,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         private float _spin;
         private ParticleSystem _smoke;
         private AudioSource _hum;
-        private bool _ritualSeen, _blewOut, _revealed, _roared, _donkeySpawned, _chaseStarted;
+        private bool _ritualSeen, _blewOut, _revealed, _roared, _donkeySpawned, _chaseStarted, _transitioned;
         private static AudioClip _humClip, _blowoutClip, _roarClip;
         private static Texture2D _smokeTex;
 
@@ -167,6 +167,15 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 CameraKick.Kick(new Vector3(-2.5f, Random.Range(-1f, 1f), Random.Range(-1.5f, 1.5f)));
             }
 
+            // the demon's coming: a hit as the smoke starts to pour, swelling to its peak just as the Were-Donkey appears
+            // (the recording is 7.5 s, loudest at the very end; the smoke starts 7.5 s before the reveal)
+            if (t >= SmokeStart && !_transitioned)
+            {
+                _transitioned = true;
+                if (t < SmokeStart + 0.5f) // not for someone who joined halfway through it
+                    DonkaPhiPisa.Sound.SoundBank.Play("Altar/DemonTransition", transform.position + Vector3.up * 1.5f, 1f, 5f, 80f);
+            }
+
             if (t >= Blowout && !_blewOut)
             {
                 _blewOut = true;
@@ -177,7 +186,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 _roared = true;
                 WereDonkey donkey = FindAnyObjectByType<WereDonkey>();
                 Vector3 at = donkey != null ? donkey.transform.position + Vector3.up * 2f : transform.position + Vector3.up * 2.5f;
-                PlayClip(ref _roarClip, MakeRoarSound, at, 1f, 60f);
+                // the creature, summoned, growls (the made-up roar if the recording's missing)
+                if (DonkaPhiPisa.Sound.SoundBank.Play("Altar/DemonGrowl", at, 1f, 5f, 90f) == null)
+                    PlayClip(ref _roarClip, MakeRoarSound, at, 1f, 60f);
                 CameraKick.Kick(new Vector3(3f, Random.Range(-1.5f, 1.5f), Random.Range(-2f, 2f)));
             }
 

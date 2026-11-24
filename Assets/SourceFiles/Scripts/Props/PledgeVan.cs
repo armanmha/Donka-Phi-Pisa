@@ -49,7 +49,16 @@ namespace DonkaPhiPisa.Props
         [Tooltip("It drives at least this long (s), then keeps going until nobody can see it before it's gone.")]
         public float driveOffSeconds = 4.5f;
         [Tooltip("How long the host waits after the shop closes before the van is moved to the exit (s). Each game hides it as soon as it's out of sight; this is the latest that can be.")]
-        public float departSeconds = 15f;
+        public float departSeconds = 22f;
+
+        /// <summary>
+        /// Whether the van runs the brothers' shop at the drop-off (the host's choice: Tools > Donka Phi Pisa > Party Junk >
+        /// Van Shop). Off: the team gets out and it drives off, back doors shut, no shop.
+        /// </summary>
+        public static bool ShopEnabled = true;
+
+        /// <summary>This van's shop opens at the drop-off (synced from <see cref="ShopEnabled"/> when it's spawned).</summary>
+        [SyncVar] public bool hasShop = true;
 
         /// <summary>Where the van is in its night (synced).</summary>
         [SyncVar(hook = nameof(OnPhaseChanged))] public Phase phase;
@@ -68,6 +77,8 @@ namespace DonkaPhiPisa.Props
         private readonly HashSet<uint> _wasInside = new HashSet<uint>(); // server: players seen in the van at the drop-off
         private Vector3 _dropOffPosition;          // where it stood at the spawn (for the drive-off)
         private bool _placedLocalPlayer;           // this game's player has been sat in the van
+        private double _allOutSince = -1;          // server, no shop: when the last player got out
+        private const float NoShopClearance = 5f;  // no shop: it leaves once everyone's this far from it (m)
         private float _localSeenAt = -1f;
         private float _doorOpen;      // 0 shut .. 1 open
         private float _backOpen;      // the back doors: 0 shut .. 1 open
@@ -88,6 +99,7 @@ namespace DonkaPhiPisa.Props
 
         public override void OnStartServer()
         {
+            hasShop = ShopEnabled;
             ObjectiveTracker.ServerAllMainDone += ServerArrive;
             phaseSince = NetworkTime.time;
             // a dedicated server still needs the doors for its colliders (a host's game shows it in OnStartClient)
@@ -148,18 +160,40 @@ namespace DonkaPhiPisa.Props
                     yield return new WaitForSeconds(last ? 1.3f : 0.55f);
                 }
             }
-            StartEngine();
-            if (playSounds) yield return new WaitForSeconds(0.6f);
-            if (playSounds) PlayAt(MakeDoorSlide, DoorPoint(), 0.9f, 25f, "DoorSlide");
-            float t = 0f;
-            while (t < 1f)
+            if (!playSounds)
             {
-                t += Time.deltaTime / (playSounds ? 1.2f : 0.01f);
-                SetDoor(Mathf.SmoothStep(0f, 1f, t));
-                yield return null;
+                StartEngine();
+                SetDoor(1f);
+                yield break;
             }
-            SetDoor(1f);
+            // the engine turns over loud enough to hear across the map, settles to an idle, then the door's unlocked
+            // and slides open
+            StartEngine(withStart: true, farReaching: true);
+            yield return new WaitForSeconds(3.2f);
+            yield return OpenSlidingDoor();
         }
+
+        // ---------------- the van's sounds (Resources/Sounds/Van; made-up ones if they're missing) ----------------
+
+        /// <summary>Unlocked, then slid open: the door moves with the rumble of the recording.</summary>
+        private IEnumerator OpenSlidingDoor()
+        {
+            Sfx("VanUnlock", DoorPoint(), 0.8f);
+            yield return new WaitForSeconds(0.45f);
+            if (Sfx("VanSlideOpen", DoorPoint(), 1f) == null) PlayAt(MakeDoorSlide, DoorPoint(), 0.9f, 25f, "DoorSlide");
+            yield return SlideDoor(1f, 0.85f, 0.5f);
+        }
+
+        /// <summary>Slid shut: it thuds home just as the recording does (1.3 s in).</summary>
+        private IEnumerator CloseSlidingDoor()
+        {
+            bool recorded = Sfx("VanSlideClose", DoorPoint(), 1f) != null;
+            yield return SlideDoor(0f, recorded ? 0.6f : 0.45f, recorded ? 0.7f : 0f);
+            if (!recorded) PlayAt(MakeSlam, DoorPoint(), 0.7f, 25f, "DoorSlam");
+        }
+
+        private AudioSource Sfx(string name, Vector3 at, float volume, float delay = 0f, float maxDistance = 40f) =>
+            DonkaPhiPisa.Sound.SoundBank.Play("Van/" + name, at, volume, 2.5f, maxDistance, delay);
 
         // ---------------- the drop-off, the shop, the drive-off ----------------
 
@@ -191,31 +225,26 @@ namespace DonkaPhiPisa.Props
             {
                 case Phase.DropOff:
                     SetLights(true);
-                    SetShopLight(true);
-                    StartEngine();
-                    SetBackDoors(0f);
+                    SetShopLight(false);
+                    SetBackDoors(0f, 0f);
                     if (!animate) { SetDoor(1f); break; }
                     SetDoor(0f);
-                    // you come to in the back of the van; then the door rolls open and the brothers' shop is announced
+                    StopEngine(); // you hear it idling as you come to (DropOffSequence)
+                    // you come to in the back of the van; it pulls up and the engine dies, the door's unlocked and slides
+                    // open, and the brothers' shop is announced
                     VanWakeUp.AfterWaking(() =>
                     {
                         if (this == null || phase != Phase.DropOff) return;
-                        StartCoroutine(SlideDoor(1f, 1.2f, 0.9f));
-                        DonkaPhiPisa.Junk.VanShop.ShowNotice("THE SHOP IS OPEN",
-                            DonkaPhiPisa.Junk.TeamRep.Rep > 0
-                                ? $"Get out and go round the back: {DonkaPhiPisa.Junk.TeamRep.Rep} rep to spend from last round"
-                                : "Get out and go round the back. No rep yet: the brothers take paddle swats");
+                        StartCoroutine(DropOffSequence());
                     });
                     break;
                 case Phase.Shop:
                     SetLights(true);
-                    SetShopLight(true);
-                    StartEngine();
-                    StartCoroutine(SlideDoor(1f, animate ? 0.8f : 0f, 0f)); // the side door stays open while the shop is
-                    StartCoroutine(SwingBackDoors(1f, animate ? 1.4f : 0f, animate ? 0.4f : 0f));
+                    SetDoor(1f); // the side door stays open while the shop is
+                    if (animate) StartCoroutine(OpenShop());
+                    else { SetBackDoors(1f, 1f); SetShopLight(true); }
                     break;
                 case Phase.Departing:
-                    StartEngine();
                     if (animate)
                     {
                         DonkaPhiPisa.Junk.VanShop.ShowNotice("THE NIGHT BEGINS", "The van will be waiting somewhere when the work is done");
@@ -237,17 +266,81 @@ namespace DonkaPhiPisa.Props
             }
         }
 
-        /// <summary>Both doors shut, the engine revs, and it pulls away into the dark; then it's at the exit.</summary>
+        /// <summary>The drop-off: the engine dies, the door's unlocked and slides open, the shop's announced.</summary>
+        private IEnumerator DropOffSequence()
+        {
+            // your hearing comes back with your sight: the engine idling fades up as your eyes open
+            StartEngine();
+            if (_engine != null)
+            {
+                float full = _engine.volume;
+                for (float t = 0f; t < 1.8f && _engine != null; t += Time.deltaTime)
+                {
+                    float k = t / 1.8f;
+                    _engine.volume = full * k * k; // slow at first, like coming round
+                    yield return null;
+                }
+                if (_engine != null) _engine.volume = full;
+            }
+            // then it's switched off (the recording idles a moment before it dies), and the door's unlocked as the
+            // engine shudders to a stop
+            StopEngine(withStop: true);
+            yield return new WaitForSeconds(2f);
+            yield return OpenSlidingDoor();
+            if (!hasShop) yield break; // the van only: no shop to announce
+            DonkaPhiPisa.Sound.SoundBank.Play2D("Shop/CashCount", 0.7f); // the brothers counting the takings
+            DonkaPhiPisa.Junk.VanShop.ShowNotice("THE SHOP IS OPEN",
+                DonkaPhiPisa.Junk.TeamRep.Rep > 0
+                    ? $"Get out and go round the back: {DonkaPhiPisa.Junk.TeamRep.Rep} rep to spend from last round"
+                    : "Get out and go round the back. No rep yet: the brothers take paddle swats");
+        }
+
+        /// <summary>The door-open chime, then the back doors swing open and the shop's light clicks on.</summary>
+        private IEnumerator OpenShop()
+        {
+            Vector3 back = BackPoint();
+            Sfx("VanDoorAlarm", DoorPoint(), 0.5f);
+            yield return new WaitForSeconds(1.0f);
+            Sfx("VanBackDoorOpen", back + transform.right * -0.5f, 1f);
+            Sfx("VanBackDoorOpen", back + transform.right * 0.5f, 0.9f, delay: 0.3f);
+            StartCoroutine(SwingBackDoor(left: true, to: 1f, seconds: 1.4f, delay: 0.15f));
+            StartCoroutine(SwingBackDoor(left: false, to: 1f, seconds: 1.4f, delay: 0.45f));
+            yield return new WaitForSeconds(0.35f);
+            SetShopLight(true);
+            Sfx("VanDomeLight", back + Vector3.up, 0.8f);
+        }
+
+        /// <summary>
+        /// Both doors shut (the slide, then the tailgate), it locks, the engine starts and idles, then it pulls away
+        /// into the dark; then it's at the exit.
+        /// </summary>
         private IEnumerator DriveOff()
         {
             // mist rolls in down the road ahead: the van drives into it and is swallowed up, not just gone
             VanMist.RollIn(transform.position, transform.forward, 12f, 75f, 9f, GroundY);
-            StartCoroutine(SlideDoor(0f, 0.45f, 0f));
-            yield return SwingBackDoors(0f, 0.5f, 0f);
-            PlayAt(MakeSlam, transform.TransformPoint(new Vector3(0f, 1.3f, -2.95f)), 0.8f, 40f, "DoorSlam");
+            yield return CloseSlidingDoor();
+
+            // the tailgate: each back door slams on the recording's thud (0.35 s in)
+            Vector3 back = BackPoint();
+            bool recorded = Sfx("VanTailgateClose", back + transform.right * -0.5f, 1f) != null;
+            Sfx("VanTailgateClose", back + transform.right * 0.5f, 0.9f, delay: 0.3f);
+            StartCoroutine(SwingBackDoor(left: true, to: 0f, seconds: 0.35f, delay: 0f));
+            yield return SwingBackDoor(left: false, to: 0f, seconds: 0.35f, delay: 0.3f);
+            if (!recorded) PlayAt(MakeSlam, back, 0.8f, 40f, "DoorSlam");
+            SetShopLight(false);
+
+            yield return new WaitForSeconds(0.5f);
+            Sfx("VanLock", DoorPoint(), 0.8f);
+            yield return new WaitForSeconds(0.7f);
+            StartEngine(withStart: true, farReaching: false);
+            yield return new WaitForSeconds(3.6f);
+
+            // it pulls away: the drive-away recording rides with it (and fades on its own as it goes)
+            AudioSource driveAway = DonkaPhiPisa.Sound.SoundBank.Play("Van/VanDriveAway", transform.position, 1f, 6f, 150f, follow: transform);
+            if (driveAway != null) StartCoroutine(FadeEngine(0.6f));
             SetColliders(false); // it doesn't shove anyone on the way out (and the ground checks don't hit it)
             ParticleSystem exhaust = VanMist.Exhaust(transform, new Vector3(-0.62f, 0.27f, -3.05f));
-            yield return new WaitForSeconds(0.35f);
+            yield return new WaitForSeconds(0.4f);
 
             // it rolls over the ground on springs: the body follows the ground under its four wheels a moment late,
             // bobs over bumps and squats back as it pulls away; each wheel rides its own patch of ground and spins
@@ -303,7 +396,9 @@ namespace DonkaPhiPisa.Props
                 exhaust.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 Destroy(exhaust.gameObject, 4f);
             }
-            // gone: hidden here until the host moves it to the exit (where it shows again)
+            // gone: hidden here until the host moves it to the exit (where it shows again); the drive-away sound
+            // carries on fading out where it vanished
+            if (driveAway != null) driveAway.transform.SetParent(null, true);
             SetVisible(false);
             StopEngine();
         }
@@ -425,8 +520,8 @@ namespace DonkaPhiPisa.Props
         private IEnumerator SlideDoor(float to, float seconds, float delay)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
-            if (Mathf.Approximately(_doorOpen, to)) { SetDoor(to); yield break; } // already there: no sound
-            if (seconds > 0f) PlayAt(to > _doorOpen ? (System.Func<AudioClip>)MakeDoorSlide : MakeSlam, DoorPoint(), to > _doorOpen ? 0.9f : 0.7f, 25f, to > _doorOpen ? "DoorSlide" : "DoorSlam");
+            if (Mathf.Approximately(_doorOpen, to)) { SetDoor(to); yield break; }
+            // (just the movement: whatever opens or shuts it plays the recorded sounds, OpenSlidingDoor / CloseSlidingDoor)
             float from = _doorOpen;
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
@@ -467,9 +562,33 @@ namespace DonkaPhiPisa.Props
                 if (!c.isTrigger) c.enabled = on;
         }
 
-        private void StopEngine()
+        /// <summary>The engine stops. With <paramref name="withStop"/> you hear it die (the end of the recording).</summary>
+        private void StopEngine(bool withStop = false)
         {
+            if (withStop && DonkaPhiPisa.Sound.SoundBank.Play("Van/VanStop", HornPoint(), 1f, 3f, 60f) != null && _engine != null && _engine.isPlaying)
+            {
+                StartCoroutine(FadeEngine(0.4f)); // the recording takes over from the idle
+                return;
+            }
             if (_engine != null) _engine.Stop();
+        }
+
+        private IEnumerator IdleAfter(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            StartEngine();
+        }
+
+        private IEnumerator FadeEngine(float seconds)
+        {
+            if (_engine == null) yield break;
+            float from = _engine.volume;
+            for (float t = 0f; t < seconds && _engine != null; t += Time.deltaTime)
+            {
+                _engine.volume = Mathf.Lerp(from, 0f, t / seconds);
+                yield return null;
+            }
+            if (_engine != null) { _engine.Stop(); _engine.volume = from; }
         }
 
         // ---------------- sitting this game's player in the van at the start ----------------
@@ -522,7 +641,14 @@ namespace DonkaPhiPisa.Props
                         if (p.GetComponentInParent<NetworkIdentity>() is NetworkIdentity id) _wasInside.Add(id.netId);
                     }
                     bool settled = _wasInside.Count >= alive || since > 10.0;
-                    if (alive > 0 && settled && inside == 0 && since > 2.5) ServerSetPhase(Phase.Shop);
+                    if (alive == 0 || !settled || inside > 0 || since <= 2.5) break;
+                    if (hasShop) { ServerSetPhase(Phase.Shop); break; }
+                    // no shop: once everyone's stepped back from it (or a little while), it leaves
+                    if (_allOutSince < 0) _allOutSince = NetworkTime.time;
+                    bool clear = true;
+                    foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
+                        if (p != null && !p.isDead && Vector3.Distance(p.transform.position, transform.position) < NoShopClearance) clear = false;
+                    if (clear || NetworkTime.time - _allOutSince > 15.0) ServerSetPhase(Phase.Departing);
                     break;
                 }
                 case Phase.Shop:
@@ -540,12 +666,34 @@ namespace DonkaPhiPisa.Props
             }
         }
 
-        /// <summary>0 shut .. 1 swung wide open (the left door turns one way, the right the other).</summary>
-        private void SetBackDoors(float open)
+        /// <summary>0 shut .. 1 swung wide open, for each back door (the left one turns one way, the right the other).</summary>
+        private void SetBackDoors(float left, float right)
         {
-            _backOpen = open;
-            if (backDoorLeft != null) backDoorLeft.localRotation = Quaternion.Euler(0f, backDoorSwing * open, 0f);
-            if (backDoorRight != null) backDoorRight.localRotation = Quaternion.Euler(0f, -backDoorSwing * open, 0f);
+            _backLeft = left;
+            _backRight = right;
+            _backOpen = Mathf.Min(left, right);
+            if (backDoorLeft != null) backDoorLeft.localRotation = Quaternion.Euler(0f, backDoorSwing * left, 0f);
+            if (backDoorRight != null) backDoorRight.localRotation = Quaternion.Euler(0f, -backDoorSwing * right, 0f);
+        }
+
+        private void SetBackDoors(float open) => SetBackDoors(open, open);
+
+        private float _backLeft, _backRight;
+
+        private IEnumerator SwingBackDoor(bool left, float to, float seconds, float delay)
+        {
+            if (delay > 0f) yield return new WaitForSeconds(delay);
+            float from = left ? _backLeft : _backRight;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float k = t / seconds;
+                // opening: quick off the latch, slowing as it swings wide; shutting: speeding up into the slam
+                float e = to > from ? 1f - (1f - k) * (1f - k) * (1f - k) : k * k;
+                float v = Mathf.Lerp(from, to, e);
+                if (left) SetBackDoors(v, _backRight); else SetBackDoors(_backLeft, v);
+                yield return null;
+            }
+            if (left) SetBackDoors(to, _backRight); else SetBackDoors(_backLeft, to);
         }
 
         /// <summary>The shop's open: after the drop-off, until everyone's walked off (every game).</summary>
@@ -563,14 +711,30 @@ namespace DonkaPhiPisa.Props
             slidingDoor.localPosition = _doorShut + new Vector3(outward, 0f, -doorTravel * open);
         }
 
-        private void StartEngine()
+        /// <summary>
+        /// The engine idles (a loop). With <paramref name="withStart"/> it's turned over first (the starter, then it catches);
+        /// <paramref name="farReaching"/> makes the start carry across most of the map (the van arriving at the exit).
+        /// </summary>
+        private void StartEngine(bool withStart = false, bool farReaching = false)
         {
+            if (withStart)
+            {
+                AudioSource start = DonkaPhiPisa.Sound.SoundBank.Play("Van/VanStart", HornPoint(), 1f,
+                    farReaching ? 15f : 3f, farReaching ? 400f : 60f);
+                if (start != null)
+                {
+                    StartCoroutine(IdleAfter(2.9f)); // the idle takes over as the start settles
+                    return;
+                }
+            }
             if (_engine != null)
             {
+                _engine.volume = 0.55f;
                 if (!_engine.isPlaying) _engine.Play();
                 return;
             }
-            _engineClip ??= MakeEngine();
+            AudioClip idle = DonkaPhiPisa.Sound.SoundBank.Get("Van/VanIdle");
+            _engineClip ??= idle != null ? idle : MakeEngine();
             _engine = gameObject.AddComponent<AudioSource>();
             _engine.clip = _engineClip;
             _engine.loop = true;
@@ -634,20 +798,13 @@ namespace DonkaPhiPisa.Props
             ScreenFader.FadeOut(fadeTime, fadeInOnNextScene: true);
         }
 
+        /// <summary>Everyone's in: the sliding door's shut, it locks, and the engine revs as it pulls away.</summary>
         private IEnumerator SlamShut()
         {
             _slamming = true;
-            float t = 0f, backFrom = _backOpen;
-            while (t < 1f)
-            {
-                t += Time.deltaTime / 0.35f;
-                SetDoor(1f - t * t);
-                SetBackDoors(backFrom * (1f - t * t));
-                yield return null;
-            }
-            SetDoor(0f);
             SetBackDoors(0f);
-            PlayAt(MakeSlam, DoorPoint(), 1f, 40f, "DoorSlam");
+            yield return CloseSlidingDoor();
+            Sfx("VanLock", DoorPoint(), 0.8f);
             if (_engine != null) _engine.pitch = 1.35f; // revs as it pulls away
         }
 
@@ -694,6 +851,7 @@ namespace DonkaPhiPisa.Props
 
         private Vector3 HornPoint() => transform.TransformPoint(new Vector3(0f, 1f, 2.7f));
         private Vector3 DoorPoint() => transform.TransformPoint(new Vector3(1.05f, 1.2f, -0.6f));
+        private Vector3 BackPoint() => transform.TransformPoint(new Vector3(0f, 1.3f, -2.95f));
 
         private static readonly Dictionary<string, AudioClip> Cache = new Dictionary<string, AudioClip>();
 
