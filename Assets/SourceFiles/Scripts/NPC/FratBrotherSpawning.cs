@@ -26,9 +26,9 @@ namespace DonkaPhiPisa.NPC
 
         [Header("When")]
         [Tooltip("Seconds into the map before the first one shows up (a calm start).")]
-        public Vector2 firstDelay = new Vector2(30f, 45f);
+        public Vector2 firstDelay = new Vector2(25f, 40f);
         [Tooltip("Seconds between one brother arriving and the next.")]
-        public Vector2 spawnGap = new Vector2(15f, 30f);
+        public Vector2 spawnGap = new Vector2(12f, 25f);
 
         [Header("Where")]
         [Tooltip("How far from the player he's sent toward, in metres.")]
@@ -58,7 +58,7 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("Seconds he remembers where he last saw or heard someone (tutorial: 25).")]
         public float memoryTime = 35f;
         [Tooltip("Seconds without sensing anyone before he gets a rough hint where someone is (tutorial: 20).")]
-        public float trackingHintAfter = 10f;
+        public float trackingHintAfter = 8f;
         [Tooltip("How rough that hint is, in metres: he searches the area, not the exact spot.")]
         public float trackingHintError = 12f;
         [Tooltip("Seconds of no hints about a player who got away from him.")]
@@ -84,7 +84,7 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("How close he gets before he rushes you (tutorial: 7).")]
         public float ambushStartDistance = 9f;
         [Tooltip("Seconds between his scares (tutorial: 25-45).")]
-        public Vector2 scareCooldown = new Vector2(20f, 35f);
+        public Vector2 scareCooldown = new Vector2(18f, 30f);
 
         /// <summary>Puts the forest numbers on a brother about to spawn (server).</summary>
         public void ApplyTo(FratBrotherNPC npc)
@@ -117,6 +117,6 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("A brother this far from every player for a while is moved closer (where nobody can see).")]
         public float relocateDistance = 80f;
         [Tooltip("Seconds he has to be that far away before he's moved.")]
-        public float relocateAfter = 25f;
+        public float relocateAfter = 20f;
     }
 }
