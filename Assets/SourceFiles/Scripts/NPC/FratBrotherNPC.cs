@@ -53,6 +53,8 @@ namespace DonkaPhiPisa.NPC
         [Header("Movement")]
         public float sneakSpeed = 2.2f;
         public float runSpeed = 6.5f;
+        [Tooltip("Speed while closing in on someone who is still far away (further than Stalk Max Distance). 0 = sneak speed the whole way.")]
+        public float travelSpeed = 0f;
 
         [Header("Seeing")]
         public float sightRange = 22f;
@@ -477,7 +479,9 @@ namespace DonkaPhiPisa.NPC
             bool closingIn = _target != null && Time.time >= _cooldownUntil;
 
             SetState(State.Hiding);
-            _agent.speed = sneakSpeed;
+            // far away: jog to catch up; within stalking range: sneak
+            bool far = _target != null && Vector3.Distance(transform.position, center) > stalkMaxDistance + 4f;
+            _agent.speed = far && travelSpeed > 0f ? travelSpeed : sneakSpeed;
             // properly hidden if possible; when closing in, anywhere you're not looking is good enough
             if (HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out Vector3 spot) ||
                 (closingIn && HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out spot, 28, true)))

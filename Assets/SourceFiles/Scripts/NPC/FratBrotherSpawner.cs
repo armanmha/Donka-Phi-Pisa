@@ -12,12 +12,12 @@ namespace DonkaPhiPisa.NPC
     /// Server: frat brothers on the forest maps (every map). Started by PaddlePieceSpawner once the map is set up.
     ///   - How many: 1 to 2 per living player (Frat Brother Spawning asset), re-rolled every couple of minutes so the
     ///     count keeps changing; fewer as players die.
-    ///   - When: none for the first 60-90 s, then one at a time, 25-50 s apart.
-    ///   - Where: 40-60 m from a player (players off on their own more often), never within 35 m of anyone, out of
+    ///   - When: none for the first 30-45 s, then one at a time, 15-30 s apart.
+    ///   - Where: 30-45 m from a player (players off on their own more often), never within 25 m of anyone, out of
     ///     every player's sight, by trees where possible; inside the walls, not in water, away from the spawn, the van
     ///     and the cooler, on walkable ground.
     ///   - Too many (the count dropped): one leaves, where nobody can see.
-    ///   - A brother who drifts 120 m+ from everyone for 40 s is moved closer, out of sight.
+    ///   - A brother who drifts 80 m+ from everyone for 25 s is moved closer, out of sight.
     /// Each one then hides, stalks, jump scares and hazes on his own (FratBrotherNPC), monster chase or not.
     /// </summary>
     public static class FratBrotherSpawner
@@ -76,6 +76,7 @@ namespace DonkaPhiPisa.NPC
                     if (TryFindSpot(settings, players, boundary, water, trees, out Vector3 spot))
                     {
                         GameObject go = Object.Instantiate(settings.prefab, spot, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                        if (go.TryGetComponent(out FratBrotherNPC tuned)) settings.ApplyTo(tuned); // forest numbers: bigger map, sharper senses
                         NetworkServer.Spawn(go);
                         if (go.TryGetComponent(out FratBrotherNPC npc)) Spawned.Add(npc);
                         nextSpawn = Time.time + Range(settings.spawnGap);

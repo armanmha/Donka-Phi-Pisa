@@ -17,11 +17,11 @@ MonoBehaviour:
   maxPerPlayer: 2
   maxBrothers: 8
   rerollEvery: {x: 90, y: 180}
-  firstDelay: {x: 60, y: 90}
-  spawnGap: {x: 25, y: 50}
-  spawnDistance: {x: 40, y: 60}
-  minFromPlayers: 35
+  firstDelay: {x: 30, y: 45}
+  spawnGap: {x: 15, y: 30}
+  spawnDistance: {x: 30, y: 45}
+  minFromPlayers: 25
   minFromSpawn: 30
   minFromWalls: 8
-  relocateDistance: 120
-  relocateAfter: 40
+  relocateDistance: 80
+  relocateAfter: 25
