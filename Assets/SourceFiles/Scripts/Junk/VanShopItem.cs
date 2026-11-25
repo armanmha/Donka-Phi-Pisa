@@ -24,8 +24,10 @@ namespace DonkaPhiPisa.Junk
 
         public string GetPrompt(PlayerInteractor player)
         {
-            string what = entry.itemId == JunkCatalog.SparePaddleId ? $"{entry.name} (one more revive next map)" : entry.name;
+            string what = entry.count > 1 ? $"{entry.name} (x{entry.count})" : entry.name;
+            if (entry.kind == ShopKind.Upgrade && FlashlightUpgrades.LocalHas) return $"{entry.name}: you've already got it";
             if (Affordable) return $"Buy {what}: {entry.price} rep (team has {TeamRep.Rep})";
+            if (!entry.swats) return $"{what}: {entry.price} rep (team has {TeamRep.Rep}). Rep only";
             string swats = VanShop.Swats(entry.Swats);
             PlayerHealth health = player.GetComponent<PlayerHealth>();
             if (health == null || health.isDead || !JunkCatalog.CanTakeSwats(health.health, entry.Swats, health.maxHealth))
@@ -43,6 +45,7 @@ namespace DonkaPhiPisa.Junk
                 NetworkClient.Send(new ShopBuyMessage { itemId = entry.itemId, swats = false });
                 return;
             }
+            if (!entry.swats) return; // rep only
             PlayerHealth health = player.GetComponent<PlayerHealth>();
             if (health == null || health.isDead || !JunkCatalog.CanTakeSwats(health.health, entry.Swats, health.maxHealth)) return;
             if (!Asking)

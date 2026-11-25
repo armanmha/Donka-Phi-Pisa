@@ -229,6 +229,8 @@ namespace DonkaPhiPisa.Junk
                     Tonight.Clear();
                     _fullListPaid = false;
                     MapCarryOver.ServerReset();
+                    VanShop.ServerReset();
+                    FlashlightUpgrades.ServerReset();
                 }
                 return;
             }

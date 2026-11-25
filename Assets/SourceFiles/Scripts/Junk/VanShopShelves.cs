@@ -15,13 +15,45 @@ namespace DonkaPhiPisa.Junk
         private const string SlotPrefix = "ShopSlot:";
         private static Material _paper;
 
+        // where each of the goods goes, in the van's own space: the front of the counter, the shelf, the pegs on the wall
+        private const float CounterY = 0.95f, CounterZ = -2.55f, ShelfY = 1.42f, ShelfZ = -2.40f, PegY = 1.78f, PegZ = -2.32f;
+        private static readonly System.Collections.Generic.Dictionary<string, Vector3> Layout =
+            new System.Collections.Generic.Dictionary<string, Vector3>
+            {
+                { "battery", new Vector3(-0.30f, CounterY, CounterZ) },
+                { JunkCatalog.PaddleTapeId, new Vector3(-0.02f, CounterY, CounterZ) },
+                { "energy_drink", new Vector3(0.26f, CounterY, CounterZ) },
+                { "tp_roll", new Vector3(0.55f, CounterY, CounterZ) },
+                { JunkCatalog.BetterFlashlightId, new Vector3(-0.5f, ShelfY, ShelfZ) },
+                { JunkCatalog.WalkieTalkieId, new Vector3(-0.05f, ShelfY, ShelfZ) },
+                { JunkCatalog.FireworkId, new Vector3(0.42f, ShelfY, ShelfZ) },
+                { JunkCatalog.FoundersPaddleId, new Vector3(0f, PegY, PegZ) },
+            };
+
+        private readonly System.Collections.Generic.Dictionary<string, GameObject> _goods =
+            new System.Collections.Generic.Dictionary<string, GameObject>();
+
+        /// <summary>Gone from the shelf once it's sold out for the run (the Founder's Paddle: there's only one).</summary>
+        private void Update()
+        {
+            if (VanShop.SoldOut.Count == 0) return;
+            foreach (string id in VanShop.SoldOut)
+                if (_goods.TryGetValue(id, out GameObject go) && go != null && go.activeSelf) go.SetActive(false);
+        }
+
         private void Start()
         {
-            foreach (Transform slot in transform)
+            // the van builder's own spots from the first version of the shop aren't used any more
+            foreach (Transform old in transform)
+                if (old.name.StartsWith(SlotPrefix)) old.gameObject.SetActive(false);
+            foreach (ShopEntry entry in JunkCatalog.Shop)
             {
-                if (!slot.name.StartsWith(SlotPrefix)) continue;
-                string id = slot.name.Substring(SlotPrefix.Length);
-                if (JunkCatalog.TryGetShop(id, out ShopEntry entry)) SetOut(slot, entry);
+                if (!Layout.TryGetValue(entry.itemId, out Vector3 at)) continue;
+                var slot = new GameObject("Goods:" + entry.itemId).transform;
+                slot.SetParent(transform, false);
+                slot.localPosition = at;
+                SetOut(slot, entry);
+                _goods[entry.itemId] = slot.gameObject;
             }
             Transform sign = transform.Find("ShopSign");
             if (sign != null)
@@ -47,8 +79,10 @@ namespace DonkaPhiPisa.Junk
 
         private static void SetOut(Transform slot, ShopEntry entry)
         {
-            bool paddle = entry.itemId == JunkCatalog.SparePaddleId;
-            ItemData item = ItemDatabase.Find(paddle ? DonkaPhiPisa.Revive.RevivePaddleItem.BaseId : entry.itemId);
+            // hangs on the pegs: the Founder's Paddle (the revive paddle's look, if it hasn't been built yet)
+            bool paddle = entry.itemId == JunkCatalog.FoundersPaddleId;
+            ItemData item = ItemDatabase.Find(entry.looksLike ?? entry.itemId);
+            if (item == null && paddle) item = ItemDatabase.Find(DonkaPhiPisa.Revive.RevivePaddleItem.BaseId);
             Transform holder = Unstretched(slot);
             var display = new GameObject(entry.name).transform;
             display.SetParent(holder, false);
