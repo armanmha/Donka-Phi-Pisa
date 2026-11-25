@@ -383,7 +383,24 @@ namespace DonkaPhiPisa.NPC
                 if (p != null && p.IsAlive && p.state == HazeState.None) candidates.Add(p);
             if (candidates.Count == 0) return;
 
-            PlayerHazing pick = candidates[Random.Range(0, candidates.Count)];
+            // players off on their own get picked more: sticking together is safer
+            PlayerHazing pick = candidates[0];
+            float total = 0f;
+            var weights = new float[candidates.Count];
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                float alone = 60f;
+                foreach (PlayerHazing other in candidates)
+                    if (other != candidates[i]) alone = Mathf.Min(alone, Vector3.Distance(other.transform.position, candidates[i].transform.position));
+                weights[i] = 1f + alone / 10f; // with a teammate: ~1, 30 m from anyone: ~4
+                total += weights[i];
+            }
+            float roll = Random.value * total;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                roll -= weights[i];
+                if (roll <= 0f) { pick = candidates[i]; break; }
+            }
             Vector2 off = Random.insideUnitCircle * trackingHintError;
             // pretend we heard them a few seconds ago, so he hides nearby but can't ambush until he really senses them
             _known[pick] = new Knowledge { position = pick.transform.position + new Vector3(off.x, 0f, off.y), time = Time.time - 3f };
@@ -690,6 +707,22 @@ namespace DonkaPhiPisa.NPC
         // ---------------- helpers ----------------
 
         /// <summary>Tied up with a player (scaring, hazing, or watching them), so not looking for anyone else.</summary>
+        /// <summary>Scaring, hazing or watching someone drink: leave him be.</summary>
+        public bool ServerBusy => IsBusy;
+
+        /// <summary>
+        /// Server: puts him somewhere else on the map (FratBrotherSpawner moves a brother who drifted far from everyone
+        /// closer, where nobody can see). He goes straight back to hiding from there.
+        /// </summary>
+        [Server]
+        public void ServerTeleport(Vector3 position)
+        {
+            if (!_ready || IsBusy || !NavMesh.SamplePosition(position, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return;
+            _agent.Warp(hit.position);
+            _known.Clear();
+            GoHide();
+        }
+
         private bool IsBusy => state == State.JumpScaring || state == State.Hazing || state == State.Watching;
 
         private void SetState(State next)

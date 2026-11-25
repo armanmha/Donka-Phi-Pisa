@@ -103,11 +103,32 @@ namespace DonkaPhiPisa.NPC.EditorTools
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 Debug.Log($"[FratBrother] {looks.Count} frat bro models + animations on {PrefabPath}. Every frat brother uses them now, the tutorial's too.");
+                EnsureSpawningSettings();
             }
             finally
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        private const string SpawningPath = "Assets/SourceFiles/Resources/NPC/Frat Brother Spawning.asset";
+
+        /// <summary>The forest maps' spawning settings (Resources/NPC/Frat Brother Spawning), pointing at the prefab.</summary>
+        [MenuItem(Menu + "Create Forest Spawning Settings", priority = 41)]
+        public static void EnsureSpawningSettings()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SpawningPath));
+            AssetDatabase.Refresh();
+            var settings = AssetDatabase.LoadAssetAtPath<FratBrotherSpawning>(SpawningPath);
+            if (settings == null)
+            {
+                settings = ScriptableObject.CreateInstance<FratBrotherSpawning>();
+                AssetDatabase.CreateAsset(settings, SpawningPath);
+            }
+            settings.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[FratBrother] Forest spawning settings: {SpawningPath} (tweak how many, when and where there).");
         }
 
         private static Bounds Measure(GameObject go)
