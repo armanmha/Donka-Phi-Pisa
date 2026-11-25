@@ -54,6 +54,7 @@ namespace DonkaPhiPisa.Junk
         private static readonly Dictionary<string, int> Delivered = new Dictionary<string, int>(); // junk handed in tonight
         private static readonly List<HaulLine> Tonight = new List<HaulLine>();
         private static bool _fullListPaid;
+        private static readonly Dictionary<string, (int line, int count)> Stacked = new Dictionary<string, (int, int)>(); // repeat earnings, one line each
 
         /// <summary>Server: what the team earned on this map, line by line (for the ride).</summary>
         public static IReadOnlyList<HaulLine> ServerTonight => Tonight;
@@ -90,6 +91,7 @@ namespace DonkaPhiPisa.Junk
             _serverHave = 0;
             Delivered.Clear();
             Tonight.Clear();
+            Stacked.Clear();
             _fullListPaid = false;
         }
 
@@ -108,6 +110,26 @@ namespace DonkaPhiPisa.Junk
             if (amount <= 0) return;
             _serverRep += amount;
             Tonight.Add(new HaulLine { label = label, rep = amount });
+        }
+
+        /// <summary>
+        /// Server: rep earned for something that can happen many times tonight. They share one line on the ride,
+        /// e.g. "Passed a hazing +2", then "Passed 3 hazings +6". <paramref name="many"/> has {0} for the count.
+        /// </summary>
+        [Server]
+        public static void ServerEarnStacking(string one, string many, int each)
+        {
+            if (each <= 0) return;
+            _serverRep += each;
+            if (Stacked.TryGetValue(one, out var s) && s.line < Tonight.Count)
+            {
+                int count = s.count + 1;
+                Tonight[s.line] = new HaulLine { label = string.Format(many, count), rep = count * each };
+                Stacked[one] = (s.line, count);
+                return;
+            }
+            Stacked[one] = (Tonight.Count, 1);
+            Tonight.Add(new HaulLine { label = one, rep = each });
         }
 
         /// <summary>
@@ -227,6 +249,7 @@ namespace DonkaPhiPisa.Junk
                     _lastSignature = null;
                     Delivered.Clear();
                     Tonight.Clear();
+                    Stacked.Clear();
                     _fullListPaid = false;
                     MapCarryOver.ServerReset();
                     VanShop.ServerReset();

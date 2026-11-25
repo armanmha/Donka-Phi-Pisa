@@ -168,6 +168,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Revive.PaddleTreeSpawner.PrefabResource));
+            DonkaPhiPisa.NPC.FratBrotherSpawning brothers = DonkaPhiPisa.NPC.FratBrotherSpawner.Settings;
+            if (brothers != null) Register(manager, brothers.prefab);
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Objectives.TPTrees.TPTreeMark.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
@@ -255,6 +257,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
             // the Paddle Tree (where dead teammates are revived): somewhere new on every forest map, away from both
             if (forestMap) DonkaPhiPisa.Revive.PaddleTreeSpawner.ServerSpawn();
+
+            // the frat brothers: 1-2 per pledge, on every forest map (runs until the next map loads)
+            if (forestMap) StartCoroutine(DonkaPhiPisa.NPC.FratBrotherSpawner.ServerRun());
 
             // party junk around the landmarks, and the brothers' wanted list for tonight (on the cooler)
             if (forestMap) DonkaPhiPisa.Junk.JunkSpawner.ServerSpawn();

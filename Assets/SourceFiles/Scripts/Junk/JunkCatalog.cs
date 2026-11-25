@@ -89,6 +89,8 @@ namespace DonkaPhiPisa.Junk
     public static class JunkCatalog
     {
         public const int ObjectiveRep = 20, FullListBonus = 25, AliveRep = 5;
+        /// <summary>Rep for each hazing minigame a pledge passes (the brothers respect that).</summary>
+        public const int HazingRep = 2;
 
         /// <summary>One swat takes this much of a player's max health.</summary>
         public const float SwatFraction = 0.2f;
