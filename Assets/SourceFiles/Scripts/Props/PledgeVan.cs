@@ -95,7 +95,10 @@ namespace DonkaPhiPisa.Props
             if (shop != null && shop.GetComponent<DonkaPhiPisa.Junk.VanShopShelves>() == null) shop.gameObject.AddComponent<DonkaPhiPisa.Junk.VanShopShelves>();
             foreach (GameObject g in onWhenArrived) if (g != null) g.SetActive(false);
             SetShopLight(false);
+            _haul = DonkaPhiPisa.Junk.HaulCooler.Create(this); // stands beside it at the exit
         }
+
+        private DonkaPhiPisa.Junk.HaulCooler _haul;
 
         public override void OnStartServer()
         {
@@ -231,6 +234,7 @@ namespace DonkaPhiPisa.Props
         private void ShowPhase(Phase p, bool animate)
         {
             StopAllCoroutines();
+            if (p != Phase.AtExit && _haul != null) _haul.Hide(); // only out at the exit
             switch (p)
             {
                 case Phase.DropOff:
@@ -523,6 +527,8 @@ namespace DonkaPhiPisa.Props
             SetVisible(true);
             if (exitPosition != Vector3.zero) transform.SetPositionAndRotation(exitPosition, exitRotation);
             ResetWheels();
+            // the haul cooler waits beside it, for stashing junk until the team leaves
+            if (_haul != null) _haul.PlaceBeside(transform);
             SetColliders(true);
             if (_engine != null) _engine.pitch = 1f;
         }
