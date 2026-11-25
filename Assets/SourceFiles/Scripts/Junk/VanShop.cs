@@ -17,7 +17,11 @@ namespace DonkaPhiPisa.Junk
     }
 
     // Server -> everyone: something was just bought at the van (the till rings)
-    public struct ShopSoldMessage : NetworkMessage { }
+    public struct ShopSoldMessage : NetworkMessage
+    {
+        public string itemId;
+        public bool soldOut; // that was the last one this run (the Founder's Paddle)
+    }
 
     // Server -> the buyer: they just took this many swats (crack, flash)
     public struct ShopSwatMessage : NetworkMessage
@@ -71,11 +75,11 @@ namespace DonkaPhiPisa.Junk
                 _serverHooked = true;
             }
 
-            if (!NetworkClient.active) _clientHooked = false;
+            if (!NetworkClient.active) { _clientHooked = false; SoldOut.Clear(); }
             else if (!_clientHooked)
             {
                 NetworkClient.ReplaceHandler<ShopSwatMessage>(OnSwat);
-                NetworkClient.ReplaceHandler<ShopSoldMessage>(_ => OnSold());
+                NetworkClient.ReplaceHandler<ShopSoldMessage>(OnSold);
                 _clientHooked = true;
             }
         }
@@ -98,15 +102,33 @@ namespace DonkaPhiPisa.Junk
         {
             if (!AtShop(conn, out _, out PlayerHealth health, out PlayerInventory inventory)) return;
             if (!JunkCatalog.TryGetShop(msg.itemId, out ShopEntry entry)) return;
-            bool spare = entry.itemId == JunkCatalog.SparePaddleId;
-            ItemData item = spare ? null : ItemDatabase.Get(entry.itemId);
-            if (!spare && (item == null || !HasRoom(inventory, item)))
+
+            // in stock? (the Founder's Paddle: one for the whole run)
+            SoldThisRun.TryGetValue(entry.itemId, out int sold);
+            if (entry.stockPerRun > 0 && sold >= entry.stockPerRun)
             {
-                inventory.TargetShowMessage(item == null ? "The brothers are out of that." : "No room in your pockets.");
+                inventory.TargetShowMessage($"The brothers only had the one {entry.name}.");
+                return;
+            }
+            // something you can carry: there has to be room for it (both walkie-talkies)
+            ItemData item = null;
+            if (entry.kind == ShopKind.Item)
+            {
+                item = ItemDatabase.Get(entry.itemId);
+                if (item == null) { inventory.TargetShowMessage("The brothers are out of that."); return; }
+                if (FreeRoom(inventory, item) < entry.count)
+                {
+                    inventory.TargetShowMessage(entry.count > 1 ? $"No room in your pockets for {entry.count}." : "No room in your pockets.");
+                    return;
+                }
+            }
+            else if (entry.kind == ShopKind.Upgrade && FlashlightUpgrades.ServerHas(conn))
+            {
+                inventory.TargetShowMessage($"You've already got the {entry.name}.");
                 return;
             }
 
-            string who = PlayerRoster.ServerNameOf(conn);
+            // pay: rep, or (if the brothers take them for this) paddle swats
             int swats = entry.Swats;
             if (!msg.swats)
             {
@@ -118,6 +140,11 @@ namespace DonkaPhiPisa.Junk
             }
             else
             {
+                if (!entry.swats)
+                {
+                    inventory.TargetShowMessage($"The brothers want rep for the {entry.name}, not swats.");
+                    return;
+                }
                 if (!JunkCatalog.CanTakeSwats(health.health, swats, health.maxHealth))
                 {
                     inventory.TargetShowMessage($"Your paddle can't take {Swats(swats)}.");
@@ -127,19 +154,27 @@ namespace DonkaPhiPisa.Junk
                 conn.Send(new ShopSwatMessage { swats = swats });
             }
 
-            if (spare)
-            {
-                MapCarryOver.ServerAddSpareHook();
-                inventory.TargetShowMessage("Spare paddle: one more hook on the next Paddle Tree.");
-            }
-            else
-            {
-                inventory.TryAdd(item, 1);
-                inventory.TargetShowMessage(msg.swats ? $"{entry.name}: paid in swats." : $"{entry.name}: {entry.price} rep.");
-            }
-            NetworkServer.SendToAll(new ShopSoldMessage()); // the till rings at the van, for everyone nearby
-            Debug.Log($"[Shop] {who} bought {entry.name} " + (msg.swats ? $"for {Swats(swats)}." : $"for {entry.price} rep ({TeamRep.ServerRep} left)."));
+            // hand it over
+            if (entry.kind == ShopKind.Upgrade) FlashlightUpgrades.ServerGrant(conn);
+            else inventory.TryAdd(item, entry.count);
+            sold++;
+            SoldThisRun[entry.itemId] = sold;
+            inventory.TargetShowMessage(msg.swats ? $"{entry.name}: paid in swats." : $"{entry.name}: {entry.price} rep.");
+
+            bool soldOut = entry.stockPerRun > 0 && sold >= entry.stockPerRun;
+            NetworkServer.SendToAll(new ShopSoldMessage { itemId = entry.itemId, soldOut = soldOut }); // the till rings for everyone nearby
+            Debug.Log($"[Shop] {PlayerRoster.ServerNameOf(conn)} bought {entry.name} " +
+                      (msg.swats ? $"for {Swats(swats)}." : $"for {entry.price} rep ({TeamRep.ServerRep} left)."));
         }
+
+        /// <summary>Server: how many of each thing have been bought this run (for stock limits; forgotten when the game ends).</summary>
+        private static readonly Dictionary<string, int> SoldThisRun = new Dictionary<string, int>();
+
+        /// <summary>Server: forget what's been bought (the game ended).</summary>
+        public static void ServerReset() => SoldThisRun.Clear();
+
+        /// <summary>Every game: things that are sold out for the rest of the run.</summary>
+        public static readonly HashSet<string> SoldOut = new HashSet<string>();
 
         /// <summary>Server: takes every piece of junk out of an inventory and turns it into rep. Returns the rep.</summary>
         [Server]
@@ -169,14 +204,16 @@ namespace DonkaPhiPisa.Junk
             }
         }
 
-        private static bool HasRoom(PlayerInventory inventory, ItemData item)
+        /// <summary>How many more of <paramref name="item"/> fit in the inventory.</summary>
+        private static int FreeRoom(PlayerInventory inventory, ItemData item)
         {
+            int room = 0, stack = Mathf.Max(1, item.maxStack);
             foreach (InventorySlot slot in inventory.slots)
             {
-                if (slot.IsEmpty) return true;
-                if (slot.itemId == item.itemId && slot.count < Mathf.Max(1, item.maxStack)) return true;
+                if (slot.IsEmpty) room += stack;
+                else if (slot.itemId == item.itemId) room += Mathf.Max(0, stack - slot.count);
             }
-            return false;
+            return room;
         }
 
         public static string Swats(int n) => n == 1 ? "1 swat" : $"{n} swats";
@@ -198,8 +235,9 @@ namespace DonkaPhiPisa.Junk
         }
 
         /// <summary>The cash register rings at the back of the van (Resources/Sounds/Shop/CashRegister).</summary>
-        private static void OnSold()
+        private static void OnSold(ShopSoldMessage msg)
         {
+            if (msg.soldOut && !string.IsNullOrEmpty(msg.itemId)) SoldOut.Add(msg.itemId);
             PledgeVan van = FindAnyObjectByType<PledgeVan>();
             if (van != null) DonkaPhiPisa.Sound.SoundBank.Play("Shop/CashRegister", van.ShopPoint, 0.8f, 2f, 30f, delay: 0.15f);
         }

@@ -29,7 +29,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             public int maxStack = 1;
             public Action<Transform> build;
             public Action<ItemData> configure;
-            public bool clatters;
+            public bool clatters, firework;
         }
 
         [MenuItem(Menu + "Build Party Junk", priority = 0)]
@@ -44,6 +44,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
                 BuildOne(spec);
                 built.Add(spec.name);
             }
+            ItemModels.UpgradeExistingItems(); // the battery and the flashlight get real models too
             AssetDatabase.SaveAssets();
             Debug.Log($"[Junk] Built {built.Count} party junk items: {string.Join(", ", built)}. They spawn on the forest maps by themselves.");
         }
@@ -168,6 +169,41 @@ namespace DonkaPhiPisa.Junk.EditorTools
             yield return new Spec { id = "frat_jacket", name = "Lost Frat Jacket", weight = 0.9f, build = Jacket };
             yield return new Spec { id = "disposable_camera", name = "Disposable Camera", weight = 0.2f, build = CameraModel };
             yield return new Spec { id = "trophy", name = "Trophy", weight = 2.5f, build = Trophy };
+
+            // the van shop's own goods (Paolo's "Van Shop Items": the ones that weren't in the game yet)
+            yield return new Spec
+            {
+                id = JunkCatalog.PaddleTapeId, name = "Paddle Tape", weight = 0.3f, build = PaddleTape,
+                description = "Duct tape. Wrap your paddle up and it'll hold together a bit longer (heals some health).",
+                configure = i => { Drink(i, "Taped up. Good as new. Nearly."); i.consumeVerb = "Patch"; i.consumeTime = 2f; },
+            };
+            yield return new Spec
+            {
+                id = JunkCatalog.WalkieTalkieId, name = "Walkie-Talkie", weight = 0.35f, build = WalkieTalkie,
+                description = "Keep it on you: whoever has the other one hears you anywhere on the map, and you hear them.",
+            };
+            yield return new Spec
+            {
+                id = JunkCatalog.FireworkId, name = "Firework", weight = 0.25f, build = Firework, firework = true,
+                description = "Throw it: a moment later it goes off, loud and bright, and pulls anything listening toward it.",
+                configure = i =>
+                {
+                    i.throwable = true;
+                    i.throwVerb = "Throw";
+                    i.minThrowSpeed = 4f;
+                    i.maxThrowSpeed = 11f;
+                    i.chargeTime = 0.7f;
+                    i.throwArc = 0.3f;
+                    i.throwSpin = 4f;
+                    i.showLandingMarker = true;
+                },
+            };
+            yield return new Spec
+            {
+                id = JunkCatalog.FoundersPaddleId, name = "Founder's Paddle", weight = 1.2f, build = FoundersPaddle,
+                description = "The original paddle, from the frat's founding. Slam it down and every dead pledge rises. One use.",
+                configure = i => { Drink(i, ""); i.consumeVerb = "Slam"; i.consumeTime = 2f; },
+            };
         }
 
         private static void Drink(ItemData i, string message)
@@ -199,14 +235,16 @@ namespace DonkaPhiPisa.Junk.EditorTools
             item.maxStack = spec.maxStack;
             item.weight = spec.weight;
             JunkCatalog.TryGet(spec.id, out JunkInfo info);
-            item.description = $"Party junk. Worth {info.rep} rep to the brothers ({info.listRep} if it's on their list) if it's in the van when it leaves.";
+            item.description = spec.description ??
+                $"Party junk. Worth {info.rep} rep to the brothers ({info.listRep} if it's on their list) if it's in the van when it leaves.";
             spec.configure?.Invoke(item);
 
             string prefabPath = $"{PrefabFolder}/{spec.name}_Dropped.prefab";
             var root = new GameObject(spec.name);
             var model = new GameObject("Model");
             model.transform.SetParent(root.transform, false);
-            spec.build(model.transform);
+            // a real model from an Asset Store pack if it has one (ItemModels), otherwise its made-from-shapes look
+            if (!ItemModels.TryBuild(spec.id, model.transform)) spec.build(model.transform);
 
             // shapes only for looks: one box around the whole thing for physics, and a bigger trigger to aim E at
             foreach (Collider c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
@@ -224,6 +262,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             worldItem.item = item;
             worldItem.amount = 1;
             if (spec.clatters) root.AddComponent<ClatterOnLanding>();
+            if (spec.firework) root.AddComponent<FireworkFuse>();
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
@@ -326,6 +365,71 @@ namespace DonkaPhiPisa.Junk.EditorTools
             eye.localPosition = new Vector3(0.015f, 0.03f, -0.0325f);
             Box(m, "Flash", new Vector3(0.03f, 0.014f, 0.003f), new Vector3(-0.035f, 0.048f, -0.021f), Mat("Camera_Flash", flash, 0.8f));
             Cylinder(m, "Wheel", 0.016f, 0.008f, 0.06f, Mat("Camera_Black", black, 0.3f)).localPosition = new Vector3(0.04f, 0.06f, 0.008f);
+        }
+
+        private static void PaddleTape(Transform m)
+        {
+            Color tape = new Color(0.55f, 0.56f, 0.58f), core = new Color(0.62f, 0.5f, 0.34f), hole = new Color(0.05f, 0.05f, 0.05f);
+            Cylinder(m, "Tape", 0.11f, 0.05f, 0f, Mat("Tape_Grey", tape, 0.55f, 0.2f));
+            Cylinder(m, "Core", 0.066f, 0.052f, -0.001f, Mat("Tape_Core", core, 0.2f));
+            Cylinder(m, "Hole", 0.058f, 0.054f, -0.002f, Mat("Tape_Hole", hole, 0.1f));
+            // a loose end hanging off
+            Box(m, "LooseEnd", new Vector3(0.048f, 0.002f, 0.06f), new Vector3(0.02f, 0.001f, -0.08f), Mat("Tape_Grey", tape, 0.55f, 0.2f));
+        }
+
+        private static void WalkieTalkie(Transform m)
+        {
+            Color body = new Color(0.08f, 0.08f, 0.09f), grille = new Color(0.03f, 0.03f, 0.03f), yellow = new Color(0.95f, 0.75f, 0.1f), led = new Color(1f, 0.1f, 0.05f);
+            // lying on its back, antenna along the ground
+            Box(m, "Body", new Vector3(0.06f, 0.035f, 0.15f), new Vector3(0f, 0.0175f, 0f), Mat("Walkie_Body", body, 0.4f));
+            Box(m, "Grille", new Vector3(0.045f, 0.003f, 0.06f), new Vector3(0f, 0.036f, -0.03f), Mat("Walkie_Grille", grille, 0.2f));
+            Box(m, "TalkButton", new Vector3(0.012f, 0.014f, 0.04f), new Vector3(0.033f, 0.02f, 0.02f), Mat("Walkie_Yellow", yellow, 0.5f));
+            Box(m, "Led", new Vector3(0.008f, 0.003f, 0.008f), new Vector3(-0.015f, 0.036f, 0.05f), Mat("Walkie_Led", led, 0.8f, 0f, emission: 2f));
+            Transform antenna = Cylinder(m, "Antenna", 0.01f, 0.11f, 0f, Mat("Walkie_Body", body, 0.4f));
+            antenna.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            antenna.localPosition = new Vector3(0.018f, 0.02f, 0.13f);
+        }
+
+        private static void Firework(Transform m)
+        {
+            Color red = new Color(0.8f, 0.1f, 0.08f), white = new Color(0.9f, 0.88f, 0.82f), fuse = new Color(0.15f, 0.12f, 0.08f), gold = new Color(0.85f, 0.65f, 0.2f);
+            // a rocket lying on its side, fuse out the back
+            Transform root = new GameObject("Rocket").transform;
+            root.SetParent(m, false);
+            root.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            root.localPosition = new Vector3(0.11f, 0.03f, 0f);
+            Cylinder(root, "Tube", 0.055f, 0.2f, 0f, Mat("Firework_Red", red, 0.4f));
+            Cylinder(root, "Band", 0.057f, 0.03f, 0.08f, Mat("Firework_White", white, 0.3f));
+            Cylinder(root, "Nose", 0.04f, 0.03f, 0.2f, Mat("Firework_Gold", gold, 0.6f, 0.6f));
+            Cylinder(root, "Tip", 0.02f, 0.02f, 0.23f, Mat("Firework_Gold", gold, 0.6f, 0.6f));
+            Cylinder(root, "Fuse", 0.006f, 0.05f, -0.05f, Mat("Firework_Fuse", fuse, 0.1f));
+        }
+
+        /// <summary>The revive paddle's own model, cast in gold.</summary>
+        private static void FoundersPaddle(Transform m)
+        {
+            ItemData revive = AssetDatabase.LoadAssetAtPath<ItemData>($"{ItemsFolder}/Revive Paddle.asset");
+            Transform model = revive != null && revive.worldPrefab != null ? revive.worldPrefab.transform.Find("Model") : null;
+            Material gold = Mat("Founders_Gold", new Color(0.92f, 0.72f, 0.25f), 0.85f, 0.9f);
+            if (model == null)
+            {
+                // no revive paddle to copy: a plain golden paddle
+                Box(m, "Blade", new Vector3(0.55f, 0.03f, 0.16f), new Vector3(0.12f, 0.015f, 0f), gold);
+                Box(m, "Handle", new Vector3(0.25f, 0.035f, 0.04f), new Vector3(-0.27f, 0.0175f, 0f), gold);
+                return;
+            }
+            GameObject copy = Object.Instantiate(model.gameObject, m, false);
+            copy.name = "Paddle";
+            copy.transform.localPosition = model.localPosition;
+            copy.transform.localRotation = model.localRotation;
+            copy.transform.localScale = model.localScale;
+            foreach (Light l in copy.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l.gameObject == copy ? (Object)l : l.gameObject);
+            foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < mats.Length; i++) mats[i] = gold;
+                r.sharedMaterials = mats;
+            }
         }
 
         private static void Trophy(Transform m)

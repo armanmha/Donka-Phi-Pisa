@@ -155,6 +155,12 @@ namespace DonkaPhiPisa.Consumables
 
             ItemData item = ItemDatabase.Get(slot.itemId);
             if (item == null || !item.consumable) return;
+            // some things only work at the right moment (the Founder's Paddle: someone to revive, nothing on you)
+            if (!DonkaPhiPisa.Junk.JunkUses.ServerCanConsume(gameObject, item.itemId, out string why))
+            {
+                _inventory.TargetShowMessage(why);
+                return;
+            }
             if (!_inventory.TryRemoveFromSlot(slotIndex, 1)) return;
 
             TargetConsumed(item.itemId);

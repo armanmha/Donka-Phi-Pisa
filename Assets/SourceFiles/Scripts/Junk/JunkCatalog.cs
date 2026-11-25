@@ -30,18 +30,36 @@ namespace DonkaPhiPisa.Junk
         }
     }
 
-    /// <summary>Something the brothers sell in the van (the Pledge Commissary).</summary>
+    /// <summary>What buying something gives you.</summary>
+    public enum ShopKind
+    {
+        Item,      // an item in your inventory
+        Upgrade,   // a change to you that lasts the whole run (the better flashlight)
+    }
+
+    /// <summary>Something the brothers sell in the van (the Pledge Commissary). Design: "Van Shop Items".</summary>
     public readonly struct ShopEntry
     {
         public readonly string itemId, name, why;
         public readonly int price;
+        public readonly ShopKind kind;
+        public readonly int count;         // how many you get (the walkie-talkies come as a pair)
+        public readonly int stockPerRun;   // 0 = as many as you like; 1 = one for the whole team, all run
+        public readonly bool swats;        // can be paid for in paddle swats when the team's short
+        public readonly string looksLike;  // whose model goes on the shelf, if not its own (an upgrade has no item)
 
-        public ShopEntry(string itemId, string name, int price, string why)
+        public ShopEntry(string itemId, string name, int price, string why, ShopKind kind = ShopKind.Item, int count = 1,
+            int stockPerRun = 0, bool swats = true, string looksLike = null)
         {
             this.itemId = itemId;
             this.name = name;
             this.price = price;
             this.why = why;
+            this.kind = kind;
+            this.count = count;
+            this.stockPerRun = stockPerRun;
+            this.swats = swats;
+            this.looksLike = looksLike;
         }
 
         /// <summary>Paddle swats it costs when the wallet can't cover it: cheap 1, mid-priced 2, expensive 3.</summary>
@@ -95,15 +113,23 @@ namespace DonkaPhiPisa.Junk
             new JunkInfo("fermented_donkey_juice", "Donkey Juice", "a donkey juice", "donkey juices", 3, 10, JunkRarity.Common, spawns: false),
         };
 
+        public const string BetterFlashlightId = "better_flashlight", FoundersPaddleId = "founders_paddle",
+            WalkieTalkieId = "walkie_talkie", PaddleTapeId = "paddle_tape", FireworkId = "firework";
+
+        /// <summary>The first version of the van shop (Paolo's "Van Shop Items": 8 items to build and balance first).</summary>
         public static readonly ShopEntry[] Shop =
         {
             new ShopEntry("battery", "Battery", 10, "Full flashlight charge"),
-            new ShopEntry("gatorade", "Gatorade", 12, "Heals some paddle health"),
-            new ShopEntry("tp_roll", "TP Roll", 12, "Mark paths, slow pursuers"),
-            new ShopEntry("energy_drink", "Energy Drink", 15, "Sprint boost"),
-            new ShopEntry("flare", "Flare", 20, "Bright light for a minute"),
-            new ShopEntry("pledge_rope", "Pledge Rope", 35, "Climbing, tying teammates together"),
-            new ShopEntry(SparePaddleId, "Spare Paddle", 80, "One more hook on the next Paddle Tree (one more revive)"),
+            new ShopEntry(BetterFlashlightId, "Better Flashlight", 60, "Brighter, wider beam that lasts longer. Yours all run",
+                ShopKind.Upgrade, looksLike: "flashlight"),
+            new ShopEntry(PaddleTapeId, "Paddle Tape", 15, "Duct tape that patches your paddle: heals some health"),
+            new ShopEntry("energy_drink", "Energy Drink", 15, "Short sprint boost"),
+            new ShopEntry("tp_roll", "TP Roll", 12, "Mark paths, slow things down"),
+            new ShopEntry(WalkieTalkieId, "Walkie-Talkies", 40, "A pair: talk to whoever has the other one, anywhere on the map",
+                count: 2),
+            new ShopEntry(FireworkId, "Firework", 20, "Throw it: a loud light show that pulls monsters away"),
+            new ShopEntry(FoundersPaddleId, "Founder's Paddle", 150, "Slam it down: every dead teammate rises, and everyone's fired up for 30 s",
+                stockPerRun: 1, swats: false),
         };
 
         public static bool TryGet(string id, out JunkInfo info)

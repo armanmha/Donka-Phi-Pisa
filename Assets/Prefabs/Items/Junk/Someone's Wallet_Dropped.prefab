@@ -228,8 +228,8 @@ GameObject:
   - component: {fileID: 2865622081853005051}
   - component: {fileID: 8587206729855698699}
   - component: {fileID: 1964365873633933581}
-  - component: {fileID: 378451453215571515}
-  - component: {fileID: 4008158064521299567}
+  - component: {fileID: 7962116399009233616}
+  - component: {fileID: 381890755120431609}
   m_Layer: 0
   m_Name: Someone's Wallet_Dropped
   m_TagString: Untagged
@@ -357,7 +357,8 @@ MonoBehaviour:
   item: {fileID: 11400000, guid: 68f89d4369f95412f8831a5f7a60341b, type: 2}
   amount: 1
   itemIdOverride: 
---- !u!114 &378451453215571515
+  pickable: 1
+--- !u!114 &7962116399009233616
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -370,7 +371,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &4008158064521299567
+--- !u!114 &381890755120431609
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
