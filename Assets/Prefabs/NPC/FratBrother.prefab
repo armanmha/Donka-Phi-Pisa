@@ -246,7 +246,7 @@ MonoBehaviour:
   roamRadius: 25
   fleeDistance: 20
   trackingHintAfter: 20
-  trackingHintError: 6
+  trackingHintError: 18
   ambushStartDistance: 7
   ambushCommitDistance: 4
   scareDistance: 1.6

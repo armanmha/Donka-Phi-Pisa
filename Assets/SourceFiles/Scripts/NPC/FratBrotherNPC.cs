@@ -97,7 +97,10 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("If he hasn't seen or heard anyone for this long, he gets a rough idea where someone is (he knows these woods). 0 = off.")]
         public float trackingHintAfter = 20f;
         [Tooltip("How rough that idea is, in metres.")]
-        public float trackingHintError = 6f;
+        public float trackingHintError = 18f;
+        [Tooltip("After a player gets away (he lost track of them), he gets no hints about THEM for this many seconds. " +
+                 "He can still stumble onto them by seeing or hearing them. Escaping should buy a breather.")]
+        public float escapeGrace = 50f;
 
         [Header("Ambush + jump scare")]
         [Tooltip("He starts rushing you from this close (only if you're not looking).")]
@@ -168,6 +171,7 @@ namespace DonkaPhiPisa.NPC
         private PlayerHazing _spotter;
         private float _spottedFor;
         private readonly Dictionary<PlayerHazing, Knowledge> _known = new Dictionary<PlayerHazing, Knowledge>();
+        private readonly Dictionary<PlayerHazing, float> _escapedUntil = new Dictionary<PlayerHazing, float>(); // players who got away
         private readonly List<PlayerHazing> _forget = new List<PlayerHazing>();
 
         private int _forcedOutcome = -2; // debug: -2 = random, -1 = scare and run, 0+ = that minigame
@@ -380,7 +384,8 @@ namespace DonkaPhiPisa.NPC
 
             var candidates = new List<PlayerHazing>();
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
-                if (p != null && p.IsAlive && p.state == HazeState.None) candidates.Add(p);
+                if (p != null && p.IsAlive && p.state == HazeState.None &&
+                    !(_escapedUntil.TryGetValue(p, out float until) && Time.time < until)) candidates.Add(p);
             if (candidates.Count == 0) return;
 
             // players off on their own get picked more: sticking together is safer
@@ -412,7 +417,11 @@ namespace DonkaPhiPisa.NPC
             _forget.Clear();
             foreach (KeyValuePair<PlayerHazing, Knowledge> kv in _known)
                 if (kv.Key == null || Time.time - kv.Value.time > memoryTime) _forget.Add(kv.Key);
-            foreach (PlayerHazing p in _forget) _known.Remove(p);
+            foreach (PlayerHazing p in _forget)
+            {
+                _known.Remove(p);
+                if (p != null) _escapedUntil[p] = Time.time + escapeGrace; // they got away: a breather before hints find them
+            }
 
             if (state == State.Ambushing || IsBusy) return;
 
