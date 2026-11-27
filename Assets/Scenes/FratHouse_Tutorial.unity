@@ -249049,48 +249049,56 @@ MonoBehaviour:
     optional: 0
     completeOn: tp:grabbed
     target: {fileID: 0}
+    group: 
   - id: tp_donkey_head
     title: TP the donkey head
     goal: 1
     optional: 0
     completeOn: tp:hit:donkey_head
     target: {fileID: 0}
+    group: 
   - id: tp_bonus
     title: TP the ceiling fan and the composite
     goal: 2
     optional: 1
     completeOn: tp:bonus
     target: {fileID: 0}
+    group: 
   - id: through_laundry
     title: Sneak through the laundry room
     goal: 1
     optional: 0
     completeOn: area:laundry
     target: {fileID: 0}
+    group: 
   - id: find_key
     title: Find the hidden basement key on the second floor
     goal: 1
     optional: 0
     completeOn: pickup:basement_key
     target: {fileID: 0}
+    group: 
   - id: unlock_basement
     title: Unlock the basement door
     goal: 1
     optional: 0
     completeOn: door:unlocked:basement
     target: {fileID: 0}
+    group: 
   - id: find_batteries
     title: Find the batteries in storage
     goal: 1
     optional: 0
     completeOn: pickup:battery
     target: {fileID: 0}
+    group: 
   - id: take_seat
     title: Take a seat in the hazing room
     goal: 1
     optional: 0
     completeOn: seat:taken
     target: {fileID: 0}
+    group: 
   pool: {fileID: 0}
   randomCount: 3
   optionalCount: 1
@@ -257989,6 +257997,67 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2146846031}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &7002540447663107558
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4505839181643517415, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_Name
+      value: TheBlackout
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -6.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -4.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8487031196107300738, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: sceneId
+      value: 674240399
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f27fe871a235646c3839a854b9388bde, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -258002,3 +258071,4 @@ SceneRoots:
   - {fileID: 1708593232}
   - {fileID: 2073165333}
   - {fileID: 1981903393}
+  - {fileID: 7002540447663107558}
