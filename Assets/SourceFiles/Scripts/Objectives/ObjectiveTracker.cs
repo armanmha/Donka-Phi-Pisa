@@ -21,6 +21,9 @@ namespace DonkaPhiPisa.Objectives
         public Vector3 target;
         /// <summary>The gameplay event that counts toward it (server uses it; synced so the HUD could show it).</summary>
         public string completeOn;
+        /// <summary>Which objective this step belongs to (e.g. "The Old Paddle"): the HUD lists each group under its own
+        /// heading. Empty = no heading (the tutorial's orders, "Find the exit").</summary>
+        public string group;
     }
 
     /// <summary>An objective set up in the Inspector for this level.</summary>
@@ -41,6 +44,9 @@ namespace DonkaPhiPisa.Objectives
         [Tooltip("Optional: the HUD shows the distance to this (e.g. the drop-off point). In an ObjectivePool asset " +
                  "this can't be set (it's a scene object): put an ObjectiveTarget in the scene with the same id instead.")]
         public Transform target;
+        [Tooltip("Optional: the objective this step is part of (e.g. \"The Old Paddle\"). Steps with the same group are " +
+                 "listed together under that heading when Tab is held.")]
+        public string group;
 
         public ObjectiveDefinition Clone() => (ObjectiveDefinition)MemberwiseClone();
     }
@@ -79,6 +85,11 @@ namespace DonkaPhiPisa.Objectives
         public static event Action ServerAllMainDone;
         /// <summary>Server: fired whenever an order is finished -> its id.</summary>
         public static event Action<string> ServerObjectiveCompleted;
+        /// <summary>Server: fired once when everything required except "Find the exit" is done (the van can come).</summary>
+        public static event Action ServerReadyToLeave;
+
+        /// <summary>The id of the "Find the exit" order. It's always kept at the bottom of the list.</summary>
+        public const string ExitId = "exit";
 
         [Header("Which orders")]
         [Tooltip("Fixed = exactly the Starting Objectives (tutorial). Random From Pool = a random set from the pool (forest).")]
@@ -103,6 +114,21 @@ namespace DonkaPhiPisa.Objectives
         public static readonly HashSet<string> Playable = new HashSet<string> { "paddle" };
 
         /// <summary>
+        /// Objectives defined in code (not in the pool asset) that every Random From Pool level can also roll, e.g.
+        /// TP the Trees. Add one with <see cref="RegisterPoolObjective"/>; an id the pool asset already has is skipped.
+        /// </summary>
+        private static readonly List<ObjectiveDefinition> CodePool = new List<ObjectiveDefinition>();
+
+        /// <summary>Adds an objective every random pool can roll (and marks it playable). Safe to call more than once.</summary>
+        public static void RegisterPoolObjective(ObjectiveDefinition d)
+        {
+            if (d == null || string.IsNullOrEmpty(d.id)) return;
+            CodePool.RemoveAll(x => x.id == d.id);
+            CodePool.Add(d);
+            Playable.Add(d.id);
+        }
+
+        /// <summary>
         /// One random objective per map (with its own steps on the list, e.g. find the pieces, place them, light the
         /// candles...), and no optional side orders for now. Overrides Random Count / Optional Count while true.
         /// </summary>
@@ -115,7 +141,7 @@ namespace DonkaPhiPisa.Objectives
 
         private readonly Dictionary<string, Transform> _targets = new Dictionary<string, Transform>();
         private float _nextTargetSync;
-        private bool _allDoneFired;
+        private bool _allDoneFired, _readyFired;
 
         /// <summary>True when there's at least one required order and every required order is done.</summary>
         public bool AllMainDone
@@ -141,7 +167,7 @@ namespace DonkaPhiPisa.Objectives
                 int main = 0;
                 foreach (ObjectiveState o in objectives)
                 {
-                    if (o.optional || o.id == "exit") continue;
+                    if (o.optional || o.id == ExitId) continue;
                     main++;
                     if (!o.done) return false;
                 }
@@ -175,8 +201,13 @@ namespace DonkaPhiPisa.Objectives
             }
             LastPicks.TryGetValue(pool, out HashSet<string> last);
             var picked = new HashSet<string>();
-            PickFrom(pool.objectives, false, OneObjectivePerMap ? 1 : randomCount, last, picked);
-            PickFrom(pool.objectives, true, OneObjectivePerMap ? 0 : optionalCount, last, picked);
+            // the pool asset's objectives, plus the ones defined in code
+            var all = new List<ObjectiveDefinition>(pool.objectives);
+            foreach (ObjectiveDefinition d in CodePool)
+                if (!all.Exists(x => x != null && x.id == d.id)) all.Add(d);
+            PickFrom(all.ToArray(), false, OneObjectivePerMap ? 1 : randomCount, last, picked);
+            PickFrom(all.ToArray(), true, OneObjectivePerMap ? 0 : optionalCount, last, picked);
+            Debug.Log($"[Objectives] This map rolled: {string.Join(", ", picked)}.");
             LastPicks[pool] = picked;
         }
 
@@ -222,10 +253,11 @@ namespace DonkaPhiPisa.Objectives
             Transform target = d.target != null ? d.target : ObjectiveTarget.Find(d.id);
             ServerAdd(d.id, d.title, d.goal, d.optional, target);
             int i = IndexOf(d.id);
-            if (i >= 0 && !string.IsNullOrEmpty(d.completeOn))
+            if (i >= 0 && (!string.IsNullOrEmpty(d.completeOn) || !string.IsNullOrEmpty(d.group)))
             {
                 ObjectiveState o = objectives[i];
                 o.completeOn = d.completeOn;
+                o.group = d.group;
                 objectives[i] = o;
             }
         }
@@ -282,7 +314,18 @@ namespace DonkaPhiPisa.Objectives
                 hasTarget = target != null,
                 target = target != null ? target.position : Vector3.zero,
             });
-            _allDoneFired = false; // a new required order re-locks the exit
+            if (!optional) _allDoneFired = _readyFired = false; // a new required order re-locks the exit
+            KeepExitLast();
+        }
+
+        /// <summary>"Find the exit" always stays the last order, whatever objectives get added after it.</summary>
+        private void KeepExitLast()
+        {
+            int exit = IndexOf(ExitId);
+            if (exit < 0 || exit == objectives.Count - 1) return;
+            ObjectiveState o = objectives[exit];
+            objectives.RemoveAt(exit);
+            objectives.Add(o);
         }
 
         /// <summary>Server: add an order straight after another one on the list (or at the end if that one isn't there).</summary>
@@ -296,6 +339,30 @@ namespace DonkaPhiPisa.Objectives
             ObjectiveState o = objectives[from];
             objectives.RemoveAt(from);
             objectives.Insert(anchor < from ? anchor + 1 : anchor, o);
+            KeepExitLast();
+        }
+
+        /// <summary>Server: put an order under an objective's heading (e.g. one that came from the pool without one).</summary>
+        [Server]
+        public void ServerSetGroup(string id, string group)
+        {
+            int i = IndexOf(id);
+            if (i < 0 || objectives[i].group == group) return;
+            ObjectiveState o = objectives[i];
+            o.group = group;
+            objectives[i] = o;
+        }
+
+        /// <summary>Server: change how many a counter order needs (e.g. a map only had room for 4 trees, not 5).</summary>
+        [Server]
+        public void ServerSetGoal(string id, int goal)
+        {
+            int i = IndexOf(id);
+            if (i < 0) return;
+            ObjectiveState o = objectives[i];
+            o.goal = Mathf.Max(0, goal);
+            objectives[i] = o;
+            if (!o.done && o.goal > 0 && o.progress >= o.goal) ServerComplete(id);
         }
 
         /// <summary>Server: count progress on a counter order (e.g. another scavenger item found).</summary>
@@ -319,6 +386,17 @@ namespace DonkaPhiPisa.Objectives
             if (o.goal > 0 && o.progress >= o.goal) ServerComplete(id);
         }
 
+        /// <summary>Server: change an order's wording (e.g. the brothers' wanted list counting up).</summary>
+        [Server]
+        public void ServerSetTitle(string id, string title)
+        {
+            int i = IndexOf(id);
+            if (i < 0 || objectives[i].title == title) return;
+            ObjectiveState o = objectives[i];
+            o.title = title;
+            objectives[i] = o;
+        }
+
         /// <summary>Server: mark an order finished.</summary>
         [Server]
         public void ServerComplete(string id)
@@ -333,6 +411,11 @@ namespace DonkaPhiPisa.Objectives
             _targets.Remove(id);
 
             ServerObjectiveCompleted?.Invoke(id);
+            if (!_readyFired && ReadyToLeave)
+            {
+                _readyFired = true;
+                ServerReadyToLeave?.Invoke();
+            }
             if (!_allDoneFired && AllMainDone)
             {
                 _allDoneFired = true;
@@ -407,6 +490,14 @@ namespace DonkaPhiPisa.Objectives
             if (!isServer) return;
             foreach (ObjectiveState o in objectives)
                 if (!o.done) { ServerComplete(o.id); return; }
+        }
+
+        [ContextMenu("Test: finish TP the Trees")]
+        private void TestFinishTPTrees()
+        {
+            if (!isServer) return;
+            ServerComplete(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ObjectiveId);
+            ServerComplete(DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.TreesStepId);
         }
 
         [ContextMenu("Test: add a new order")]

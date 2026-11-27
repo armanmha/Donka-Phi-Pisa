@@ -37,7 +37,7 @@ namespace DonkaPhiPisa.Revive
             foreach (StoneAltar altar in Object.FindObjectsByType<StoneAltar>(FindObjectsSortMode.None))
                 keepAway.Add((altar.transform.position, MinFromAltar));
             foreach (DonkaPhiPisa.Props.PledgeVan van in Object.FindObjectsByType<DonkaPhiPisa.Props.PledgeVan>(FindObjectsSortMode.None))
-                keepAway.Add((van.transform.position, MinFromVan));
+                keepAway.Add((van.exitPosition != Vector3.zero ? van.exitPosition : van.transform.position, MinFromVan)); // where it waits
 
             var rng = new System.Random(Random.Range(0, int.MaxValue));
             if (!AltarPlacement.FindOpenSpot(out Vector3 spot, rng, MinFromSpawn, MaxFromSpawn, Room, keepAway) &&

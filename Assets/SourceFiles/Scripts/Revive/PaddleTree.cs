@@ -40,6 +40,10 @@ namespace DonkaPhiPisa.Revive
         /// <summary>Which hooks already hold a paddle (bit i = hook i). Hung paddles stay for the rest of the map.</summary>
         [SyncVar(hook = nameof(OnHooksChanged))] public byte hooksUsed;
 
+        /// <summary>Extra hooks from spare paddles bought in the van's shop (one more revive each). Synced.</summary>
+        [SyncVar(hook = nameof(OnExtraHooksChanged))] public byte extraHooks;
+        private int _builtHooks = -1; // the hooks the tree was built with (before any extra ones)
+
         /// <summary>The tree in this map (null if none).</summary>
         public static PaddleTree Current { get; private set; }
 
@@ -57,9 +61,101 @@ namespace DonkaPhiPisa.Revive
             if (Current == this) Current = null;
         }
 
-        private void Start() => SettleRoots();
+        private void Start()
+        {
+            SettleRoots();
+            StartAmbience();
+        }
 
-        public override void OnStartClient() => ApplyHooks();
+        // =====================================================================
+        // Ambience: an unearthly hum close by, and the hung paddles knocking together now and then
+        // =====================================================================
+
+        [Header("Sound")]
+        [Tooltip("The hum can be heard within this many metres (it's silent further away).")]
+        public float humRange = 22f;
+        [Tooltip("Seconds between the paddles knocking and the wood creaking (random in this range).")]
+        public Vector2 woodEvery = new Vector2(2.5f, 8f);
+
+        private static readonly string[] WoodSounds = { "Tree/TreeWood1", "Tree/TreeWood2", "Tree/TreeCreak" };
+
+        /// <summary>Every game: the hum (Resources/Sounds/Tree/TreeHum) and the paddles knocking now and then.</summary>
+        private void StartAmbience()
+        {
+            DonkaPhiPisa.Sound.SoundBank.Loop("Tree/TreeHum", transform, trunkBase + Vector3.up * 2f, 0.55f, 3f, humRange);
+            StartCoroutine(Knocking());
+        }
+
+        private IEnumerator Knocking()
+        {
+            while (true)
+            {
+                yield return new WaitForSeconds(Random.Range(woodEvery.x, woodEvery.y));
+                // only worth playing if someone here could hear it
+                Camera ears = Camera.main;
+                Vector3 trunk = transform.TransformPoint(trunkBase);
+                if (ears == null || Vector3.Distance(ears.transform.position, trunk) > humRange + 8f) continue;
+
+                // from one of the hooks (where the paddles hang), or up in the branches
+                Vector3 at = hangSpots.Length > 0 && Random.value < 0.75f && hangSpots[Random.Range(0, hangSpots.Length)] is Transform hook && hook != null
+                    ? hook.position + Vector3.down * 0.3f
+                    : trunk + Vector3.up * Random.Range(2f, 4f) + Random.insideUnitSphere.Flat() * trunkRadius;
+                bool creak = Random.value < 0.3f;
+                string clip = creak ? WoodSounds[2] : WoodSounds[Random.Range(0, 2)];
+                DonkaPhiPisa.Sound.SoundBank.Play(clip, at, creak ? 0.6f : Random.Range(0.45f, 0.85f), 1.5f, humRange + 5f,
+                    pitch: Random.Range(0.85f, 1.15f));
+                // sometimes a second knock straight after, like two paddles swinging into each other
+                if (!creak && Random.value < 0.35f)
+                    DonkaPhiPisa.Sound.SoundBank.Play(WoodSounds[Random.Range(0, 2)], at + Random.insideUnitSphere * 0.3f,
+                        Random.Range(0.3f, 0.6f), 1.5f, humRange + 5f, delay: Random.Range(0.15f, 0.4f), pitch: Random.Range(0.9f, 1.2f));
+            }
+        }
+
+        public override void OnStartClient()
+        {
+            AddExtraHookSpots();
+            ApplyHooks();
+        }
+
+        /// <summary>Server: spare paddles from the van add hooks to the tree (up to 8 in all).</summary>
+        [Server]
+        public void ServerAddHooks(int count)
+        {
+            if (_builtHooks < 0) _builtHooks = hangSpots.Length;
+            extraHooks = (byte)Mathf.Clamp(extraHooks + count, 0, Mathf.Max(0, 8 - _builtHooks));
+            AddExtraHookSpots();
+            Debug.Log($"[PaddleTree] {extraHooks} extra hook(s) from spare paddles ({HookCount} in all).");
+        }
+
+        private void OnExtraHooksChanged(byte before, byte after)
+        {
+            AddExtraHookSpots();
+            ApplyHooks();
+        }
+
+        /// <summary>Every game: copies of the tree's own hooks, turned around the trunk to sit between them.</summary>
+        private void AddExtraHookSpots()
+        {
+            if (_builtHooks < 0) _builtHooks = hangSpots.Length;
+            int want = Mathf.Min(8, _builtHooks + extraHooks);
+            if (_builtHooks == 0 || hangSpots.Length >= want) return;
+            var spots = new List<Transform>(hangSpots);
+            Vector3 trunk = transform.TransformPoint(trunkBase);
+            for (int i = hangSpots.Length; i < want; i++)
+            {
+                int k = i - _builtHooks;
+                Transform source = hangSpots[k % _builtHooks];
+                if (source == null) { spots.Add(null); continue; }
+                Transform copy = Instantiate(source.gameObject, source.parent).transform;
+                copy.name = $"{source.name} (spare {k + 1})";
+                foreach (Transform child in copy) if (child.name == "HungPaddle") Destroy(child.gameObject);
+                copy.SetPositionAndRotation(source.position, source.rotation);
+                copy.RotateAround(trunk, Vector3.up, 360f / (_builtHooks * 2) * (1 + 2 * (k / _builtHooks)));
+                copy.position += Vector3.down * 0.25f * (1 + k / _builtHooks);
+                spots.Add(copy);
+            }
+            hangSpots = spots.ToArray();
+        }
 
         // =====================================================================
         // E: hang a paddle

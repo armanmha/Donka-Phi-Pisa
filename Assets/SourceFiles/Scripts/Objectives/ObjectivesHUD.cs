@@ -220,8 +220,22 @@ namespace DonkaPhiPisa.Objectives
             GUIStyle tagStyle = HudTheme.Body(14f, TextAnchor.MiddleRight);
 
             float titleW = right - valueW - gap - (r.x + pad);
+            GUIStyle groupStyle = HudTheme.Body(16f, TextAnchor.MiddleRight);
+            string group = null;
             foreach (ObjectiveState o in _tracker.objectives)
             {
+                // each objective's steps sit under its own heading (THE OLD PADDLE, TP THE FOREST...)
+                if (StartsGroup(o, group))
+                {
+                    y += GroupGap(group, s);
+                    if (!string.IsNullOrEmpty(o.group))
+                    {
+                        HudTheme.Text(new Rect(r.x + pad, y, right - r.x - pad, GroupRowHeight(s)), Spaced(o.group), groupStyle, WithAlpha(Rust, 0.9f));
+                        y += GroupRowHeight(s);
+                    }
+                }
+                group = o.group ?? "";
+
                 // a long order wraps onto more lines instead of running out of the box
                 List<string> lines = TitleLines(o, titleStyle, titleW);
                 float rowFull = RowHeight(lines.Count, s);
@@ -273,11 +287,31 @@ namespace DonkaPhiPisa.Objectives
             y += 6f * s;
             HudTheme.Fill(new Rect(right - 160f * s, y, 160f * s, Mathf.Max(1f, s)), WithAlpha(bone, 0.14f));
             y += 10f * s;
-            if (!showLeaveLine) return;
-            bool canLeave = _tracker.ReadyToLeave;
-            HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
-                HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
+            if (showLeaveLine)
+            {
+                bool canLeave = _tracker.ReadyToLeave;
+                HudTheme.Text(new Rect(r.x, y, right - r.x, 24f * s), canLeave ? "You can leave." : "You can't leave yet.",
+                    HudTheme.Body(18f, TextAnchor.MiddleRight), Rust);
+                y += 26f * s;
+            }
+
+            // the team's rep with the brothers (party junk), ticking up when someone hands junk in at the van
+            if (!ShowRep) return;
+            if (Event.current.type == EventType.Repaint)
+            {
+                float behind = DonkaPhiPisa.Junk.TeamRep.Rep - _shownRep;
+                if (behind > 0f) _repGlowUntil = Time.unscaledTime + 0.6f;
+                _shownRep = Mathf.MoveTowards(_shownRep, DonkaPhiPisa.Junk.TeamRep.Rep, Mathf.Max(30f, Mathf.Abs(behind) * 3f) * Time.unscaledDeltaTime);
+            }
+            float glowK = Mathf.Clamp01((_repGlowUntil - Time.unscaledTime) / 0.6f);
+            Color repColor = Color.Lerp(WithAlpha(bone, 0.75f), HudTheme.Yellow, glowK);
+            HudTheme.Text(new Rect(r.x, y, right - r.x, 26f * s), $"Rep {Mathf.RoundToInt(_shownRep)}", HudTheme.Body(21f, TextAnchor.MiddleRight), repColor);
         }
+
+        private float _shownRep, _repGlowUntil;
+
+        /// <summary>The rep line shows on maps with party junk, or once the team has any.</summary>
+        private static bool ShowRep => DonkaPhiPisa.Junk.TeamRep.Rep > 0 || DonkaPhiPisa.Junk.TeamRep.Wanted.Count > 0;
 
         // ---------------- the border: scratched in by hand, not a clean frame ----------------
 
@@ -353,6 +387,8 @@ namespace DonkaPhiPisa.Objectives
             {
                 string title = o.optional ? "Optional: " + o.title : o.title;
                 widest = Mathf.Max(widest, HudTheme.Width(title, titleStyle));
+                if (!string.IsNullOrEmpty(o.group))
+                    widest = Mathf.Max(widest, HudTheme.Width(Spaced(o.group), HudTheme.Body(16f, TextAnchor.MiddleRight)) - gap - valueW);
             }
             float needed = pad + widest + 6f * s + gap + valueW + pad; // long ones wrap instead (see TitleLines)
             return Mathf.Clamp(needed, panelWidth * s, Mathf.Max(panelWidth * s, Screen.width * maxWidthFraction));
@@ -364,11 +400,45 @@ namespace DonkaPhiPisa.Objectives
             float titleW = PanelWidth(s) - pad - valueW - gap - pad;
             GUIStyle titleStyle = HudTheme.Body(22f, TextAnchor.MiddleRight);
             float rows = 0f;
-            foreach (ObjectiveState o in _tracker.objectives) rows += RowHeight(TitleLines(o, titleStyle, titleW).Count, s);
-            return 18f * s + 30f * s + rows + 16f * s + 26f * s + 18f * s;
+            string group = null;
+            foreach (ObjectiveState o in _tracker.objectives)
+            {
+                if (StartsGroup(o, group))
+                {
+                    rows += GroupGap(group, s);
+                    if (!string.IsNullOrEmpty(o.group)) rows += GroupRowHeight(s);
+                }
+                group = o.group ?? "";
+                rows += RowHeight(TitleLines(o, titleStyle, titleW).Count, s);
+            }
+            return 18f * s + 30f * s + rows + 16f * s + 26f * s + 18f * s + (ShowRep ? 26f * s : 0f);
         }
 
         private static float LineHeight(float s) => 25f * s;
+
+        // ---------------- objective headings ----------------
+
+        /// <summary>True when this order starts a new block: the first one, or a different objective than the one above it.</summary>
+        private static bool StartsGroup(ObjectiveState o, string previousGroup) => previousGroup == null || (o.group ?? "") != previousGroup;
+
+        /// <summary>Space above a block: none for the first, a little between objectives (and before "Find the exit").</summary>
+        private static float GroupGap(string previousGroup, float s) => previousGroup == null ? 0f : 12f * s;
+
+        private static float GroupRowHeight(float s) => 24f * s;
+
+        /// <summary>A heading in spaced capitals, like the board's "T O N I G H T" (but words kept apart).</summary>
+        private static string Spaced(string group)
+        {
+            var sb = new System.Text.StringBuilder();
+            string upper = group.ToUpperInvariant();
+            for (int i = 0; i < upper.Length; i++)
+            {
+                if (upper[i] == ' ') { sb.Append("   "); continue; }
+                sb.Append(upper[i]);
+                if (i < upper.Length - 1 && upper[i + 1] != ' ') sb.Append(' ');
+            }
+            return sb.ToString();
+        }
         private static float RowHeight(int lines, float s) => lines <= 1 ? 30f * s : lines * LineHeight(s) + 6f * s;
 
         /// <summary>Where line <paramref name="i"/> of a wrapped title goes (a one-line title fills the row as before).</summary>

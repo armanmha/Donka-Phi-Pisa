@@ -29,13 +29,13 @@ namespace DonkaPhiPisa.Donkey
     public class RidableDonkey : NetworkBehaviour, IInteractable
     {
         [Header("Riding")]
-        public float walkSpeed = 3.5f;
-        public float gallopSpeed = 9f;
+        public float walkSpeed = 5f;
+        public float gallopSpeed = 13f;
         public float backUpSpeed = 1.5f;
         [Tooltip("Degrees per second the donkey turns.")]
         public float turnSpeed = 150f;
         [Tooltip("How quickly it speeds up and slows down.")]
-        public float acceleration = 7f;
+        public float acceleration = 9f;
         public float gravity = -20f;
 
         [Header("Wandering (no rider)")]
@@ -60,6 +60,8 @@ namespace DonkaPhiPisa.Donkey
         public string idleAnimation = "Idle";
         public string walkAnimation = "Walk";
         public string gallopAnimation = "Gallop";
+        [Tooltip("How fast the Walk and Gallop clips look right at normal playback (m/s). Faster plays them faster, so the hooves don't slide.")]
+        public float walkClipSpeed = 3.5f, gallopClipSpeed = 9f;
         public string eatAnimation = "Eating";
 
         /// <summary>Who's riding (their player root), or null. Synced.</summary>
@@ -360,12 +362,12 @@ namespace DonkaPhiPisa.Donkey
             if (_observedSpeed > (walkSpeed + gallopSpeed) * 0.5f)
             {
                 clip = gallopAnimation;
-                rate = Mathf.Clamp(_observedSpeed / gallopSpeed, 0.7f, 1.4f);
+                rate = Mathf.Clamp(_observedSpeed / gallopClipSpeed, 0.7f, 1.7f);
             }
             else if (_observedSpeed > 0.25f)
             {
                 clip = walkAnimation;
-                rate = Mathf.Clamp(_observedSpeed / walkSpeed, 0.3f, 1.6f); // slow enough for an amble
+                rate = Mathf.Clamp(_observedSpeed / walkClipSpeed, 0.3f, 1.7f); // slow enough for an amble
             }
             else
             {

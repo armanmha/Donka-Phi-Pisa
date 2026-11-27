@@ -7,7 +7,8 @@ using UnityEngine.SceneManagement;
 namespace DonkaPhiPisa.Props
 {
     /// <summary>
-    /// Server: picks which of the map's ExitPoints the Pledge Van waits at this match and parks it there, dark.
+    /// Server: picks which of the map's ExitPoints the Pledge Van waits at this match. The van starts the map at the
+    /// team's spawn (they're inside it, and its shop opens), then drives off to that exit and waits there, dark.
     /// The pick is far from where the team started and, if there's an altar, a good run from it (80-150 m) so the
     /// escape from the Were-Donkey is a real chase; never the same exit twice in a row on a map.
     /// A map without ExitPoints keeps its old exit (LevelExitZone); a map with them has its old exit switched off.
@@ -94,8 +95,13 @@ namespace DonkaPhiPisa.Props
                 at.y = groundY;
                 rot = Quaternion.FromToRotation(Vector3.up, groundUp) * rot;
             }
-            _van = Object.Instantiate(prefab, at, rot);
+            // it starts the map at the spawn with the team inside (the drop-off and the shop), then drives off to the exit
+            bool dropOff = DropOffPose(out Vector3 dropAt, out Quaternion dropRot);
+            _van = Object.Instantiate(prefab, dropOff ? dropAt : at, dropOff ? dropRot : rot);
             PledgeVan van = _van.GetComponent<PledgeVan>();
+            van.exitPosition = at;
+            van.exitRotation = rot;
+            van.phase = dropOff ? PledgeVan.Phase.DropOff : PledgeVan.Phase.AtExit;
             van.nextScene = string.IsNullOrEmpty(chosen.nextScene) ? "Camp" : chosen.nextScene;
             // for now the forest maps loop forever: Forest1 -> Forest2 -> Forest1 -> ... (a fresh objective each time)
             string here = SceneManager.GetActiveScene().name;
@@ -107,5 +113,168 @@ namespace DonkaPhiPisa.Props
         }
 
         private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>
+        /// Where the van stands at the start of the map, with the team inside. It's searched for around the spawn (its
+        /// middle, then rings out to 8 m, at 24 headings) so that nothing is ever in the way of the brothers' shop:
+        /// the van itself, the space behind its back doors where the team stands to shop, and the space outside its
+        /// sliding door where they climb out must all be clear of trees and anything solid, on ground flat enough to
+        /// park on. Of the spots that pass, it takes the best: near the middle of the spawn, sliding door toward the
+        /// way the team faces, and a clear road ahead (it drives off forward when the shop closes).
+        /// False if the map has no spawn.
+        /// </summary>
+        private static bool DropOffPose(out Vector3 at, out Quaternion rot)
+        {
+            at = default;
+            rot = Quaternion.identity;
+            Vector3 centre, facing;
+            if (SpawnAreaPicker.Current != null) { centre = SpawnAreaPicker.Current.transform.position; facing = SpawnAreaPicker.Current.transform.forward; }
+            else if (Object.FindAnyObjectByType<NetworkStartPosition>() is NetworkStartPosition s) { centre = s.transform.position; facing = s.transform.forward; }
+            else return false;
+            facing.y = 0f;
+            if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
+            facing.Normalize();
+
+            List<Vector3> trees = TreesNear(centre, 60f);
+            Physics.SyncTransforms();
+            float bestScore = float.MaxValue;
+            bool found = false;
+            foreach (Vector3 offset in Offsets())
+            {
+                Vector3 p = centre + offset;
+                for (int h = 0; h < 24; h++)
+                {
+                    float yaw = h * 15f;
+                    Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+                    Vector3 fwd = turn * Vector3.forward, right = turn * Vector3.right;
+                    if (!Clear(p, fwd, right, trees)) continue;
+                    if (!ExitPoint.MeasureGround(p, yaw, out float groundY, out Vector3 groundUp, out float slope, out float bump)) continue;
+                    if (slope > ExitPoint.RuntimeMaxSlope || bump > ExitPoint.RuntimeMaxBump) continue;
+                    if (!SolidClear(new Vector3(p.x, groundY, p.z), turn)) continue;
+
+                    // the best of the clear ones: close to the middle, door toward the team's facing, a clear road ahead
+                    float doorOff = Vector3.Angle(right, facing) / 45f;
+                    float score = offset.magnitude * 0.6f + doorOff + TreesAhead(trees, p, fwd) * 2f + slope * 0.15f;
+                    if (score >= bestScore) continue;
+                    bestScore = score;
+                    found = true;
+                    at = new Vector3(p.x, groundY, p.z);
+                    rot = Quaternion.FromToRotation(Vector3.up, groundUp) * turn;
+                }
+            }
+            if (found)
+            {
+                Debug.Log($"[Van] Drop-off spot {Flat(at, centre):F1} m from the middle of the spawn: the shop's clear.");
+                return true;
+            }
+
+            // nowhere fully clear (a very crowded spawn): the middle, turned toward the clearer road, as before
+            Debug.LogWarning("[Van] No spot near the spawn where the van and its shop are clear of trees: parking in the middle anyway. " +
+                             "Move the spawn area somewhere more open.");
+            Vector3 side = Vector3.Cross(Vector3.up, facing);
+            Vector3 drive = TreesAhead(trees, centre, -side) <= TreesAhead(trees, centre, side) ? -side : side;
+            float y = Quaternion.LookRotation(drive).eulerAngles.y;
+            at = centre;
+            rot = Quaternion.Euler(0f, y, 0f);
+            if (ExitPoint.MeasureGround(at, y, out float gy, out Vector3 up, out _, out _))
+            {
+                at.y = gy;
+                rot = Quaternion.FromToRotation(Vector3.up, up) * rot;
+            }
+            return true;
+        }
+
+        // the van's footprint and the space it needs, in metres around its middle (forward along it, right across it;
+        // it's 2.3 m wide once widened, 5.9 m bumper to bumper)
+        private const float HalfWidth = 1.2f, NoseAhead = 2.9f, TailBehind = 3.1f;
+        private const float ShopDepth = 3.2f, ShopHalfWidth = 1.5f;      // behind the back doors: where the team shops
+        private const float DoorOut = 2.4f, DoorFrom = -1.5f, DoorTo = 0.4f; // outside the sliding door (the right side)
+        private const float TreeClearance = 0.7f;                         // a trunk's own size, and a little room
+
+        private static IEnumerable<Vector3> Offsets()
+        {
+            yield return Vector3.zero;
+            foreach (float r in new[] { 2f, 4f, 6f, 8f })
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = (i + (r % 4f == 0f ? 0.5f : 0f)) / 12f * Mathf.PI * 2f;
+                    yield return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
+                }
+        }
+
+        /// <summary>No tree trunk in the van's footprint, behind its back doors, or outside its sliding door.</summary>
+        private static bool Clear(Vector3 p, Vector3 fwd, Vector3 right, List<Vector3> trees)
+        {
+            foreach (Vector3 t in trees)
+            {
+                Vector3 d = t - p;
+                float along = Vector3.Dot(d, fwd), across = Vector3.Dot(d, right);
+                if (Inside(along, across, -TailBehind, NoseAhead, -HalfWidth, HalfWidth)) return false;                   // the van
+                if (Inside(along, across, -TailBehind - ShopDepth, -TailBehind, -ShopHalfWidth, ShopHalfWidth)) return false; // the shop
+                if (Inside(along, across, DoorFrom, DoorTo, HalfWidth, HalfWidth + DoorOut)) return false;                 // the door
+            }
+            return true;
+        }
+
+        private static bool Inside(float along, float across, float a0, float a1, float c0, float c1) =>
+            along > a0 - TreeClearance && along < a1 + TreeClearance && across > c0 - TreeClearance && across < c1 + TreeClearance;
+
+        /// <summary>Nothing solid (a rock, a log, a building) in the same three spaces, from knee height up.</summary>
+        private static bool SolidClear(Vector3 ground, Quaternion turn)
+        {
+            Vector3 Box(float a0, float a1, float c0, float c1, out Vector3 half)
+            {
+                half = new Vector3((c1 - c0) * 0.5f, 0.9f, (a1 - a0) * 0.5f);
+                return ground + turn * new Vector3((c0 + c1) * 0.5f, 1.4f, (a0 + a1) * 0.5f);
+            }
+            var spaces = new[]
+            {
+                Box(-TailBehind, NoseAhead, -HalfWidth, HalfWidth, out Vector3 h0),
+                Box(-TailBehind - ShopDepth, -TailBehind, -ShopHalfWidth, ShopHalfWidth, out Vector3 h1),
+                Box(DoorFrom, DoorTo, HalfWidth, HalfWidth + DoorOut, out Vector3 h2),
+            };
+            var halves = new[] { h0, h1, h2 };
+            for (int i = 0; i < spaces.Length; i++)
+                foreach (Collider c in Physics.OverlapBox(spaces[i], halves[i], turn, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (c is TerrainCollider) continue;                                           // the ground itself
+                    if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) continue; // loose things get pushed
+                    if (c.GetComponentInParent<CharacterController>() != null) continue;           // players
+                    if (c.GetComponentInParent<PledgeVan>() != null) continue;                     // an old van being replaced
+                    return false;
+                }
+            return true;
+        }
+
+        /// <summary>Every terrain tree within <paramref name="radius"/> of a point (world positions).</summary>
+        private static List<Vector3> TreesNear(Vector3 p, float radius)
+        {
+            var list = new List<Vector3>();
+            foreach (Terrain t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                foreach (TreeInstance tree in t.terrainData.treeInstances)
+                {
+                    Vector3 w = Vector3.Scale(tree.position, t.terrainData.size) + t.transform.position;
+                    if (Flat(w, p) < radius) list.Add(w);
+                }
+            }
+            return list;
+        }
+
+        /// <summary>Trees within a couple of metres of the line 30 m ahead (the drive-off path).</summary>
+        private static int TreesAhead(List<Vector3> trees, Vector3 from, Vector3 dir)
+        {
+            int n = 0;
+            foreach (Vector3 t in trees)
+            {
+                Vector3 p = t - from;
+                p.y = 0f;
+                float along = Vector3.Dot(p, dir);
+                if (along < 2f || along > 30f) continue;
+                if ((p - dir * along).magnitude < 2.2f) n++;
+            }
+            return n;
+        }
     }
 }
