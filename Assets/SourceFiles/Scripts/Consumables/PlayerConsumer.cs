@@ -2,7 +2,6 @@ using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Inventory;
 using DonkaPhiPisa.UI;
 using Mirror;
-using Mirror.BouncyCastle.Math.Field;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -152,6 +151,7 @@ namespace DonkaPhiPisa.Consumables
 
         }
 
+        [Command]
         private void CmdSetDrunkLevel (float level) => drunkLevel = Mathf.Clamp01(level);
 
         private void Cancel()
@@ -236,7 +236,6 @@ namespace DonkaPhiPisa.Consumables
             bool dead = _health != null && _health.isDead;
             if (dead && !_wasDead)
             {
-                if (isServer) drinkCount = 0f;
                 if (isServer) { drinkCount = 0f; drunkLevel = 0f; }
                 if (isLocalPlayer)
                 {

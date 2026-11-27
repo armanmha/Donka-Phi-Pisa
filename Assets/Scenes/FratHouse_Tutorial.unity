@@ -258049,6 +258049,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5853361359923508368, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: m_Height
+      value: 2.6
+      objectReference: {fileID: 0}
     - target: {fileID: 8487031196107300738, guid: f27fe871a235646c3839a854b9388bde, type: 3}
       propertyPath: sceneId
       value: 674240399
