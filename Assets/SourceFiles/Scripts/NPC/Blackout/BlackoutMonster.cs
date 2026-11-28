@@ -3,6 +3,10 @@ using DonkaPhiPisa.Health;
 using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections;
+using DonkaPhiPisa.Flashlight;
+using DonkaPhiPisa.UI;
+
 
 namespace DonkaPhiPisa.NPC
 {
@@ -17,6 +21,9 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("You start seeing it from your drunk level (0 = sober, 1 = wasted)")]
          [Range(0f, 1f)] public float buzzedLevel = 0.15f;
 
+         [Tooltip("Monster starts to follow you if you are this drunk level or higher")]
+         [Range(0f, 1f)] public float grabLevel = 0.4f;
+
         [Header("Movement")]
         [Tooltip("Monsters movement when nobody is drunk enough to hunt).")]
         public float roamSpeed = 1.2f;
@@ -26,6 +33,27 @@ namespace DonkaPhiPisa.NPC
 
         [Tooltip("Monsters movement when hunting a drunk player).")]
         public float huntSpeed = 3f;
+
+        [Header("Grab")]
+
+        [Tooltip("It keeps monster far away and just watches for players under 0.4 level.")]
+        public float followDistance = 8f;
+
+        [Tooltip("How close it has to get to grab you (metres) and the damage that the grab has.")]
+        public float grabRange = 1.6f;
+        public int grabDamage = 20;
+
+        [Tooltip("You wake up between these distances from where you were grabbed.")]
+        public float minDragDistance = 20f;
+        public float maxDragDistance = 40f;
+
+        [Range(0f, 1f)] public float flashlightOffChance = 0.5f;
+        [Tooltip("How long the victim's screen stays black (seconds).")]
+
+        public float blackoutTime = 2.5f;
+        [Tooltip("Seconds before it can grab anyone again.")]
+
+        public float grabCooldown = 15f;
 
         [Header("Debug")]                                                       
         [Tooltip("Shows what the monster is doing.")] 
@@ -47,6 +75,10 @@ namespace DonkaPhiPisa.NPC
         private float _nextThink;
         private float _nextRoam;
         private PlayerHazing _target;
+
+        private bool _grabbing;
+        private float _nextGrabAllowed;
+
         private const float ThinkInterval = 0.25f;
 
         private void Awake()
@@ -89,16 +121,32 @@ namespace DonkaPhiPisa.NPC
         //Function controls the brain of the monster
         private void Think()
         {
+            if(_grabbing) return;
+
             PlayerHazing previous = _target;
             _target = FindDrunkestPlayer(out float level);
 
             string info;
             if (_target != null)
             {
+                bool canGrab = level >=  grabLevel && Time.time >= _nextGrabAllowed;
+
                 _agent.speed = huntSpeed;
+                _agent.stoppingDistance = canGrab ? 0f : followDistance;
                 _agent.SetDestination(_target.transform.position);
-                info = $"hunting {_target.name} ({level:0.00})";
+
+                if (canGrab && FlatDistance(_target.transform.position) <= grabRange)
+                {
+                    StartCoroutine(Grab(_target));
+                    info = $"GRABBING {_target.name}";
+                }
+                else
+                {
+                    info = canGrab ? $"hunting {_target.name} ({level:0.00})"
+                        : $"following {_target.name} ({level:0.00})";
+                }
             }
+
             else
             {
                 if (previous != null)
@@ -152,6 +200,7 @@ namespace DonkaPhiPisa.NPC
         //Monster wanders around if no players around is drunk
         private void Roam()
         {
+            _agent.stoppingDistance = 0f;
             _agent.speed = roamSpeed;
             if (Time.time < _nextRoam && _agent.hasPath)
             {
@@ -168,6 +217,80 @@ namespace DonkaPhiPisa.NPC
             }
         }
 
+        //<summmary> Screen go black, then hurt the player, drag them far away <summary>
+        [Server]
+        private IEnumerator Grab(PlayerHazing victim)
+        {
+            _grabbing = true;
+            _agent.ResetPath();
+            _nextGrabAllowed = Time.time + grabCooldown;
+
+            //victims screen goes black
+            TargetBlackout(victim.connectionToClient, blackoutTime);
+            yield return new WaitForSeconds(0.5f);
+
+            //while the screen is black
+            if (victim != null && victim.IsAlive)
+            {
+                PlayerHealth health = victim.GetComponent<PlayerHealth>();
+                if (health != null) {
+                    health.TakeDamage(grabDamage);
+                }
+                    
+                if (health != null && !health.isDead && FindDropSpot(victim.transform.position, out Vector3 spot))
+                {
+                    Quaternion facing = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                    health.ServerTeleport(spot, facing);
+                }
+
+                PlayerFlashlight flashlight = victim.GetComponent<PlayerFlashlight>();
+                if (flashlight != null && Random.value < flashlightOffChance) flashlight.isOn = false;
+            }
+            _grabbing = false;
+        }
+
+        /// <summary>A random walkable spot 20-40 m away. Tries 15 times in case it lands in a wall or off the map. 
+        /// If the monster can't find a new location, they just get hurt without moving location.</summary>
+        [Server]
+        private bool FindDropSpot(Vector3 from, out Vector3 spot)
+        {
+            for (int i = 0; i < 15; i++)
+            {
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                float distance = Random.Range(minDragDistance, maxDragDistance);
+                Vector3 guess = from + new Vector3(dir.x, 0f, dir.y) * distance;
+
+                if (NavMesh.SamplePosition(guess, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                {
+                    spot = hit.position;
+                    return true;
+                }
+            }
+            spot = from;
+            return false;
+        }
+
+        /// <summary> distance takes height into consideration so a player standing on something could still be considered close</summary>
+    
+        private float FlatDistance(Vector3 point)
+        {
+            Vector3 d = point - transform.position;
+            d.y = 0f;
+            return  d.magnitude;
+        }
+
+        [TargetRpc]
+        private void TargetBlackout(NetworkConnectionToClient target, float duration)
+        {
+            StartCoroutine(BlackoutScreen(duration));
+        }
+
+        private IEnumerator BlackoutScreen(float duration)
+        {
+            ScreenFader.FadeOut(0.4f, fadeInOnNextScene: false);
+            yield return new WaitForSeconds(duration);
+            ScreenFader.FadeIn(1.2f);
+        }
 
         private float LocalDrunkLevel()
         {

@@ -6,6 +6,7 @@ using DonkaPhiPisa.Revive;
 using Mirror;
 using StarterAssets;
 using UnityEngine;
+
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -268,7 +269,12 @@ namespace DonkaPhiPisa.Health
             if (!isDead) return;
             health = Mathf.Clamp(Mathf.RoundToInt(maxHealth * healthFraction), 1, maxHealth);
             isDead = false;
+            ServerTeleport(position, rotation);
+        }
 
+        [Server]
+        public void ServerTeleport(Vector3 position, Quaternion rotation)
+        {
             // the owner moves itself (its CharacterController needs a proper teleport) and everyone else snaps there
             TargetTeleport(position, rotation);
             if (TryGetComponent(out NetworkTransformBase networkTransform))
