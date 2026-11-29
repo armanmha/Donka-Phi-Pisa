@@ -258009,6 +258009,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: TheBlackout
       objectReference: {fileID: 0}
+    - target: {fileID: 5154250913741970136, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: grabCooldown
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5154250913741970136, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: maxDragDistance
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 5154250913741970136, guid: f27fe871a235646c3839a854b9388bde, type: 3}
+      propertyPath: minDragDistance
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 5616673084488009388, guid: f27fe871a235646c3839a854b9388bde, type: 3}
       propertyPath: m_LocalPosition.x
       value: -6.45

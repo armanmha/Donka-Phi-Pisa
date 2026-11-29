@@ -19,10 +19,14 @@ namespace DonkaPhiPisa.NPC
     {
         [Header("Drunk stages")]
         [Tooltip("You start seeing it from your drunk level (0 = sober, 1 = wasted)")]
-         [Range(0f, 1f)] public float buzzedLevel = 0.15f;
+        [Range(0f, 1f)] public float buzzedLevel = 0.15f;
 
-         [Tooltip("Monster starts to follow you if you are this drunk level or higher")]
-         [Range(0f, 1f)] public float grabLevel = 0.4f;
+        [Tooltip("Monster starts to follow you if you are this drunk level or higher")]
+        [Range(0f, 1f)] public float grabLevel = 0.4f;
+
+        [Tooltip("From this drunk level you're too wasted to stare the monster down.")]
+        [Range(0f, 1f)] public float wastedLevel = 0.7f;
+
 
         [Header("Movement")]
         [Tooltip("Monsters movement when nobody is drunk enough to hunt).")]
@@ -55,12 +59,33 @@ namespace DonkaPhiPisa.NPC
 
         public float grabCooldown = 15f;
 
+        [Header("Stare-down")]
+        [Tooltip("Seconds of looking straight at the monster banish it")]
+        public float stareTime = 2f;
+
+        [Tooltip("How far away a stare can be")]
+        public float stareRange = 25f;
+
+        [Tooltip("How close you have to be to the middle of the screen")]
+        public float stareAngle = 12f;
+
+        [Tooltip("How long the monster stays gone")]
+        public float banishTime = 20f;
+
+        [Tooltip("How far away the monster reappears after beign banished")]
+        public float banishDistance = 35f;
+
+
         [Header("Debug")]                                                       
         [Tooltip("Shows what the monster is doing.")] 
         public bool showDebug = true;                                             
 
         /// <summary>What the brain is doing, synced so the label works on every screen.</summary>
         [SyncVar] public string debugInfo; 
+
+        /// <summary>True while it's been stared away: hidden on every screen and doing nothing.</summary>
+        [SyncVar] public bool banished;
+
 
          private Renderer[] _renderers;
          private bool _visible = true;
@@ -78,6 +103,10 @@ namespace DonkaPhiPisa.NPC
 
         private bool _grabbing;
         private float _nextGrabAllowed;
+
+        private float _stareProgress;
+
+        private float _banishedUntil;
 
         private const float ThinkInterval = 0.25f;
 
@@ -109,7 +138,7 @@ namespace DonkaPhiPisa.NPC
 
         private void Update()
         {
-            SetVisible(LocalDrunkLevel() >= buzzedLevel);
+            SetVisible(!banished && LocalDrunkLevel() >= buzzedLevel);
 
             if (isServer && _ready && Time.time >= _nextThink)
             {
@@ -123,22 +152,44 @@ namespace DonkaPhiPisa.NPC
         {
             if(_grabbing) return;
 
+            if (banished) {
+                if (Time.time < _banishedUntil)
+                {
+                debugInfo = $"banished ({_banishedUntil - Time.time:0}s)";
+                return;
+                }
+                banished = false;
+            }
+
+            if (UpdateStare())
+            {
+                return;
+            }
+
+            bool inLight = InFlashlightBeam();
+
+
             PlayerHazing previous = _target;
             _target = FindDrunkestPlayer(out float level);
 
             string info;
             if (_target != null)
             {
-                bool canGrab = level >=  grabLevel && Time.time >= _nextGrabAllowed;
+                bool canGrab = level >= grabLevel && Time.time >= _nextGrabAllowed && !inLight;
 
                 _agent.speed = huntSpeed;
                 _agent.stoppingDistance = canGrab ? 0f : followDistance;
+                _agent.isStopped = inLight;
                 _agent.SetDestination(_target.transform.position);
 
                 if (canGrab && FlatDistance(_target.transform.position) <= grabRange)
                 {
                     StartCoroutine(Grab(_target));
                     info = $"GRABBING {_target.name}";
+                }
+                else if (inLight)
+                {
+                    info = $"hesitating in the light ({_target.name})";
                 }
                 else
                 {
@@ -149,6 +200,7 @@ namespace DonkaPhiPisa.NPC
 
             else
             {
+                _agent.isStopped = false;
                 if (previous != null)
                 {
                     _agent.ResetPath();
@@ -156,6 +208,8 @@ namespace DonkaPhiPisa.NPC
                 Roam();
                 info = "roaming";
             }
+
+            if (_stareProgress > 0f) info += $" [stare{_stareProgress:0.0}/{stareTime:0}]";
 
             if (info != debugInfo)
             {
@@ -236,8 +290,8 @@ namespace DonkaPhiPisa.NPC
                 if (health != null) {
                     health.TakeDamage(grabDamage);
                 }
-                    
-                if (health != null && !health.isDead && FindDropSpot(victim.transform.position, out Vector3 spot))
+
+                if (health != null && !health.isDead && FindDropSpot(victim.transform.position, minDragDistance, maxDragDistance, out Vector3 spot))
                 {
                     Quaternion facing = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
                     health.ServerTeleport(spot, facing);
@@ -252,12 +306,13 @@ namespace DonkaPhiPisa.NPC
         /// <summary>A random walkable spot 20-40 m away. Tries 15 times in case it lands in a wall or off the map. 
         /// If the monster can't find a new location, they just get hurt without moving location.</summary>
         [Server]
-        private bool FindDropSpot(Vector3 from, out Vector3 spot)
+        private bool FindDropSpot(Vector3 from, float minDistance, float maxDistance, out Vector3 spot)
         {
             for (int i = 0; i < 15; i++)
             {
                 Vector2 dir = Random.insideUnitCircle.normalized;
-                float distance = Random.Range(minDragDistance, maxDragDistance);
+                float distance = Random.Range(minDistance, maxDistance);
+
                 Vector3 guess = from + new Vector3(dir.x, 0f, dir.y) * distance;
 
                 if (NavMesh.SamplePosition(guess, out NavMeshHit hit, 3f, NavMesh.AllAreas))
@@ -277,6 +332,127 @@ namespace DonkaPhiPisa.NPC
             Vector3 d = point - transform.position;
             d.y = 0f;
             return  d.magnitude;
+        }
+
+        private Vector3 Body => transform.position + Vector3.up * 1.3f;
+
+        [Server]
+        private bool UpdateStare()
+        {
+            bool staring = false;
+            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            {
+                if (IsStaringAtMe(p))
+                {
+                    staring = true;
+                    break;
+                }
+            }
+
+            if (staring)
+            {
+                _stareProgress += ThinkInterval;
+            }
+            else
+            {
+                _stareProgress = Mathf.Max(0f, _stareProgress - ThinkInterval * 2f);
+            }
+
+            if (_stareProgress >= stareTime)
+            {
+                Banish();
+                return true;
+            }
+            return false;
+        }
+
+
+        /// <summary>Can this player see it, are they looking right at it, and is nothing in the way?</summary>
+        [Server]
+        private bool IsStaringAtMe(PlayerHazing p)
+        {
+            if (p == null || !p.IsAlive)
+            {
+                return false;
+            }
+
+            PlayerConsumer consumer = p.GetComponent<PlayerConsumer>();
+            if (consumer == null)
+            {
+                return false;
+            }
+
+            float level = consumer.drunkLevel;
+            if ((level < buzzedLevel) || level >= wastedLevel)
+            {
+                return false;
+            }
+
+            Vector3 eye = p.EyePosition;
+            Vector3 toMe = Body - eye;
+            if (toMe.magnitude > stareRange)
+            {
+                return false;
+            }
+
+            if (Vector3.Angle(LookDirection(p), toMe) > stareAngle) {
+                return false;
+            }
+
+            return NPCVision.Clear(eye, Body);
+        }
+
+
+        /// <summary> flashlight syncs with how the player is looking </summary>
+        private static Vector3 LookDirection(PlayerHazing p)
+        {
+            PlayerFlashlight flashlight = p.GetComponent<PlayerFlashlight>();
+            return flashlight != null ? flashlight.Aim * Vector3.forward : p.transform.forward;
+        }
+        /// <summary>True if switched-on flashlight is pointing at it.</summary>
+        [Server]
+        private bool InFlashlightBeam()
+        {
+            foreach (PlayerFlashlight f in PlayerFlashlight.ServerFlashlights)
+            {
+                if (f == null || !f.isOn || f.IsDead) 
+                {
+                    continue;
+                }
+
+                Vector3 eye = f.Eyes != null ? f.Eyes.position : f.transform.position + Vector3.up * 1.5f;
+                Vector3 toMe = Body - eye;
+                if (toMe.magnitude > f.range) 
+                {
+                    continue;               
+                }                    
+                if (Vector3.Angle(f.Aim * Vector3.forward, toMe) > f.spotAngle * 0.5f)
+                {
+                    continue;
+                }
+                if (NPCVision.Clear(eye, Body))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void Banish()
+        {
+            _stareProgress = 0f;
+            banished = true;
+            _banishedUntil = Time.time + banishTime;
+            _target = null;
+
+            _agent.isStopped = false;
+            _agent.ResetPath();
+
+            if (FindDropSpot(transform.position, banishDistance, banishDistance + 15f, out Vector3 spot))
+            {
+                _agent.Warp(spot);
+            }
+            debugInfo = "BANISHED";
         }
 
         [TargetRpc]
