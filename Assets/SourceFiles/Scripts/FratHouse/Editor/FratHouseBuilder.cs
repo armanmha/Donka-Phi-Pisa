@@ -94,6 +94,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             FurnishUpstairs(furniture);
             FurnishBasement(furniture);
             FurnishYard(furniture);
+            //FurnishDetails(furniture);
 
             Transform lights = Group(root, "Lights", Vector3.zero);
             BuildLights(lights);
