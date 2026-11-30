@@ -42,6 +42,31 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("Seconds to fade in or out of a state, where the monster is banished")]
         public float fadeTime = 0.6f;
 
+        [Tooltip("The model's animator")]
+        public Animator animator;
+
+        [Header("Sounds")]
+        [Tooltip("Looping drone that comes from the monster")]
+        public AudioClip droneClip;
+
+        [Range(0f, 1f)] public float droneVolume = 0.6f;
+        [Tooltip("How far away you can hear the drone")]
+        public float droneRange = 25f;
+
+
+        [Tooltip("Looping hearbeat that gets louder as it gets closer")]
+        public AudioClip heartbeatClip;
+
+        [Range(0f, 1f)] public float heartbeatVolume = 0.8f;
+        [Tooltip("The heartbeat starts this close (metres).")]
+        public float heartbeatRange = 12f;
+
+        [Tooltip("Played to the victim when the monster grabs them.")]
+        public AudioClip grabClip;
+
+        [Tooltip("Played where it was when it's stared away.")]
+        public AudioClip banishClip;
+
         [Header("Grab")]
 
         [Tooltip("It keeps monster far away and just watches for players under 0.4 level.")]
@@ -96,6 +121,9 @@ namespace DonkaPhiPisa.NPC
          private MaterialPropertyBlock _block;
          private float _alpha;
          private float _appliedAlpha = -1f;
+         private AudioSource _drone;
+         private AudioSource _heartbeat;
+
          private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); 
 
          private NetworkIdentity _localPlayer;
@@ -118,8 +146,17 @@ namespace DonkaPhiPisa.NPC
 
         private const float ThinkInterval = 0.25f;
 
+        private static readonly int SpeedId = Animator.StringToHash("Speed");
+        private Vector3 _lastPosition;
+        private float _speed;
+
         private void Awake()
         {
+            if (animator == null)
+            {
+                animator = GetComponentInChildren<Animator>();
+            }
+            _lastPosition = transform.position;
             _agent = GetComponent<NavMeshAgent>();
             _agent.enabled = false;
             _renderers = GetComponentsInChildren<Renderer>(true);
@@ -132,6 +169,9 @@ namespace DonkaPhiPisa.NPC
                 _baseColors[i] = m != null && m.HasProperty(BaseColorId) ? m.GetColor(BaseColorId) : Color.white;
             }
             ApplyAlpha(0f);
+
+            _drone = MakeLoop(droneClip, spatial: true);
+            _heartbeat = MakeLoop(heartbeatClip, spatial: false);
         }
 
         public override void OnStartServer()
@@ -155,6 +195,8 @@ namespace DonkaPhiPisa.NPC
         private void Update()
         {
             UpdateFade(!banished && LocalDrunkLevel() >= buzzedLevel);
+            UpdateSounds();
+            UpdateAnimation();
 
             if (isServer && _ready && Time.time >= _nextThink)
             {
@@ -464,6 +506,7 @@ namespace DonkaPhiPisa.NPC
             _agent.isStopped = false;
             _agent.ResetPath();
 
+            RpcBanished();
             if (FindDropSpot(transform.position, banishDistance, banishDistance + 15f, out Vector3 spot))
             {
                 _agent.Warp(spot);
@@ -479,6 +522,10 @@ namespace DonkaPhiPisa.NPC
 
         private IEnumerator BlackoutScreen(float duration)
         {
+            if (grabClip != null)
+            {
+                AudioSource.PlayClipAtPoint(grabClip, ListenerPosition());
+            }
             ScreenFader.FadeOut(0.4f, fadeInOnNextScene: false);
             yield return new WaitForSeconds(duration);
             ScreenFader.FadeIn(1.2f);
@@ -547,6 +594,82 @@ namespace DonkaPhiPisa.NPC
                 r.SetPropertyBlock(_block);
             }
         }
+
+        /// <summary> Audiosource starts silent. UpdateSounds sets the volume in every frame </summary>
+        private AudioSource MakeLoop(AudioClip clip, bool spatial)
+        {
+            if (clip == null)
+            {
+                return null;
+            }
+
+            AudioSource s = gameObject.AddComponent<AudioSource>();
+            s.clip = clip;
+            s.loop = true;
+            s.playOnAwake = false;
+            s.volume = 0f;
+            s.spatialBlend = spatial ? 1f : 0f;
+            s.rolloffMode = AudioRolloffMode.Linear;
+            s.minDistance = 2f;
+            s.maxDistance = droneRange;
+            s.Play();
+            return s;
+        }
+
+        private void UpdateSounds()
+        {
+            if (_drone != null)
+            {
+                _drone.volume = droneVolume * _alpha;
+            }
+
+            if (_heartbeat != null)
+            {
+                float closeness = 0f;
+                if (_localPlayer != null)
+                {
+                    float distance = Vector3.Distance(_localPlayer.transform.position, transform.position);
+                    closeness = 1f - Mathf.Clamp01(distance / heartbeatRange);
+                }
+                _heartbeat.volume = heartbeatVolume * closeness * _alpha;
+            }
+        }
+
+        /// <summary> walk/run from how fast its moving </summary>
+        private void UpdateAnimation()
+        {
+            Vector3 p = transform.position;
+            float dt = Time.deltaTime;
+            float v = dt > 0f ? new Vector2(p.x - _lastPosition.x, p.z - _lastPosition.z).magnitude / dt : 0f;
+            _lastPosition = p;
+            if (v > 15f)
+            {
+                v = 0f;
+            }
+            _speed = Mathf.Lerp(_speed, v, 1f - Mathf.Exp(-8f * dt));
+
+            if (animator != null)
+            {
+                animator.SetFloat(SpeedId, _speed);
+            }
+        }
+
+        private Vector3 ListenerPosition()
+        {
+            Camera cam = Camera.main;
+            return cam != null ? cam.transform.position : transform.position;
+        }
+
+        /// <summary> only players that can see it can hear it </summary>
+        [ClientRpc]
+        private void RpcBanished()
+        {
+            if (banishClip != null && _alpha > 0.0f)
+            {
+                AudioSource.PlayClipAtPoint(banishClip, transform.position);
+            }
+        }
+
 
         private GUIStyle _debugStyle;
 
