@@ -179,8 +179,8 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  walkSpeed: 5
-  gallopSpeed: 13
+  walkSpeed: 5.5
+  gallopSpeed: 13.5
   backUpSpeed: 1.5
   turnSpeed: 150
   acceleration: 9
