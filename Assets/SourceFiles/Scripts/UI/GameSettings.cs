@@ -35,6 +35,7 @@ namespace DonkaPhiPisa.UI
         public const float DefaultHeadBob = 1f;
         public const ColorblindMode DefaultColorblind = ColorblindMode.Off;
         public const bool DefaultReduceFlashing = false;
+        public const bool DefaultShowStats = false;
 
         // ---------------- values ----------------
 
@@ -77,6 +78,9 @@ namespace DonkaPhiPisa.UI
         /// jump-scare flash, and a softer damage flash and low-health heartbeat.</summary>
         public static bool ReduceFlashing = DefaultReduceFlashing;
 
+        /// <summary>Shows a small ping / FPS readout in the top-left corner (PerformanceOverlay).</summary>
+        public static bool ShowStats = DefaultShowStats;
+
         // ---------------- save / load ----------------
 
         private const string Prefix = "settings.";
@@ -103,6 +107,7 @@ namespace DonkaPhiPisa.UI
             int colorblind = PlayerPrefs.GetInt(Prefix + "colorblind", (int)DefaultColorblind);
             Colorblind = System.Enum.IsDefined(typeof(ColorblindMode), colorblind) ? (ColorblindMode)colorblind : DefaultColorblind;
             ReduceFlashing = PlayerPrefs.GetInt(Prefix + "reduceFlashing", DefaultReduceFlashing ? 1 : 0) == 1;
+            ShowStats = PlayerPrefs.GetInt(Prefix + "showStats", DefaultShowStats ? 1 : 0) == 1;
             Fullscreen = Screen.fullScreenMode != FullScreenMode.Windowed;
         }
 
@@ -120,6 +125,7 @@ namespace DonkaPhiPisa.UI
             PlayerPrefs.SetFloat(Prefix + "headBob", HeadBobStrength);
             PlayerPrefs.SetInt(Prefix + "colorblind", (int)Colorblind);
             PlayerPrefs.SetInt(Prefix + "reduceFlashing", ReduceFlashing ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "showStats", ShowStats ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -137,6 +143,7 @@ namespace DonkaPhiPisa.UI
             HeadBobStrength = DefaultHeadBob;
             Colorblind = DefaultColorblind;
             ReduceFlashing = DefaultReduceFlashing;
+            ShowStats = DefaultShowStats;
         }
 
         // ---------------- applying ----------------

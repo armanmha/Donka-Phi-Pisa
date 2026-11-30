@@ -86,15 +86,20 @@ namespace DonkaPhiPisa.NPC
             DrawPeekCard(_peek);
         }
 
+        /// <summary>How wide the Tab card is (at 1080p; scales with the HUD).</summary>
+        private const float PeekCardWidth = 360f;
+
         /// <summary>
         /// Hold Tab: the card slides in from the right edge and drops into place under tonight's orders
-        /// (ObjectivesHUD), the same width as that list. With no orders on screen it hangs in the top-right corner.
+        /// (ObjectivesHUD), right-aligned with that list. With no orders on screen it hangs in the top-right corner.
         /// </summary>
         private void DrawPeekCard(float peek)
         {
             float s = HudTheme.Scale;
             bool underOrders = Objectives.ObjectivesHUD.LocalPanelBottom >= 0f;
-            float width = underOrders ? Objectives.ObjectivesHUD.LocalPanelWidth : 440f * s;
+            // its own size, whatever the list's width: the list widens for long orders (e.g. the brothers' wanted list),
+            // and a card that matched it got huge. Never wider than the list, right-aligned under it.
+            float width = underOrders ? Mathf.Min(PeekCardWidth * s, Objectives.ObjectivesHUD.LocalPanelWidth) : PeekCardWidth * s;
             float right = underOrders ? Objectives.ObjectivesHUD.LocalPanelRight : Screen.width - 34f * s;
             float top = underOrders ? Objectives.ObjectivesHUD.LocalPanelBottom + 26f * s : 34f * s;
             float height = width * 320f / 520f;

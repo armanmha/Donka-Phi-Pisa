@@ -18,26 +18,53 @@ namespace DonkaPhiPisa.Inventory
         [Tooltip("How many you get when picking this up (e.g. a pack of 2 batteries).")]
         [SyncVar, Min(1)] public int amount = 1;
 
+        /// <summary>
+        /// The exact item id, when it differs from <see cref="item"/>'s (e.g. whose paddle this is: "revive_paddle:12:Paolo").
+        /// Synced, so every game shows the right name. Empty = just <see cref="item"/>.
+        /// </summary>
+        [SyncVar] public string itemIdOverride;
+
+        /// <summary>
+        /// Whether players can pick it up. Off for things that stay in the world as props once used, e.g. a thrown TP roll
+        /// after it stops: it can still be pushed and kicked around, just not taken. Synced.
+        /// </summary>
+        [SyncVar] public bool pickable = true;
+
+        /// <summary>The item this really is (the override's, if set).</summary>
+        public ItemData Item
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(itemIdOverride) || (item != null && item.itemId == itemIdOverride)) return item;
+                ItemData exact = ItemDatabase.Get(itemIdOverride);
+                return exact != null ? exact : item;
+            }
+        }
+
         private bool _taken; // server only: stops two players grabbing the same item in the same frame
 
         public string GetPrompt(PlayerInteractor player)
         {
-            if (item == null) return "Pick up ???";
-            return amount > 1 ? $"Pick up {item.displayName} x{amount}" : $"Pick up {item.displayName}";
+            ItemData it = Item;
+            if (it == null) return "Pick up ???";
+            return amount > 1 ? $"Pick up {it.displayName} x{amount}" : $"Pick up {it.displayName}";
         }
 
-        public bool CanInteract(PlayerInteractor player) => item != null;
+        public bool CanInteract(PlayerInteractor player) => Item != null && pickable;
 
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
-            if (_taken || item == null) return;
+            ItemData item = Item;
+            if (_taken || item == null || !pickable) return;
 
             PlayerInventory inventory = player.GetComponent<PlayerInventory>();
             if (inventory == null) return;
 
             int leftover = inventory.TryAdd(item, amount);
             if (leftover < amount) ObjectiveTracker.ServerReport(ObjectiveEvents.PickUp(item.itemId), amount - leftover); // e.g. "find the key"
+            if (leftover < amount && TryGetComponent(out DonkaPhiPisa.Objectives.OldPaddle.PaddlePiece piece))
+                DonkaPhiPisa.Objectives.OldPaddle.PaddlePieceSpawner.ServerPiecePickedUp(piece); // "find the pieces of the old paddle"
 
             if (leftover == amount)
             {

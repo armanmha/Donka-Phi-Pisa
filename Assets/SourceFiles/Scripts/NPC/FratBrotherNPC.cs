@@ -53,6 +53,8 @@ namespace DonkaPhiPisa.NPC
         [Header("Movement")]
         public float sneakSpeed = 2.2f;
         public float runSpeed = 6.5f;
+        [Tooltip("Speed while closing in on someone who is still far away (further than Stalk Max Distance). 0 = sneak speed the whole way.")]
+        public float travelSpeed = 0f;
 
         [Header("Seeing")]
         public float sightRange = 22f;
@@ -97,7 +99,10 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("If he hasn't seen or heard anyone for this long, he gets a rough idea where someone is (he knows these woods). 0 = off.")]
         public float trackingHintAfter = 20f;
         [Tooltip("How rough that idea is, in metres.")]
-        public float trackingHintError = 6f;
+        public float trackingHintError = 18f;
+        [Tooltip("After a player gets away (he lost track of them), he gets no hints about THEM for this many seconds. " +
+                 "He can still stumble onto them by seeing or hearing them. Escaping should buy a breather.")]
+        public float escapeGrace = 50f;
 
         [Header("Ambush + jump scare")]
         [Tooltip("He starts rushing you from this close (only if you're not looking).")]
@@ -168,6 +173,7 @@ namespace DonkaPhiPisa.NPC
         private PlayerHazing _spotter;
         private float _spottedFor;
         private readonly Dictionary<PlayerHazing, Knowledge> _known = new Dictionary<PlayerHazing, Knowledge>();
+        private readonly Dictionary<PlayerHazing, float> _escapedUntil = new Dictionary<PlayerHazing, float>(); // players who got away
         private readonly List<PlayerHazing> _forget = new List<PlayerHazing>();
 
         private int _forcedOutcome = -2; // debug: -2 = random, -1 = scare and run, 0+ = that minigame
@@ -380,10 +386,28 @@ namespace DonkaPhiPisa.NPC
 
             var candidates = new List<PlayerHazing>();
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
-                if (p != null && p.IsAlive && p.state == HazeState.None) candidates.Add(p);
+                if (p != null && p.IsAlive && p.state == HazeState.None &&
+                    !(_escapedUntil.TryGetValue(p, out float until) && Time.time < until)) candidates.Add(p);
             if (candidates.Count == 0) return;
 
-            PlayerHazing pick = candidates[Random.Range(0, candidates.Count)];
+            // players off on their own get picked more: sticking together is safer
+            PlayerHazing pick = candidates[0];
+            float total = 0f;
+            var weights = new float[candidates.Count];
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                float alone = 60f;
+                foreach (PlayerHazing other in candidates)
+                    if (other != candidates[i]) alone = Mathf.Min(alone, Vector3.Distance(other.transform.position, candidates[i].transform.position));
+                weights[i] = 1f + alone / 10f; // with a teammate: ~1, 30 m from anyone: ~4
+                total += weights[i];
+            }
+            float roll = Random.value * total;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                roll -= weights[i];
+                if (roll <= 0f) { pick = candidates[i]; break; }
+            }
             Vector2 off = Random.insideUnitCircle * trackingHintError;
             // pretend we heard them a few seconds ago, so he hides nearby but can't ambush until he really senses them
             _known[pick] = new Knowledge { position = pick.transform.position + new Vector3(off.x, 0f, off.y), time = Time.time - 3f };
@@ -395,7 +419,11 @@ namespace DonkaPhiPisa.NPC
             _forget.Clear();
             foreach (KeyValuePair<PlayerHazing, Knowledge> kv in _known)
                 if (kv.Key == null || Time.time - kv.Value.time > memoryTime) _forget.Add(kv.Key);
-            foreach (PlayerHazing p in _forget) _known.Remove(p);
+            foreach (PlayerHazing p in _forget)
+            {
+                _known.Remove(p);
+                if (p != null) _escapedUntil[p] = Time.time + escapeGrace; // they got away: a breather before hints find them
+            }
 
             if (state == State.Ambushing || IsBusy) return;
 
@@ -451,7 +479,9 @@ namespace DonkaPhiPisa.NPC
             bool closingIn = _target != null && Time.time >= _cooldownUntil;
 
             SetState(State.Hiding);
-            _agent.speed = sneakSpeed;
+            // far away: jog to catch up; within stalking range: sneak
+            bool far = _target != null && Vector3.Distance(transform.position, center) > stalkMaxDistance + 4f;
+            _agent.speed = far && travelSpeed > 0f ? travelSpeed : sneakSpeed;
             // properly hidden if possible; when closing in, anywhere you're not looking is good enough
             if (HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out Vector3 spot) ||
                 (closingIn && HidingSpotFinder.TryFind(transform.position, center, min, max, null, 0f, out spot, 28, true)))
@@ -690,6 +720,22 @@ namespace DonkaPhiPisa.NPC
         // ---------------- helpers ----------------
 
         /// <summary>Tied up with a player (scaring, hazing, or watching them), so not looking for anyone else.</summary>
+        /// <summary>Scaring, hazing or watching someone drink: leave him be.</summary>
+        public bool ServerBusy => IsBusy;
+
+        /// <summary>
+        /// Server: puts him somewhere else on the map (FratBrotherSpawner moves a brother who drifted far from everyone
+        /// closer, where nobody can see). He goes straight back to hiding from there.
+        /// </summary>
+        [Server]
+        public void ServerTeleport(Vector3 position)
+        {
+            if (!_ready || IsBusy || !NavMesh.SamplePosition(position, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return;
+            _agent.Warp(hit.position);
+            _known.Clear();
+            GoHide();
+        }
+
         private bool IsBusy => state == State.JumpScaring || state == State.Hazing || state == State.Watching;
 
         private void SetState(State next)

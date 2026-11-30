@@ -44,6 +44,29 @@ namespace DonkaPhiPisa.Health
 
         public bool CanSprint => !Winded && Stamina > 0f;
 
+        /// <summary>Something else using stamina right now, compared with sprinting (1 = as fast). E.g. climbing a rope. 0 = nothing.</summary>
+        [HideInInspector] public float ExtraDrain;
+
+        /// <summary>An energy drink: full stamina that doesn't drain for <paramref name="seconds"/>.</summary>
+        public void Boost(float seconds)
+        {
+            Stamina = 1f;
+            Winded = false;
+            _boostUntil = Mathf.Max(_boostUntil, Time.time + seconds);
+        }
+
+        /// <summary>Still buzzing from an energy drink.</summary>
+        public bool Boosted => Time.time < _boostUntil;
+        private float _boostUntil = -100f;
+
+        /// <summary>Uses up a chunk of stamina at once (0..1), e.g. slamming into a wall on a rope.</summary>
+        public void Spend(float amount)
+        {
+            Stamina = Mathf.Max(0f, Stamina - amount);
+            _lastSprintTime = Time.time;
+            if (Stamina <= 0f) Winded = true;
+        }
+
         private FirstPersonController _controller;
         private InventoryHUD _hud;
         private float _lastSprintTime = -100f;
@@ -61,9 +84,15 @@ namespace DonkaPhiPisa.Health
             if (!_controller.isLocalPlayer) return;
             float dt = Time.deltaTime;
 
-            if (_controller.enabled && _controller.IsSprinting) // not while dead (the controller is switched off)
+            bool sprinting = _controller.enabled && _controller.IsSprinting; // not while dead (the controller is switched off)
+            if ((sprinting || ExtraDrain > 0f) && Boosted)
             {
-                Stamina = Mathf.Max(0f, Stamina - dt / sprintSeconds);
+                Stamina = 1f; // an energy drink: sprint all you like for now
+                _lastSprintTime = Time.time;
+            }
+            else if (sprinting || ExtraDrain > 0f)
+            {
+                Stamina = Mathf.Max(0f, Stamina - dt / sprintSeconds * (sprinting ? Mathf.Max(1f, ExtraDrain) : ExtraDrain));
                 _lastSprintTime = Time.time;
                 if (Stamina <= 0f && !Winded)
                 {

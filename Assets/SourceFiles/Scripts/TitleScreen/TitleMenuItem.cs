@@ -70,7 +70,9 @@ namespace DonkaPhiPisa.TitleScreen
 
         private void PlayPressSound()
         {
-            if (silentPress || !GetComponent<Selectable>().IsInteractable()) return;
+            if (!GetComponent<Selectable>().IsInteractable()) return;
+            TitleMenu.NotifyUsed(); // pressing an item counts as using the menu (just moving onto it doesn't)
+            if (silentPress) return;
             TitleMenu menu = GetComponentInParent<TitleMenu>();
             if (menu == null) return;
             if (isBack) menu.PlayBack();

@@ -155,6 +155,12 @@ namespace DonkaPhiPisa.Consumables
 
             ItemData item = ItemDatabase.Get(slot.itemId);
             if (item == null || !item.consumable) return;
+            // some things only work at the right moment (the Founder's Paddle: someone to revive, nothing on you)
+            if (!DonkaPhiPisa.Junk.JunkUses.ServerCanConsume(gameObject, item.itemId, out string why))
+            {
+                _inventory.TargetShowMessage(why);
+                return;
+            }
             if (!_inventory.TryRemoveFromSlot(slotIndex, 1)) return;
 
             TargetConsumed(item.itemId);
@@ -162,6 +168,7 @@ namespace DonkaPhiPisa.Consumables
             itemsConsumed++;
             Objectives.ObjectiveTracker.ServerReport(Objectives.ObjectiveEvents.Consume(item.itemId)); // e.g. the tutorial's "drink it" order
             if (item.intoxication > 0f) ServerRegisterDrink();
+            DonkaPhiPisa.Junk.JunkUses.ServerConsumed(gameObject, item.itemId); // party junk: a Gatorade heals
         }
 
         /// <summary>
@@ -222,6 +229,7 @@ namespace DonkaPhiPisa.Consumables
             if (_effects == null) _effects = GetComponent<DrunkEffects>();
             if (_effects != null && item.intoxication > 0f)
                 _effects.AddDose(item.intoxication, item.effectDuration);
+            DonkaPhiPisa.Junk.JunkUses.ClientConsumed(gameObject, itemId); // party junk: an energy drink's sprint boost
         }
 
         // ---------------- HUD (styled by HudTheme) ----------------
