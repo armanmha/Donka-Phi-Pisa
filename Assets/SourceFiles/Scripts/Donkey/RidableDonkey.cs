@@ -29,8 +29,8 @@ namespace DonkaPhiPisa.Donkey
     public class RidableDonkey : NetworkBehaviour, IInteractable
     {
         [Header("Riding")]
-        public float walkSpeed = 5f;
-        public float gallopSpeed = 13f;
+        public float walkSpeed = 5.5f;
+        public float gallopSpeed = 13.5f;
         public float backUpSpeed = 1.5f;
         [Tooltip("Degrees per second the donkey turns.")]
         public float turnSpeed = 150f;
