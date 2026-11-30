@@ -126,7 +126,7 @@ namespace DonkaPhiPisa.Monsters
         [Tooltip("How long it waits at each hiding spot while stalking, watching its target (s, random between x and y).")]
         public Vector2 stalkPause = new Vector2(1f, 3f);
 
-        [Header("Debug")]
+        [Header("Debug (in game: press ` for the debug menu to switch these on/off)")]
         public bool showDebug = true;
         [Tooltip("Tint the placeholder body by state (blue wandering, yellow stalking, orange waiting behind you, " +
                  "pink running away, red chasing, grey cooldown). Turn off once it has a real model.")]
@@ -136,6 +136,8 @@ namespace DonkaPhiPisa.Monsters
         public bool showCompass = true;
 
         [SyncVar] public State state;
+        /// <summary>netId of the player it's stalking or chasing (0 = nobody). For the debug menu.</summary>
+        [SyncVar] public uint targetNetId;
         [SyncVar, HideInInspector] public string debugInfo;
 
         private struct Knowledge { public Vector3 position; public float time; }
@@ -146,6 +148,7 @@ namespace DonkaPhiPisa.Monsters
         private float _pauseUntil, _scanYaw;
         private bool _scanning, _justPaused;
         private bool Paused => Time.time < _pauseUntil;
+        private bool _frozen;
         private const float ThinkInterval = 0.2f;
 
         private PlayerHazing _target;
@@ -203,6 +206,23 @@ namespace DonkaPhiPisa.Monsters
         {
             UpdateDebugColor(); // every player's game (state is synced)
             if (!isServer || !_ready) return;
+
+            // debug menu: Freeze (the host's checkbox, since the host runs the AI)
+            if (DebugOptions.Get("wendigo.freeze", "Freeze it (host only)", false, "Wendigo", ignoreMaster: true))
+            {
+                if (_agent.isOnNavMesh) _agent.isStopped = true;
+                _frozen = true;
+                return;
+            }
+            if (_frozen)
+            {
+                _frozen = false;
+                if (_agent.isOnNavMesh) _agent.isStopped = false;
+            }
+
+            bool hunting = state == State.Stalking || state == State.Lurking || state == State.Angry || state == State.Retreating;
+            uint id = hunting && _target != null ? _target.netId : 0u;
+            if (targetNetId != id) targetNetId = id;
 
             _stateTime += Time.deltaTime;
             if (Time.time >= _nextThink)
@@ -725,7 +745,12 @@ namespace DonkaPhiPisa.Monsters
 
         private void UpdateDebugColor()
         {
-            if (!colorByState || state == _shownState) return;
+            if (!colorByState || !DebugOptions.Get("wendigo.colours", "Colour by state", true, "Wendigo"))
+            {
+                RestoreMaterials();
+                return;
+            }
+            if (state == _shownState) return;
             _shownState = state;
 
             // an UNLIT material, so the colour shows even in the dark forest (a lit one goes nearly black at night)
@@ -737,6 +762,7 @@ namespace DonkaPhiPisa.Monsters
                 _debugMaterial = new Material(unlit) { name = "Wendigo Debug Colour" };
                 foreach (Renderer r in GetComponentsInChildren<Renderer>())
                 {
+                    _originalMaterials[r] = r.sharedMaterials;
                     Material[] mats = r.sharedMaterials;
                     for (int i = 0; i < mats.Length; i++) mats[i] = _debugMaterial;
                     r.sharedMaterials = mats;
@@ -748,9 +774,60 @@ namespace DonkaPhiPisa.Monsters
             if (_debugMaterial.HasProperty(ColorId)) _debugMaterial.SetColor(ColorId, c);
         }
 
+        private readonly Dictionary<Renderer, Material[]> _originalMaterials = new Dictionary<Renderer, Material[]>();
+
+        /// <summary>Debug colours switched off: put the real materials back.</summary>
+        private void RestoreMaterials()
+        {
+            if (_debugMaterial == null) return;
+            foreach (KeyValuePair<Renderer, Material[]> pair in _originalMaterials)
+                if (pair.Key != null) pair.Key.sharedMaterials = pair.Value;
+            _originalMaterials.Clear();
+            Destroy(_debugMaterial);
+            _debugMaterial = null;
+            _shownState = (State)255;
+        }
+
         private void OnDestroy()
         {
             if (_debugMaterial != null) Destroy(_debugMaterial);
+            DebugOptions.RemoveInfo(this);
+        }
+
+        // ---------------- debug menu readouts (` key) ----------------
+
+        public override void OnStartClient()
+        {
+            DebugOptions.AddInfo(this, "Wendigo", () => $"State: {StateLabel(state)}");
+            DebugOptions.AddInfo(this, "Wendigo", TargetText);
+            // register the checkboxes now so they're in the menu straight away
+            DebugOptions.Get("wendigo.compass", "Compass HUD", true, "Wendigo");
+            DebugOptions.Get("wendigo.label", "State label above it", true, "Wendigo");
+            DebugOptions.Get("wendigo.colours", "Colour by state", true, "Wendigo");
+            DebugOptions.Get("wendigo.freeze", "Freeze it (host only)", false, "Wendigo", ignoreMaster: true);
+        }
+
+        public override void OnStopClient() => DebugOptions.RemoveInfo(this);
+
+        private string TargetText()
+        {
+            if (targetNetId == 0 || !NetworkClient.spawned.TryGetValue(targetNetId, out NetworkIdentity who) || who == null)
+                return "Target: none";
+            PlayerHazing body = who.GetComponentInChildren<PlayerHazing>();
+            Vector3 at = body != null ? body.transform.position : who.transform.position;
+            return $"Target: {PlayerLabel(who)}  ({Vector3.Distance(transform.position, at):0} m away)";
+        }
+
+        /// <summary>"you", or "Player N" numbered by join order (like the spectator screen).</summary>
+        private static string PlayerLabel(NetworkIdentity who)
+        {
+            if (who == NetworkClient.localPlayer) return "you";
+            var players = new List<NetworkIdentity>();
+            foreach (PlayerHealth p in PlayerHealth.ClientPlayers)
+                if (p != null && p.netIdentity != null) players.Add(p.netIdentity);
+            players.Sort((a, b) => a.netId.CompareTo(b.netId));
+            int index = players.IndexOf(who);
+            return index >= 0 ? $"Player {index + 1}" : "a player";
         }
 
         private static Color StateColor(State s)
@@ -775,7 +852,25 @@ namespace DonkaPhiPisa.Monsters
 
         private void OnGUI()
         {
-            if (!showCompass || PauseMenu.IsOpen) return;
+            if (PauseMenu.IsOpen) return;
+            if (showDebug && DebugOptions.Get("wendigo.label", "State label above it", true, "Wendigo")) DrawLabel();
+            if (showCompass && DebugOptions.Get("wendigo.compass", "Compass HUD", true, "Wendigo")) DrawCompass();
+        }
+
+        /// <summary>The same info as the Scene view label, floating over it in the Game view.</summary>
+        private void DrawLabel()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || string.IsNullOrEmpty(debugInfo)) return;
+            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.6f);
+            if (screen.z <= 0f) return; // behind you
+            float s = HudTheme.Scale;
+            var r = new Rect(screen.x - 160f * s, Screen.height - screen.y - 90f * s, 320f * s, 90f * s);
+            HudTheme.Text(r, debugInfo, HudTheme.Body(17f, TextAnchor.LowerCenter), StateColor(state));
+        }
+
+        private void DrawCompass()
+        {
             NetworkIdentity me = NetworkClient.localPlayer;
             if (me == null) return;
 
