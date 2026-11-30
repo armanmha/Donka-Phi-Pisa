@@ -52,7 +52,7 @@ namespace DonkaPhiPisa.Props
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (mode != LoadSceneMode.Single) return;
-            _vanMap = false;
+            _vanMap = scene.name == PledgeVanSpawner.CampScene; // the Camp's van drops the team off too
             foreach (ExitPoint p in FindObjectsByType<ExitPoint>(FindObjectsSortMode.None))
                 if (p.gameObject.scene == scene && p.isActiveAndEnabled) { _vanMap = true; break; }
             Seated = false;

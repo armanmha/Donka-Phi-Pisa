@@ -31,6 +31,9 @@ namespace DonkaPhiPisa.Levels
         // the map players last left through a normal exit (e.g. "Forest1"), so the camp exit knows which comes next
         private static string _lastLevel;
 
+        /// <summary>Server: the team left this map some other way (the Pledge Van), so the camp exit still alternates.</summary>
+        public static void NoteLeft(string level) => _lastLevel = level;
+
         [Tooltip("Seconds to fade to black, then how long it stays black before the level loads.")]
         public float fadeTime = 1.5f;
         public float holdBlack = 0.75f;
@@ -76,6 +79,8 @@ namespace DonkaPhiPisa.Levels
         {
             RpcFadeOut(fadeTime);
             yield return new WaitForSeconds(fadeTime + holdBlack);
+            // what everyone's holding (anything bought at the camp's van) and their health come along to the next map
+            DonkaPhiPisa.Junk.MapCarryOver.ServerLeavingMap();
             NetworkManager.singleton.ServerChangeScene(PickScene());
         }
 
