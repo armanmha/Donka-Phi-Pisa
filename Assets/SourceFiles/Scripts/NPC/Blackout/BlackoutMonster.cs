@@ -38,6 +38,10 @@ namespace DonkaPhiPisa.NPC
         [Tooltip("Monsters movement when hunting a drunk player).")]
         public float huntSpeed = 3f;
 
+        [Header("Look")]
+        [Tooltip("Seconds to fade in or out of a state, where the monster is banished")]
+        public float fadeTime = 0.6f;
+
         [Header("Grab")]
 
         [Tooltip("It keeps monster far away and just watches for players under 0.4 level.")]
@@ -88,7 +92,11 @@ namespace DonkaPhiPisa.NPC
 
 
          private Renderer[] _renderers;
-         private bool _visible = true;
+         private Color[] _baseColors;
+         private MaterialPropertyBlock _block;
+         private float _alpha;
+         private float _appliedAlpha = -1f;
+         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); 
 
          private NetworkIdentity _localPlayer;
          private DrunkEffects _localDrunk;
@@ -115,7 +123,15 @@ namespace DonkaPhiPisa.NPC
             _agent = GetComponent<NavMeshAgent>();
             _agent.enabled = false;
             _renderers = GetComponentsInChildren<Renderer>(true);
-            SetVisible(false);
+            
+            _block = new MaterialPropertyBlock();
+            _baseColors = new Color[_renderers.Length];
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                Material m = _renderers[i].sharedMaterial;
+                _baseColors[i] = m != null && m.HasProperty(BaseColorId) ? m.GetColor(BaseColorId) : Color.white;
+            }
+            ApplyAlpha(0f);
         }
 
         public override void OnStartServer()
@@ -138,7 +154,7 @@ namespace DonkaPhiPisa.NPC
 
         private void Update()
         {
-            SetVisible(!banished && LocalDrunkLevel() >= buzzedLevel);
+            UpdateFade(!banished && LocalDrunkLevel() >= buzzedLevel);
 
             if (isServer && _ready && Time.time >= _nextThink)
             {
@@ -494,14 +510,41 @@ namespace DonkaPhiPisa.NPC
             return _localDrunk.Level;
         }
 
-        private void SetVisible (bool visible)
+        private void UpdateFade(bool show)
         {
-            if (visible == _visible) return;
-            _visible = visible;
+            float target = show ? 1f : 0f;
+            _alpha = Mathf.MoveTowards(_alpha, target, Time.deltaTime / Mathf.Max(0.01f, fadeTime));
+            ApplyAlpha(_alpha);
+        }
 
-            foreach (Renderer r in _renderers) {
-                if (r != null) r.enabled = visible;
+        private void ApplyAlpha(float alpha)
+        {
+            if (Mathf.Approximately(alpha, _appliedAlpha))
+            {
+                return;
+            }
+            _appliedAlpha = alpha;
 
+            bool drawn = alpha > 0.001f;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                Renderer r = _renderers[i];
+                if (r == null)
+                {
+                    continue;
+                }
+
+                r.enabled = drawn;
+                if (!drawn)
+                {
+                    continue;
+                }
+
+                Color c = _baseColors[i];
+                c.a *= alpha;
+                r.GetPropertyBlock(_block);
+                _block.SetColor(BaseColorId, c);
+                r.SetPropertyBlock(_block);
             }
         }
 
