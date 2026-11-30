@@ -525,7 +525,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Transform confirmKeys = ConfirmScreen(root, menu, "Screen - Confirm Keys", "Reset all keys?",
                 "Every key binding goes back to its default.", "Reset", actions.ResetKeys);
             Transform confirmVideo = ConfirmScreen(root, menu, "Screen - Confirm Video", "Reset video?",
-                "Field of view, brightness and head bob go back to their defaults, and Fullscreen to on.",
+                "Field of view, brightness and head bob go back to their defaults, Fullscreen to on and Ping / FPS to off.",
                 "Reset", actions.ResetVideo);
             Transform confirmAccess = ConfirmScreen(root, menu, "Screen - Confirm Accessibility", "Reset accessibility?",
                 "Colorblind Mode and Reduce Flashing go back to off.", "Reset", actions.ResetAccessibility);
@@ -573,11 +573,12 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
 
             LinkVertically(new List<Selectable>
             {
-                SliderRow(video, "Field of View", SettingsRow(0), TitleSliderSetting.FieldOfView),
-                SliderRow(video, "Brightness", SettingsRow(1), TitleSliderSetting.Brightness),
-                SliderRow(video, "Head Bob", SettingsRow(2), TitleSliderSetting.HeadBob),
-                ChoiceRow(video, "Fullscreen", SettingsRow(3), TitleChoiceSetting.Fullscreen),
-                Button(video, "Reset to Defaults", SettingsRow(4), Open(confirmVideo)),
+                SliderRow(video, "Field of View", SettingsRow(0, TightSpacing), TitleSliderSetting.FieldOfView),
+                SliderRow(video, "Brightness", SettingsRow(1, TightSpacing), TitleSliderSetting.Brightness),
+                SliderRow(video, "Head Bob", SettingsRow(2, TightSpacing), TitleSliderSetting.HeadBob),
+                ChoiceRow(video, "Fullscreen", SettingsRow(3, TightSpacing), TitleChoiceSetting.Fullscreen),
+                ChoiceRow(video, "Ping / FPS", SettingsRow(4, TightSpacing), TitleChoiceSetting.ShowStats),
+                Button(video, "Reset to Defaults", SettingsRow(5, TightSpacing), Open(confirmVideo)),
                 BackButton(video, menu),
             });
 

@@ -571,7 +571,7 @@ namespace DonkaPhiPisa.Voice
                 if (other == null || other == this || other.connectionToClient == null) continue;
                 float distance = Vector3.Distance(other.transform.position, transform.position);
                 nearest = Mathf.Min(nearest, distance);
-                if (distance > range) continue;
+                if (distance > range && !WalkieTalkie.Linked(this, other)) continue; // out of earshot, unless on the radio
                 TargetVoice(other.connectionToClient, data, seq);
                 sentTo++;
             }
@@ -620,6 +620,7 @@ namespace DonkaPhiPisa.Voice
         {
             if (samples <= 0) return;
             float gain = voiceVolume * DonkaPhiPisa.UI.GameSettings.VoiceVolume / 32768f; // the listener's Voice Chat Volume setting too
+            if (VoiceMutes.IsMuted(netIdentity)) gain = 0f; // muted from the Tab player list
             for (int i = 0; i < samples; i++) _floatIn[i] = _pcmIn[i] * gain;
             _buffer.Write(_floatIn, samples);
         }
@@ -710,6 +711,47 @@ namespace DonkaPhiPisa.Voice
             _wallBlend = Mathf.MoveTowards(_wallBlend, _wallTarget, Time.deltaTime * 4f);
             _lowPass.cutoffFrequency = Mathf.Lerp(22000f, muffledCutoff, _wallBlend);
             _source.volume = Mathf.Lerp(1f, muffledVolume, _wallBlend);
+            UpdateRadio(self);
+        }
+
+        // ---------------- walkie-talkies ----------------
+
+        private AudioHighPassFilter _radioHighPass;
+        private AudioDistortionFilter _radioCrackle;
+        private float _radioBlend, _nextRadioCheck;
+        private bool _onRadio;
+
+        /// <summary>
+        /// Out of earshot but you both have walkie-talkies: the voice comes through the radio, in your head, thin and
+        /// crackly, instead of from where they're standing (WalkieTalkie).
+        /// </summary>
+        private void UpdateRadio(bool self)
+        {
+            if (self) return;
+            if (Time.time >= _nextRadioCheck)
+            {
+                _nextRadioCheck = Time.time + 0.25f;
+                Mirror.NetworkIdentity me = Mirror.NetworkClient.localPlayer;
+                Component mine = me != null ? me.GetComponentInChildren<PlayerVoice>() : null;
+                AudioListener listener = FindListener();
+                float distance = listener != null ? Vector3.Distance(listener.transform.position, _source.transform.position) : 0f;
+                _onRadio = WalkieTalkie.Linked(mine, this) && distance > hearingRange * 0.6f;
+            }
+            _radioBlend = Mathf.MoveTowards(_radioBlend, _onRadio ? 1f : 0f, Time.deltaTime * 3f);
+            if (_radioBlend <= 0f && _radioHighPass == null) return;
+            if (_radioHighPass == null)
+            {
+                _radioHighPass = _source.gameObject.AddComponent<AudioHighPassFilter>();
+                _radioCrackle = _source.gameObject.AddComponent<AudioDistortionFilter>();
+            }
+            _source.spatialBlend = 1f - _radioBlend;                 // in your head on the radio
+            _radioHighPass.cutoffFrequency = Mathf.Lerp(10f, 450f, _radioBlend);
+            _radioCrackle.distortionLevel = 0.35f * _radioBlend;
+            if (_radioBlend > 0f)
+            {
+                _lowPass.cutoffFrequency = Mathf.Min(_lowPass.cutoffFrequency, Mathf.Lerp(22000f, 3200f, _radioBlend));
+                _source.volume = Mathf.Lerp(_source.volume, 0.85f, _radioBlend);
+            }
         }
 
         private float _wallTarget;

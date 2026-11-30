@@ -47,6 +47,8 @@ namespace DonkaPhiPisa.Inventory
         {
             // the arc + landing ring while aiming throwables that ask for it (TP roll)
             if (GetComponent<DonkaPhiPisa.Items.ThrowAimPreview>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.ThrowAimPreview>();
+            // left-click to tie a Pledge Rope you're holding, hold E to untie (see PledgeRope)
+            if (GetComponent<DonkaPhiPisa.Items.PlayerRopeTool>() == null) gameObject.AddComponent<DonkaPhiPisa.Items.PlayerRopeTool>();
         }
 
         /// <summary>True while the local player is holding the throw key (charging a throw).</summary>
@@ -118,7 +120,9 @@ namespace DonkaPhiPisa.Inventory
         private void HandleInteractKey()
         {
             if (_currentTargetIdentity == null) return;
-            if (InteractPressed()) CmdInteract(_currentTargetIdentity);
+            if (DonkaPhiPisa.Junk.WantedNoteReader.Reading || !InteractPressed()) return; // E puts the note down instead
+            if (CurrentTarget is ILocalInteractable local) local.LocalInteract(this); // e.g. reading a note: just you
+            else CmdInteract(_currentTargetIdentity);
         }
 
         private void HandleDropKey()
@@ -129,19 +133,23 @@ namespace DonkaPhiPisa.Inventory
             InventorySlot held = _inventory.SelectedSlotData;
             if (held.IsEmpty) { _chargeStart = -1f; return; }
 
-            // throwable items (the basketball): hold G to charge, let go to shoot where you're looking
+            // throwable items (basketball, TP roll, Pledge Rope, beer can): hold F to charge, let go to throw where you're
+            // looking. F is free while you're holding an item (the flashlight needs an empty hand). G just drops it.
             ItemData item = held.Item;
             if (item != null && item.throwable)
             {
-                if (DropPressed()) { _chargeStart = Time.time; _chargingItemId = held.itemId; }
+                if (ThrowPressed(item)) { _chargeStart = Time.time; _chargingItemId = held.itemId; }
                 if (_chargeStart >= 0f && held.itemId != _chargingItemId) _chargeStart = -1f; // switched item mid-charge
-                if (_chargeStart >= 0f && DropReleased())
+                if (_chargeStart >= 0f && ThrowReleased(item))
                 {
                     Camera cam = GetCamera();
                     if (cam != null) _inventory.CmdThrowSelected(cam.transform.position, cam.transform.forward, ThrowPower(item));
                     else _inventory.CmdDropSelected();
                     _chargeStart = -1f;
+                    return;
                 }
+                if (_chargeStart >= 0f) return; // mid-throw: G doesn't drop it out from under you
+                if (ThrowKey(item) != GameAction.Drop && DropPressed()) _inventory.CmdDropSelected();
                 return;
             }
 
@@ -160,12 +168,28 @@ namespace DonkaPhiPisa.Inventory
         public float ThrowPower(ItemData item) =>
             _chargeStart < 0f || item == null ? 0f : Mathf.Clamp01((Time.time - _chargeStart) / Mathf.Max(0.05f, item.chargeTime));
 
-        private static bool DropReleased()
+        /// <summary>
+        /// The key that throws this item: F (the flashlight / drink key, free while your hands are full). Something
+        /// that's a drink too keeps throwing on G, since F drinks it.
+        /// </summary>
+        public static GameAction ThrowKey(ItemData item) =>
+            item != null && item.consumable ? GameAction.Drop : GameAction.Flashlight;
+
+        private static bool ThrowPressed(ItemData item)
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keybinds.Released(GameAction.Drop);
+            return Keybinds.Pressed(ThrowKey(item));
 #else
-            return Input.GetKeyUp(KeyCode.G);
+            return Input.GetKeyDown(ThrowKey(item) == GameAction.Drop ? KeyCode.G : KeyCode.F);
+#endif
+        }
+
+        private static bool ThrowReleased(ItemData item)
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keybinds.Released(ThrowKey(item));
+#else
+            return Input.GetKeyUp(ThrowKey(item) == GameAction.Drop ? KeyCode.G : KeyCode.F);
 #endif
         }
 
@@ -187,7 +211,16 @@ namespace DonkaPhiPisa.Inventory
                 Color c = power >= 1f ? DonkaPhiPisa.UI.HudTheme.Red : DonkaPhiPisa.UI.HudTheme.Orange;
                 DonkaPhiPisa.UI.HudTheme.Bar(new Rect((Screen.width - w) / 2f, y + 8f * s, w, h), power, c);
             }
-            else DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(GameAction.Drop), string.IsNullOrEmpty(item.throwVerb) ? "Shoot" : item.throwVerb);
+            else
+            {
+                string verb = string.IsNullOrEmpty(item.throwVerb) ? "Shoot" : item.throwVerb;
+                GameAction key = ThrowKey(item);
+                if (key == GameAction.Drop)
+                    DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Hold " + Keybinds.KeyName(key), verb);
+                else
+                    DonkaPhiPisa.UI.HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter,
+                        "Hold " + Keybinds.KeyName(key), verb, Keybinds.KeyName(GameAction.Drop), "Drop");
+            }
         }
 
         private void HandleHotbarKeys()
@@ -199,7 +232,8 @@ namespace DonkaPhiPisa.Inventory
             {
                 if (NumberKeyPressed(i))
                 {
-                    _inventory.CmdSelectSlot(i);
+                    // pressing the slot you're already holding puts it away (empty hands); it stays in the slot
+                    _inventory.CmdSelectSlot(_inventory.selectedSlot == i ? -1 : i);
                     return;
                 }
             }
@@ -208,7 +242,9 @@ namespace DonkaPhiPisa.Inventory
             if (Mathf.Abs(scroll) > 0.01f)
             {
                 int dir = scroll > 0 ? -1 : 1; // scroll up = previous slot
-                int next = (_inventory.selectedSlot + dir + slotCount) % slotCount;
+                int next = _inventory.selectedSlot < 0
+                    ? (dir > 0 ? 0 : slotCount - 1) // from empty hands: the first or last slot
+                    : (_inventory.selectedSlot + dir + slotCount) % slotCount;
                 _inventory.CmdSelectSlot(next);
             }
         }
@@ -250,6 +286,30 @@ namespace DonkaPhiPisa.Inventory
         }
 
         // ---------------- server ----------------
+
+        /// <summary>Tie the Pledge Rope you're holding to a teammate / object (target), or to a fixed point (target null).</summary>
+        [Command]
+        public void CmdRopeTie(NetworkIdentity target, Vector3 point) => DonkaPhiPisa.Items.PledgeRope.ServerTie(_inventory, target, point);
+
+        /// <summary>Untie the rope you're on that's closest to you; it goes back in your inventory.</summary>
+        /// <summary>Haul a rope you're tied to in (1), let it out (-1), or stop (0).</summary>
+        [Command]
+        public void CmdRopeReel(NetworkIdentity rope, sbyte direction)
+        {
+            if (rope != null && rope.TryGetComponent(out DonkaPhiPisa.Items.PledgeRope r))
+                r.ServerReel(GetComponentInParent<NetworkIdentity>(), direction);
+        }
+
+        /// <summary>Grab (on) or let go of a hanging rope to climb it. One climber per rope; the server decides.</summary>
+        [Command]
+        public void CmdRopeClimb(NetworkIdentity rope, bool on)
+        {
+            if (rope != null && rope.TryGetComponent(out DonkaPhiPisa.Items.PledgeRope r))
+                r.ServerSetClimber(GetComponentInParent<NetworkIdentity>(), on);
+        }
+
+        [Command]
+        public void CmdRopeUntie() => DonkaPhiPisa.Items.PledgeRope.ServerUntieNearest(GetComponentInParent<NetworkIdentity>());
 
         [Command]
         private void CmdInteract(NetworkIdentity target)

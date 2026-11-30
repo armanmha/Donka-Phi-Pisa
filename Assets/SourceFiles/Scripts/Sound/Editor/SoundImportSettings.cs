@@ -5,7 +5,8 @@ using UnityEngine;
 namespace DonkaPhiPisa.Sound.EditorTools
 {
     /// <summary>
-    /// Import settings for sounds in Assets/SourceFiles/SoundFX/Ambience, /Flashlight and /Damage.
+    /// Import settings for sounds in Assets/SourceFiles/SoundFX/Ambience, /Flashlight and /Damage, and the van, Paddle
+    /// Tree and altar sounds in Resources/Sounds.
     /// The ambience tracks are minutes long; without this, Unity would hold each one
     /// uncompressed in memory (tens of MB each), even though the files themselves are small OGGs.
     ///  - everything: Vorbis-compressed at 44.1 kHz
@@ -19,6 +20,11 @@ namespace DonkaPhiPisa.Sound.EditorTools
             "Assets/SourceFiles/SoundFX/Ambience",
             "Assets/SourceFiles/SoundFX/Flashlight",
             "Assets/SourceFiles/SoundFX/Damage",
+            // the van, the Paddle Tree and the altar (SoundBank loads these by name)
+            "Assets/SourceFiles/Resources/Sounds/Van",
+            "Assets/SourceFiles/Resources/Sounds/Tree",
+            "Assets/SourceFiles/Resources/Sounds/Altar",
+            "Assets/SourceFiles/Resources/Sounds/Shop",
         };
 
         // bigger than this on disk = a long track worth streaming (a stereo OGG is ~1.3 MB a minute)
@@ -33,7 +39,8 @@ namespace DonkaPhiPisa.Sound.EditorTools
 
             AudioImporter importer = (AudioImporter)assetImporter;
             long bytes = new FileInfo(assetPath).Length;
-            bool longTrack = bytes > StreamAboveBytes;
+            // a WAV is about ten times the size of an OGG for the same length
+            bool longTrack = bytes > (assetPath.EndsWith(".wav") ? StreamAboveBytes * 3 : StreamAboveBytes);
 
             AudioImporterSampleSettings settings = importer.defaultSampleSettings;
             settings.compressionFormat = AudioCompressionFormat.Vorbis;

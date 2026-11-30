@@ -164,6 +164,7 @@ namespace DonkaPhiPisa.NPC
 
             // (the chug minigame reports how much you actually drank itself, see ChugMinigame)
 
+            if (success) DonkaPhiPisa.Junk.TeamRep.ServerEarnStacking("Passed a hazing", "Passed {0} hazings", DonkaPhiPisa.Junk.JunkCatalog.HazingRep);
             ServerMinigameFinished?.Invoke(this, index, success);
             if (!success) HazingConsequences.ServerApplyFailure(this, npc != null ? npc.forceConsequence : null);
             if (npc != null) npc.ServerOnMinigameFinished(this, success);
