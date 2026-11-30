@@ -24722,10 +24722,18 @@ MonoBehaviour:
   jumpscareHold: 2.75
   zoomPunch: 12
   staticTime: 1.2
+  afterMessage: YOU'RE RUNNING OUT OF TIME.
+  messageSize: 64
+  messageFor: 2.5
+  rewindTime: 1.2
+  rewindSound: {fileID: 0}
+  rewindVolume: 0.6
+  selectPlayAfter: 1
   sting: {fileID: 8300000, guid: 81398a557c9f1954b838a554276304f1, type: 3}
-  stingVolume: 0.75
+  stingVolume: 0.55
   staticSound: {fileID: 8300000, guid: bf1767eaebcc0a849b82b0f27d39e17a, type: 3}
   staticVolume: 0.6
+  staticSoundStartsAt: 0
   stingFadeOut: 0.8
   maxWarble: 0.08
   maxPitchSag: 0.1

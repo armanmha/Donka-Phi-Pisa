@@ -18,7 +18,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
     ///    (leaving a game comes back here). The game scene's own NetworkManager is then thrown away at runtime, since
     ///    only one can exist, but it still works when that scene is opened and played directly for testing.
     ///  - Turns off the old wooden start board on the title's copy (the title menu replaces it).
-    ///  - Puts the title screen first in the build's scene list, so the game launches on it.
+    ///  - Puts the title screen first in the build's scene list (after the Boot intro scene, if there is one).
     /// </summary>
     public static class TitleNetworkSetup
     {
@@ -77,14 +77,15 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
                 EditorSceneManager.CloseScene(game, true);
             }
 
-            // launch on the title screen
+            // launch on the title screen (right after the Boot intro scene, if there is one)
             var scenes = EditorBuildSettings.scenes.ToList();
             scenes.RemoveAll(s => s.path == TitlePath);
-            scenes.Insert(0, new EditorBuildSettingsScene(TitlePath, true));
+            int at = scenes.FindIndex(s => s.path == BootSceneBuilder.BootPath) + 1; // 0 when there's no Boot scene
+            scenes.Insert(at, new EditorBuildSettingsScene(TitlePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
 
             EditorSceneManager.MarkSceneDirty(title);
-            Debug.Log($"[Title Network] Copied {GamePath}'s NetworkManager onto the title screen and made the title screen the first scene. Save the scene (Ctrl+S).");
+            Debug.Log($"[Title Network] Copied {GamePath}'s NetworkManager onto the title screen and put the title screen at the start of the build's scene list. Save the scene (Ctrl+S).");
         }
 
         private static T Find<T>(Scene scene) where T : Component
