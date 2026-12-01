@@ -6,6 +6,8 @@ using UnityEngine.AI;
 using System.Collections;
 using DonkaPhiPisa.Flashlight;
 using DonkaPhiPisa.UI;
+using DonkaPhiPisa.Inventory;
+using System.Collections.Generic;
 
 
 namespace DonkaPhiPisa.NPC
@@ -88,6 +90,17 @@ namespace DonkaPhiPisa.NPC
 
         public float grabCooldown = 15f;
 
+        [Header("Wasted attack")]
+        [Tooltip("Damage from first hit on a wasted player, the second hit kills")]
+        public int wastedDamage = 60;
+
+        [Tooltip("How fast the monster charges at a wasted player")]
+        public float chargeSpeed = 4.5f;
+
+        [Tooltip("Seconds between attacks")]
+        public float attackCooldown = 6f;
+
+        
         [Header("Stare-down")]
         [Tooltip("Seconds of looking straight at the monster banish it")]
         public float stareTime = 2f;
@@ -139,6 +152,10 @@ namespace DonkaPhiPisa.NPC
 
         private bool _grabbing;
         private float _nextGrabAllowed;
+
+        private float _nextAttackAllowed;
+        private readonly Dictionary<PlayerHazing, int> _wastedHits = new Dictionary<PlayerHazing, int>();
+        private readonly List <PlayerHazing> _forget = new List<PlayerHazing>();
 
         private float _stareProgress;
 
@@ -209,6 +226,8 @@ namespace DonkaPhiPisa.NPC
         private void Think()
         {
             if(_grabbing) return;
+            
+            ForgetRecovered();
 
             if (banished) {
                 if (Time.time < _banishedUntil)
@@ -233,26 +252,51 @@ namespace DonkaPhiPisa.NPC
             string info;
             if (_target != null)
             {
-                bool canGrab = level >= grabLevel && Time.time >= _nextGrabAllowed && !inLight;
+                if (level >= wastedLevel) {
+                    //wasted = no following or grabbing, charges straight into attack
+                    bool canAttack = Time.time >= _nextAttackAllowed && !inLight;
+                    _agent.speed = chargeSpeed;
+                    _agent.stoppingDistance = 0f;
+                    _agent.isStopped = inLight;
+                    _agent.SetDestination(_target.transform.position);
 
-                _agent.speed = huntSpeed;
-                _agent.stoppingDistance = canGrab ? 0f : followDistance;
-                _agent.isStopped = inLight;
-                _agent.SetDestination(_target.transform.position);
-
-                if (canGrab && FlatDistance(_target.transform.position) <= grabRange)
-                {
-                    StartCoroutine(Grab(_target));
-                    info = $"GRABBING {_target.name}";
-                }
-                else if (inLight)
-                {
-                    info = $"hesitating in the light ({_target.name})";
+                    if (canAttack && FlatDistance(_target.transform.position) <= grabRange)
+                    {
+                        StartCoroutine(Attack(_target));
+                        info = $"ATTACKING {_target.name}";
+                    }
+                    else if (inLight)
+                    {
+                        info = $"hesitating in the light ({_target.name})";
+                    }
+                    else
+                    {
+                        info = $"charging {_target.name} ({level:0.00})";
+                    }
                 }
                 else
                 {
-                    info = canGrab ? $"hunting {_target.name} ({level:0.00})"
-                        : $"following {_target.name} ({level:0.00})";
+                    bool canGrab = level >= grabLevel && Time.time >= _nextGrabAllowed && !inLight;
+
+                    _agent.speed = huntSpeed;
+                    _agent.stoppingDistance = canGrab ? 0f : followDistance;
+                    _agent.isStopped = inLight;
+                    _agent.SetDestination(_target.transform.position);
+
+                    if (canGrab && FlatDistance(_target.transform.position) <= grabRange)
+                    {
+                        StartCoroutine(Grab(_target));
+                        info = $"GRABBING {_target.name}";
+                    }
+                    else if (inLight)
+                    {
+                        info = $"hesitating in the light ({_target.name})";
+                    }
+                    else
+                    {
+                        info = canGrab ? $"hunting {_target.name} ({level:0.00})"
+                            : $"following {_target.name} ({level:0.00})";
+                    }
                 }
             }
 
@@ -359,6 +403,74 @@ namespace DonkaPhiPisa.NPC
                 if (flashlight != null && Random.value < flashlightOffChance) flashlight.isOn = false;
             }
             _grabbing = false;
+        }
+
+        /// <summary> wasted player: first hit does lot of damage, second hit kills. </summary>
+        [Server]
+        private IEnumerator Attack(PlayerHazing victim)
+        {
+            _grabbing = true;
+            _agent.ResetPath();
+            _nextAttackAllowed = Time.time + attackCooldown;
+
+            TargetAttacked(victim.connectionToClient);
+            yield return new WaitForSeconds(0.3f);
+
+            if (victim != null && victim.IsAlive)
+            {
+                PlayerHealth health = victim.GetComponent<PlayerHealth>();
+                if (health != null)
+                {
+                    _wastedHits.TryGetValue(victim, out int hits);
+                    hits++;
+                    
+                    if (hits >= 2)
+                    {
+                        health.TakeDamage(health.health);
+                        _wastedHits.Remove(victim);
+                    }
+
+                    else
+                    {
+                        _wastedHits[victim] = hits;
+                        health.TakeDamage(wastedDamage);
+                        PlayerInventory inventory = victim.GetComponent<PlayerInventory>();
+                        if (inventory != null)
+                        {
+                            inventory.TargetShowMessage("Sober up before you get killed");
+                        }
+                    }
+                }
+            }
+
+            yield return new WaitForSeconds(0.5f);
+            _grabbing = false;
+        }
+
+        /// <summary> Players who sobered up or died start from zero hits <summary>
+        [Server]
+        private void ForgetRecovered()
+        {
+            _forget.Clear();
+            foreach (KeyValuePair<PlayerHazing, int> pair in _wastedHits)
+            {
+                PlayerHazing p = pair.Key;
+                if (p == null || !p.IsAlive || DrunkLevelOf(p) < wastedLevel)
+                {
+                    _forget.Add(p);
+                }
+            }
+
+            foreach (PlayerHazing p in _forget)
+            {
+                _wastedHits.Remove(p);
+            }
+        }
+
+        private static float DrunkLevelOf(PlayerHazing p)
+        {
+        PlayerConsumer consumer = p.GetComponent<PlayerConsumer>();
+        return consumer != null ? consumer.drunkLevel : 0f;
         }
 
         /// <summary>A random walkable spot 20-40 m away. Tries 15 times in case it lands in a wall or off the map. 
@@ -531,6 +643,25 @@ namespace DonkaPhiPisa.NPC
             ScreenFader.FadeIn(1.2f);
         }
 
+        /// <summary>Victims screen after being attacked </summary>
+        [TargetRpc]
+        private void TargetAttacked(NetworkConnectionToClient target)
+        {
+            if (grabClip != null)
+            {
+                AudioSource.PlayClipAtPoint(grabClip, ListenerPosition());
+            }
+            StartCoroutine(HitBlink());
+
+        }
+        
+        private IEnumerator HitBlink()
+        {
+            ScreenFader.FadeOut(0.08f, fadeInOnNextScene: false);
+            yield return new WaitForSeconds(0.15f);
+            ScreenFader.FadeIn(0.5f);
+        }
+    
         private float LocalDrunkLevel()
         {
             NetworkIdentity local = NetworkClient.localPlayer;
