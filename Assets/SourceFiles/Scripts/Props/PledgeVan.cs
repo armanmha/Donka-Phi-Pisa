@@ -60,6 +60,12 @@ namespace DonkaPhiPisa.Props
         /// <summary>This van's shop opens at the drop-off (synced from <see cref="ShopEnabled"/> when it's spawned).</summary>
         [SyncVar] public bool hasShop = true;
 
+        /// <summary>Server, before it's spawned: whether this van runs the shop (off for forest vans when the Camp has it).</summary>
+        [System.NonSerialized] public bool shopHere = true;
+
+        /// <summary>The Camp's van: once the shop's open it stays parked (no timer, no drive-off) until the team walks out.</summary>
+        [SyncVar] public bool staysParked;
+
         /// <summary>Where the van is in its night (synced).</summary>
         [SyncVar(hook = nameof(OnPhaseChanged))] public Phase phase;
         /// <summary>Where it waits to pick the team up (synced; the host picked one of the map's ExitPoints).</summary>
@@ -102,7 +108,7 @@ namespace DonkaPhiPisa.Props
 
         public override void OnStartServer()
         {
-            hasShop = ShopEnabled;
+            hasShop = ShopEnabled && shopHere;
             ObjectiveTracker.ServerAllMainDone += ServerArrive;
             ObjectiveTracker.ServerReadyToLeave += ServerArrive; // every objective done (only "Find the exit" left)
             phaseSince = NetworkTime.time;
@@ -672,6 +678,7 @@ namespace DonkaPhiPisa.Props
                     bool anyoneNear = false;
                     foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
                         if (p != null && !p.isDead && Vector3.Distance(p.transform.position, transform.position) < shopRadius) anyoneNear = true;
+                    if (staysParked) break; // the Camp's van: open until the team walks out of the Camp
                     if (!anyoneNear || since > shopSeconds) ServerSetPhase(Phase.Departing);
                     break;
                 }
@@ -803,6 +810,8 @@ namespace DonkaPhiPisa.Props
                 _needed * DonkaPhiPisa.Junk.JunkCatalog.AliveRep);
             RpcLeave();
             yield return new WaitForSeconds(fadeTime + holdBlack);
+            // so the Camp's exit sends the team to the other forest next
+            DonkaPhiPisa.Levels.LevelExitZone.NoteLeft(gameObject.scene.name);
             // a few seconds in the dark van: the night's rep ticks up, then the next map
             if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(nextScene)) NetworkManager.singleton.ServerChangeScene(nextScene);
         }
@@ -842,7 +851,7 @@ namespace DonkaPhiPisa.Props
         /// <summary>While the shop is open: how long until the van leaves, at the top of the screen (like a buy timer).</summary>
         private void DrawShopTimer()
         {
-            if (phase != Phase.Shop || PauseMenu.IsOpen || VanWakeUp.Asleep || DonkaPhiPisa.Junk.VanRide.IsOpen) return;
+            if (phase != Phase.Shop || staysParked || PauseMenu.IsOpen || VanWakeUp.Asleep || DonkaPhiPisa.Junk.VanRide.IsOpen) return;
             float left = Mathf.Max(0f, shopSeconds - (float)(NetworkTime.time - phaseSince));
             int secs = Mathf.CeilToInt(left);
             bool hurry = left <= 10f;

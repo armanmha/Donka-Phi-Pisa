@@ -706,8 +706,8 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  MoveSpeed: 2
-  SprintSpeed: 6.5
+  MoveSpeed: 3
+  SprintSpeed: 7
   SpeedChangeRate: 10
   LandingAudioClip: {fileID: 8300000, guid: ff697d3070687ce4583faa0561a145a2, type: 3}
   FootstepAudioClips:
@@ -1075,9 +1075,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5b4c83b2d552403993224ab4bcb5b2b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  sprintSeconds: 8
-  refillSeconds: 7
-  refillDelay: 0
+  sprintSeconds: 10
+  refillSeconds: 6
+  refillDelay: 2
   recoverAt: 0.35
   hideAfter: 0.6
   windedSound: {fileID: 0}
