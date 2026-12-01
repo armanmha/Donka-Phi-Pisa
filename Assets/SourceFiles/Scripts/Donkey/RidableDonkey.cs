@@ -23,7 +23,7 @@ namespace DonkaPhiPisa.Donkey
     /// The rider's computer steers (the server hands it authority over the donkey while mounted), so riding
     /// feels instant; NetworkTransform syncs the donkey to everyone. Every screen pins the rider into the saddle,
     /// and plays Idle / Walk / Gallop from how fast the donkey is actually moving.
-    /// Made by Tools > Donka Phi Pisa > Donkey (model: Quaternius, CC0).
+    /// Made by Tools > Donka Phi Pisa > Donkey (model: Models/Donkey/NewDonkey, Legacy animation).
     /// </summary>
     [RequireComponent(typeof(NetworkIdentity), typeof(CharacterController))]
     public class RidableDonkey : NetworkBehaviour, IInteractable
@@ -56,13 +56,19 @@ namespace DonkaPhiPisa.Donkey
         [Tooltip("Where you land when you get off, relative to the donkey: right (x), forward (z), in metres.")]
         public Vector2 dismountOffset = new Vector2(1.3f, -0.2f);
 
-        [Header("Animations (names inside the model)")]
-        public string idleAnimation = "Idle";
-        public string walkAnimation = "Walk";
-        public string gallopAnimation = "Gallop";
+        [Header("Animations (names inside the model; an \"Armature|\" prefix and capitals don't matter)")]
+        public string idleAnimation = "idle";
+        public string walkAnimation = "walk";
+        public string gallopAnimation = "run";
         [Tooltip("How fast the Walk and Gallop clips look right at normal playback (m/s). Faster plays them faster, so the hooves don't slide.")]
         public float walkClipSpeed = 3.5f, gallopClipSpeed = 9f;
-        public string eatAnimation = "Eating";
+        [Tooltip("In-between gait, used once the walk clip can't keep up (e.g. riding at walk speed). Leave empty if the model has none.")]
+        public string trotAnimation = "trot";
+        [Tooltip("How fast the Trot clip looks right at normal playback (m/s).")]
+        public float trotClipSpeed = 4f;
+        [Tooltip("Fastest a walk/trot/gallop clip may play to keep up with the donkey. Higher = less hoof sliding at top speed, but more frantic legs.")]
+        [Range(1f, 5f)] public float maxClipRate = 2.5f;
+        public string eatAnimation = "grazing";
 
         /// <summary>Who's riding (their player root), or null. Synced.</summary>
         [SyncVar] public NetworkIdentity rider;
@@ -71,6 +77,9 @@ namespace DonkaPhiPisa.Donkey
         public static RidableDonkey LocalRide { get; private set; }
 
         private static readonly HashSet<RidableDonkey> ServerDonkeys = new HashSet<RidableDonkey>();
+
+        /// <summary>Every donkey on this computer, so their bodies can ignore each other.</summary>
+        private static readonly HashSet<RidableDonkey> AllDonkeys = new HashSet<RidableDonkey>();
 
         private CharacterController _controller;
         private Animation _animation;
@@ -104,6 +113,12 @@ namespace DonkaPhiPisa.Donkey
             _animation = GetComponentInChildren<Animation>();
             _lastPosition = transform.position;
             _nextIdleVariation = Time.time + Random.Range(6f, 15f);
+
+            // donkeys walk through each other: their rounded bodies otherwise ride up over one another and drop
+            // back down, which looks like a stiff-legged hop. (Every computer moves some donkey, so all of them do this.)
+            foreach (RidableDonkey other in AllDonkeys)
+                if (other != null && other._controller != null) Physics.IgnoreCollision(_controller, other._controller);
+            AllDonkeys.Add(this);
         }
 
         public override void OnStartServer()
@@ -117,6 +132,7 @@ namespace DonkaPhiPisa.Donkey
 
         private void OnDestroy()
         {
+            AllDonkeys.Remove(this);
             if (LocalRide == this) EndLocalRide();
         }
 
@@ -359,15 +375,14 @@ namespace DonkaPhiPisa.Donkey
 
             string clip;
             float rate = 1f;
-            if (_observedSpeed > (walkSpeed + gallopSpeed) * 0.5f)
+            const float GaitUpTo = 1.8f; // a gait looks natural up to about this much faster than its clip; beyond, move up a gait
+            if (_observedSpeed > 0.25f)
             {
-                clip = gallopAnimation;
-                rate = Mathf.Clamp(_observedSpeed / gallopClipSpeed, 0.7f, 1.7f);
-            }
-            else if (_observedSpeed > 0.25f)
-            {
-                clip = walkAnimation;
-                rate = Mathf.Clamp(_observedSpeed / walkClipSpeed, 0.3f, 1.7f); // slow enough for an amble
+                // the slowest gait that can keep up, so the legs match the ground instead of sliding
+                if (_observedSpeed <= walkClipSpeed * GaitUpTo) { clip = walkAnimation; rate = _observedSpeed / walkClipSpeed; }
+                else if (Has(trotAnimation) && _observedSpeed <= trotClipSpeed * GaitUpTo) { clip = trotAnimation; rate = _observedSpeed / trotClipSpeed; }
+                else { clip = gallopAnimation; rate = _observedSpeed / gallopClipSpeed; }
+                rate = Mathf.Clamp(rate, 0.3f, maxClipRate);
             }
             else
             {
@@ -399,13 +414,30 @@ namespace DonkaPhiPisa.Donkey
 
         private bool Has(string clip) => Resolve(clip) != null;
 
-        /// <summary>The model's clips are named "Walk" and also "AnimalArmature|Walk"; take whichever exists.</summary>
+        private readonly Dictionary<string, string> _clipNames = new Dictionary<string, string>();
+
+        /// <summary>
+        /// The model's clip for a name like "walk": exact, or with the armature prefix models add ("Armature|walk",
+        /// "AnimalArmature|Walk"), ignoring case. Null if the model has no such clip.
+        /// </summary>
         private string Resolve(string clip)
         {
             if (_animation == null || string.IsNullOrEmpty(clip)) return null;
-            if (_animation[clip] != null) return clip;
-            string armature = "AnimalArmature|" + clip;
-            return _animation[armature] != null ? armature : null;
+            if (_clipNames.TryGetValue(clip, out string found)) return found;
+
+            found = null;
+            if (_animation[clip] != null) found = clip;
+            else
+            {
+                foreach (AnimationState state in _animation)
+                {
+                    int bar = state.name.LastIndexOf('|');
+                    string bare = bar >= 0 ? state.name.Substring(bar + 1) : state.name;
+                    if (string.Equals(bare, clip, System.StringComparison.OrdinalIgnoreCase)) { found = state.name; break; }
+                }
+            }
+            _clipNames[clip] = found;
+            return found;
         }
 
         // ---------------- HUD ----------------
