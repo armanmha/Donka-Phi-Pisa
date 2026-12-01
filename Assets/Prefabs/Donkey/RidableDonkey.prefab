@@ -51,8 +51,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.1961136, y: 1.520306, z: 2}
-  m_Center: {x: -0.1988343, y: 0.6975195, z: 0}
+  m_Size: {x: 2.06529, y: 2.625062, z: 3.4533336}
+  m_Center: {x: -0.3433187, y: 1.1241841, z: 0.1276114}
 --- !u!1 &5713435608074733340
 GameObject:
   m_ObjectHideFlags: 0
@@ -78,7 +78,7 @@ Transform:
   m_GameObject: {fileID: 5713435608074733340}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.0707734, z: -0.23735055}
+  m_LocalPosition: {x: 0, y: 1.0519537, z: -0.22977029}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -117,7 +117,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 6965851355639872940}
+  - {fileID: 6411190787781456783}
   - {fileID: 9182600807293822641}
   - {fileID: 2310319145768774727}
   m_Father: {fileID: 0}
@@ -140,13 +140,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 1.2922602
-  m_Radius: 0.5980568
+  m_Height: 2
+  m_Radius: 0.6
   m_SlopeLimit: 45
   m_StepOffset: 0.4
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.72613007, z: 0}
+  m_Center: {x: 0, y: 1.08, z: 0}
 --- !u!114 &2247857705602307235
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -179,8 +179,8 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  walkSpeed: 5.5
-  gallopSpeed: 13.5
+  walkSpeed: 4.5
+  gallopSpeed: 6.75
   backUpSpeed: 1.5
   turnSpeed: 150
   acceleration: 9
@@ -192,14 +192,22 @@ MonoBehaviour:
   seat: {fileID: 2310319145768774727}
   riderDrop: 0.575
   dismountOffset: {x: 1.3, y: -0.2}
+  seatAlongBack: 0.35
+  backAboveSpine: 0.1
+  hipsAboveSeat: -0.2
+  eyesAboveSeat: 0.6
+  legSpread: 0.26
+  footBelowSeat: 0.7
+  footForward: 0.1
+  kneeOut: 0.3
   idleAnimation: idle
   walkAnimation: walk
   gallopAnimation: run
-  walkClipSpeed: 0.5185459
-  gallopClipSpeed: 3.2668073
+  walkClipSpeed: 0.8783638
+  gallopClipSpeed: 6.0873356
   trotAnimation: trot
-  trotClipSpeed: 1.2633442
-  maxClipRate: 2.5
+  trotClipSpeed: 2.176666
+  maxClipRate: 1.6
   eatAnimation: grazing
   rider: {fileID: 0}
 --- !u!114 &2481943506823594841
@@ -236,7 +244,7 @@ MonoBehaviour:
   rotationSensitivity: 0.01
   positionPrecision: 0.01
   scalePrecision: 0.01
---- !u!1001 &7431244618918468167
+--- !u!1001 &6878009765633791076
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -322,23 +330,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.69246846
+      value: 1.1956624
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.69246846
+      value: 1.1956624
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.69246846
+      value: 1.1956624
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.0000010430813
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.0027029067
+      value: -0.075532645
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1765,8 +1773,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
---- !u!4 &6965851355639872940 stripped
+--- !u!4 &6411190787781456783 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f008a6676dbef5c4b9d6081221135cc6, type: 3}
-  m_PrefabInstance: {fileID: 7431244618918468167}
+  m_PrefabInstance: {fileID: 6878009765633791076}
   m_PrefabAsset: {fileID: 0}

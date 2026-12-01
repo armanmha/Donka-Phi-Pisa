@@ -30,7 +30,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
         private const string TestScenePath = "Assets/Scenes/Test/DonkeyTest.unity";
         private const string PlayerPrefabPath = "Assets/Prefabs/PlayerRobot.prefab";
 
-        private const float TargetLength = 2.0f; // nose to tail, metres
+        private const float TargetLength = 2.0f; // nose to tail, metres (first guess; then sized by WithersHeight)
+
+        /// <summary>Height of the base of the neck (the shoulders) above the ground, metres: about the first donkey's size.</summary>
+        private const float WithersHeight = 0.95f;
 
         [MenuItem(Menu + "Set Up Everything", priority = 0)]
         public static void SetUpEverything()
@@ -171,6 +174,23 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             visual.transform.localScale = Vector3.one * scale;
             b = WorldBounds(visual);
             visual.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+
+            // then size it by the height of its shoulders (the base of the neck, standing idle), so a player sits on
+            // it like on the first donkey; nose-to-tail length misleads, since the neck and tail stretch it out
+            Animation clips = visual.GetComponentInChildren<Animation>();
+            Transform withers = visual.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "NeckBase");
+            AnimationClip standing = clips != null ? FindClip(clips.gameObject, IdleClip) : null;
+            if (withers != null && standing != null)
+            {
+                standing.SampleAnimation(clips.gameObject, 0f);
+                float withersNow = withers.position.y - visual.transform.position.y;
+                if (withersNow > 0.05f)
+                {
+                    visual.transform.localScale *= WithersHeight / withersNow;
+                    b = WorldBounds(visual);
+                    visual.transform.localPosition += new Vector3(0f, -b.min.y, 0f);
+                }
+            }
             b = WorldBounds(visual);
 
             // the animations play from code (idle / walk / gallop / grazing)
@@ -249,32 +269,26 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             AnimationClip run = FindClip(animated, donkey.gallopAnimation);
             var report = new System.Text.StringBuilder("[Donkey] Measured from the animations:");
 
-            // 1. standing pose: hooves on the ground, centred side to side
+            // 1. standing pose: hooves on the ground, centred side to side. Measured from the skeleton (hoof and
+            //    pelvis bones): reading the skinned mesh's baked vertices gave heights about double the real ones.
             if (idle != null) idle.SampleAnimation(animated, 0f);
-            List<Vector3> points = BakedVertices(visual);
-            if (points.Count == 0) return Vector3.zero;
-            float lowest = points.Min(p => p.y);
-            float centreX = (points.Min(p => p.x) + points.Max(p => p.x)) * 0.5f;
-            visual.transform.position -= new Vector3(centreX, lowest, 0f);
-            report.Append($"\n  ground: moved the model {-lowest:+0.00;-0.00} m up, {-centreX:+0.00;-0.00} m sideways");
-
-            // 2. the seat: top of the back, in the middle of it (between the hips and the base of the neck), so the
-            //    head and neck are out in front of the rider rather than right under them
-            Vector3 seatPoint = Vector3.zero;
             Transform pelvis = Bone(visual, "Pelvis"), neck = Bone(visual, "NeckBase") ?? Bone(visual, "Neck");
+            Transform[] hooves = visual.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith("Hoof_end")).ToArray();
+            if (hooves.Length > 0)
+            {
+                float lowest = hooves.Min(h => h.position.y);
+                float centreX = pelvis != null ? pelvis.position.x : 0f;
+                visual.transform.position -= new Vector3(centreX, lowest, 0f);
+                report.Append($"\n  ground: moved the model {-lowest:+0.00;-0.00} m up, {-centreX:+0.00;-0.00} m sideways");
+            }
+
+            // 2. the seat (only a fallback now: RidableDonkey finds the back from the spine bones while playing)
+            Vector3 seatPoint = Vector3.zero;
             if (pelvis != null && neck != null)
             {
-                points = BakedVertices(visual);
-                float seatZ = Mathf.Lerp(pelvis.position.z, neck.position.z, SeatAlongBack);
-                float back = points.Where(p => Mathf.Abs(p.x) < 0.12f && Mathf.Abs(p.z - seatZ) < 0.12f)
-                                   .Select(p => p.y).DefaultIfEmpty(0f).Max();
-                if (back > 0.3f)
-                {
-                    seatPoint = new Vector3(0f, back, seatZ);
-                    donkey.riderDrop = Mathf.Max(0f, PlayerEyeHeight() - SeatedEyeHeight);
-                    report.Append($"\n  seat: back is {back:0.00} m high at {seatZ:+0.00;-0.00} m along; rider drop {donkey.riderDrop:0.00} m " +
-                                  $"(rider's eyes {back - donkey.riderDrop + PlayerEyeHeight():0.00} m up)");
-                }
+                seatPoint = Vector3.Lerp(pelvis.position, neck.position, donkey.seatAlongBack) + Vector3.up * 0.25f;
+                seatPoint.x = 0f;
+                report.Append($"\n  shoulders {neck.position.y:0.00} m up; seat about {seatPoint.y:0.00} m up");
             }
 
             // 3. how fast each gait's hooves move along the ground
