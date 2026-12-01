@@ -3,6 +3,7 @@ using DonkaPhiPisa.Health;
 using DonkaPhiPisa.UI;
 using Mirror;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace DonkaPhiPisa.Levels
 {
@@ -21,6 +22,17 @@ namespace DonkaPhiPisa.Levels
     {
         [Tooltip("Scene loaded once every living player is inside. Must be in File > Build Profiles' scene list.")]
         public string nextScene = "Camp";
+
+        [Tooltip("If not empty, players go to the scene after the one they last came from, in list order " +
+                 "(e.g. Forest1, Forest2 -> alternates). Overrides Next Scene. Each must be in the scene list.")]
+        [FormerlySerializedAs("randomNextScenes")]
+        public string[] alternateNextScenes;
+
+        // the map players last left through a normal exit (e.g. "Forest1"), so the camp exit knows which comes next
+        private static string _lastLevel;
+
+        /// <summary>Server: the team left this map some other way (the Pledge Van), so the camp exit still alternates.</summary>
+        public static void NoteLeft(string level) => _lastLevel = level;
 
         [Tooltip("Seconds to fade to black, then how long it stays black before the level loads.")]
         public float fadeTime = 1.5f;
@@ -67,7 +79,24 @@ namespace DonkaPhiPisa.Levels
         {
             RpcFadeOut(fadeTime);
             yield return new WaitForSeconds(fadeTime + holdBlack);
-            NetworkManager.singleton.ServerChangeScene(nextScene);
+            // what everyone's holding (anything bought at the camp's van) and their health come along to the next map
+            DonkaPhiPisa.Junk.MapCarryOver.ServerLeavingMap();
+            NetworkManager.singleton.ServerChangeScene(PickScene());
+        }
+
+        // decided on the server only, so every player is sent to the same scene
+        [Server]
+        private string PickScene()
+        {
+            if (alternateNextScenes == null || alternateNextScenes.Length == 0)
+            {
+                _lastLevel = gameObject.scene.name; // e.g. leaving Forest1 for Camp
+                return nextScene;
+            }
+
+            // the one after the map they last left; not in the list (or unknown) -> IndexOf is -1, so the first entry
+            int last = System.Array.IndexOf(alternateNextScenes, _lastLevel);
+            return alternateNextScenes[(last + 1) % alternateNextScenes.Length];
         }
 
         [ClientRpc]
