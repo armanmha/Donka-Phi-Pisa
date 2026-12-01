@@ -68,19 +68,36 @@ namespace DonkaPhiPisa.Characters
 
         private void OnModelChanged(int was, int now) => Apply(now);
 
+        private Transform _unusedModels;
+
         private void Apply(int index)
         {
             if (models == null || models.Length == 0) return;
             index = Mathf.Clamp(index, 0, models.Length - 1);
+
+            // Only the chosen model may sit under the Animator. The models' skeletons share bone names (they're all
+            // Mixamo rigs), and the Animator finds bones by name, first match wins, even in switched-off models:
+            // leave the others under it and it animates their hidden skeleton while the visible one stays in a
+            // T-pose. So the unused ones wait in a holder beside this object instead.
+            if (_unusedModels == null)
+            {
+                _unusedModels = new GameObject("Unused Models").transform;
+                _unusedModels.SetParent(transform.parent, false); // beside this object, never under its Animator
+                _unusedModels.gameObject.SetActive(false);
+            }
             for (int i = 0; i < models.Length; i++)
-                if (models[i] != null) models[i].SetActive(i == index);
+            {
+                if (models[i] == null) continue;
+                models[i].transform.SetParent(i == index ? transform : _unusedModels, false);
+                models[i].SetActive(i == index);
+            }
 
             Animator animator = GetComponent<Animator>();
             ApplyAnimations(animator);
-            if (animator != null && avatars != null && index < avatars.Length && avatars[index] != null && animator.avatar != avatars[index])
+            if (animator != null)
             {
-                animator.avatar = avatars[index];
-                animator.Rebind();
+                if (avatars != null && index < avatars.Length && avatars[index] != null) animator.avatar = avatars[index];
+                animator.Rebind(); // always: the skeleton under it just changed
             }
 
             FirstPersonController fpc = GetComponent<FirstPersonController>();
