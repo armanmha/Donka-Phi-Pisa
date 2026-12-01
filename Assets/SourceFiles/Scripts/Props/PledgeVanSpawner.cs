@@ -107,12 +107,44 @@ namespace DonkaPhiPisa.Props
             string here = SceneManager.GetActiveScene().name;
             int loopIndex = LoopMaps ? System.Array.IndexOf(MapLoop, here) : -1;
             if (loopIndex >= 0) van.nextScene = MapLoop[(loopIndex + 1) % MapLoop.Length];
+            // with Anita's Camp in the game, the van takes the team there instead, and the shop is at the Camp
+            if (CampInRotation && here != CampScene)
+            {
+                van.nextScene = CampScene;
+                van.shopHere = false;
+            }
             NetworkServer.Spawn(_van);
             Debug.Log($"[Van] The Pledge Van waits at {chosen.name} ({pick + 1} of {points.Count}), " +
                       $"{Flat(at, spawn):F0} m from the spawn" + (altar != null ? $", {Flat(at, altar.transform.position):F0} m from the altar." : "."));
         }
 
         private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>Anita's Camp: the stop between forest maps. The forest vans go there, and its own van runs the shop.</summary>
+        public const string CampScene = "Camp";
+
+        /// <summary>The Camp is in the build, so runs go Forest -> Camp -> Forest (and the shop is at the Camp).</summary>
+        public static bool CampInRotation => Application.CanStreamedLevelBeLoaded(CampScene);
+
+        /// <summary>
+        /// Server: the Camp's van. It's parked by the spawn with the team inside (the same clear-of-trees search as a
+        /// forest drop-off), opens its shop once everyone's out, and stays parked with the shop open until the team
+        /// walks out through the Camp's exit. No drive-off, no timer.
+        /// </summary>
+        [Server]
+        public static void ServerSpawnCamp()
+        {
+            GameObject prefab = Resources.Load<GameObject>(PledgeVan.PrefabResource);
+            if (prefab == null || !DropOffPose(out Vector3 at, out Quaternion rot)) return;
+            if (_van != null) NetworkServer.Destroy(_van);
+            _van = Object.Instantiate(prefab, at, rot);
+            PledgeVan van = _van.GetComponent<PledgeVan>();
+            van.phase = PledgeVan.Phase.DropOff;
+            van.staysParked = true;
+            van.exitPosition = Vector3.zero;
+            NetworkServer.Spawn(_van);
+            Debug.Log($"[Van] The Camp's van (with the shop) is parked at {at}.");
+        }
 
         /// <summary>
         /// Where the van stands at the start of the map, with the team inside. It's searched for around the spawn (its

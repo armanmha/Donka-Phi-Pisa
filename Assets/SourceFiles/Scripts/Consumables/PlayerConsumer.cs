@@ -31,6 +31,11 @@ namespace DonkaPhiPisa.Consumables
         /// <summary>Items you've ever consumed this match (never resets, not counting hazing chugs). Used by tutorial gates.</summary>
         [SyncVar] public int itemsConsumed;
 
+        /// <summary> How drunk the player is (0 = sober, 1 = wasted). this tells the server how drunk the player is. </summary>
+        [SyncVar] public float drunkLevel;
+        private float _sentDrunkLevel;
+        private float _nextDrunkSend;
+
         /// <summary>Local: when true you can't drink from your inventory (e.g. a consequence hands you a drink instead).</summary>
         [HideInInspector] public bool Suppressed;
 
@@ -84,6 +89,7 @@ namespace DonkaPhiPisa.Consumables
         {
             TrackDeath();
             if (!isLocalPlayer) return;
+            ReportDrunkLevel();
 
             if (Suppressed)
             {
@@ -125,6 +131,28 @@ namespace DonkaPhiPisa.Consumables
                 _waitForRelease = true;
             }
         }
+
+        private void ReportDrunkLevel()
+        {
+            if (_effects == null) {
+                return;
+            }
+
+            float level = Mathf.Clamp01(_effects.Level);
+            bool changed = Mathf.Abs(level - _sentDrunkLevel) >= 0.02f || (level <= 0f && _sentDrunkLevel > 0f);
+            if (!changed || Time.unscaledTime < _nextDrunkSend)
+            {
+                return;
+            }
+
+            _sentDrunkLevel = level;
+            _nextDrunkSend = Time.unscaledTime + 0.2f;
+            CmdSetDrunkLevel(level);
+
+        }
+
+        [Command]
+        private void CmdSetDrunkLevel (float level) => drunkLevel = Mathf.Clamp01(level);
 
         private void Cancel()
         {
@@ -208,7 +236,7 @@ namespace DonkaPhiPisa.Consumables
             bool dead = _health != null && _health.isDead;
             if (dead && !_wasDead)
             {
-                if (isServer) drinkCount = 0f;
+                if (isServer) { drinkCount = 0f; drunkLevel = 0f; }
                 if (isLocalPlayer)
                 {
                     if (_effects == null) _effects = GetComponent<DrunkEffects>();
