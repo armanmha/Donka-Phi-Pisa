@@ -220,6 +220,9 @@ public class PlayerEmotes : NetworkBehaviour
 
     private void OnWheelSelected(int index, string name)
     {
+        // not while riding a donkey or climbing a rope: the body is posed by those, and an emote would fight them
+        StarterAssets.FirstPersonController fpc = GetComponentInChildren<StarterAssets.FirstPersonController>();
+        if (fpc != null && fpc.IsRiding) return;
         CmdEmote(index);
     }
 

@@ -23,14 +23,14 @@ namespace DonkaPhiPisa.Donkey
     /// The rider's computer steers (the server hands it authority over the donkey while mounted), so riding
     /// feels instant; NetworkTransform syncs the donkey to everyone. Every screen pins the rider into the saddle,
     /// and plays Idle / Walk / Gallop from how fast the donkey is actually moving.
-    /// Made by Tools > Donka Phi Pisa > Donkey (model: Quaternius, CC0).
+    /// Made by Tools > Donka Phi Pisa > Donkey (model: Models/Donkey/NewDonkey, Legacy animation).
     /// </summary>
     [RequireComponent(typeof(NetworkIdentity), typeof(CharacterController))]
     public class RidableDonkey : NetworkBehaviour, IInteractable
     {
         [Header("Riding")]
-        public float walkSpeed = 5.5f;
-        public float gallopSpeed = 13.5f;
+        public float walkSpeed = 4.5f;
+        public float gallopSpeed = 6.75f;
         public float backUpSpeed = 1.5f;
         [Tooltip("Degrees per second the donkey turns.")]
         public float turnSpeed = 150f;
@@ -56,13 +56,41 @@ namespace DonkaPhiPisa.Donkey
         [Tooltip("Where you land when you get off, relative to the donkey: right (x), forward (z), in metres.")]
         public Vector2 dismountOffset = new Vector2(1.3f, -0.2f);
 
-        [Header("Animations (names inside the model)")]
-        public string idleAnimation = "Idle";
-        public string walkAnimation = "Walk";
-        public string gallopAnimation = "Gallop";
+        [Header("Rider pose (sitting astride; change these in Play mode to see them live)")]
+        [Tooltip("Where along the back the rider sits: 0 = over the hips, 1 = at the base of the neck. Found from the donkey's own spine bones every frame, so it's always on the back and moves with it.")]
+        [Range(0f, 1f)] public float seatAlongBack = 0.35f;
+        [Tooltip("The donkey's back thickness: how far the top of its back is above its spine bones, metres. 0 = measured from the model when someone first gets on (the measurement is printed to the Console).")]
+        public float backThickness = 0f;
+        [Tooltip("Gap between the rider and the donkey's back, metres. The rider's own thigh thickness is measured, so bigger players sit higher by themselves; raise this if anyone still sinks in.")]
+        public float seatGap = 0.015f;
+        [Tooltip("The rider's own first-person eye height above the donkey's spine, metres. Only moves the rider's camera, not their body or how others see them. Lower shows more of the donkey's head.")]
+        public float eyesAboveSpine = 0.7f;
+        [Tooltip("How far forward the rider's feet hang, metres.")]
+        public float footForward = 0.1f;
+        [Tooltip("How far below the top of the back the rider's feet hang, metres.")]
+        public float footBelowBack = 0.6f;
+        [Tooltip("Gap kept between the rider's legs and the donkey's sides, metres (both the donkey's shape and the rider's leg thickness are measured).")]
+        public float legClearance = 0.01f;
+        [Tooltip("How steeply the rider's thighs hang, degrees below level (0 = worked out automatically to fit the donkey). Change it while riding to see it live: higher hangs the legs down closer to the donkey.")]
+        [Range(0f, 85f)] public float thighAngle = 0f;
+        [Tooltip("How far the rider's head and chest turn to follow where they're looking, degrees (the body stays facing forward on the donkey).")]
+        [Range(0f, 110f)] public float maxHeadTurn = 80f;
+        [Tooltip("Rest the rider's hands on the donkey's withers (a hand holding a flashlight is left alone).")]
+        public bool handsOnDonkey = true;
+
+        [Header("Animations (names inside the model; an \"Armature|\" prefix and capitals don't matter)")]
+        public string idleAnimation = "idle";
+        public string walkAnimation = "walk";
+        public string gallopAnimation = "run";
         [Tooltip("How fast the Walk and Gallop clips look right at normal playback (m/s). Faster plays them faster, so the hooves don't slide.")]
         public float walkClipSpeed = 3.5f, gallopClipSpeed = 9f;
-        public string eatAnimation = "Eating";
+        [Tooltip("In-between gait, used once the walk clip can't keep up (e.g. riding at walk speed). Leave empty if the model has none.")]
+        public string trotAnimation = "trot";
+        [Tooltip("How fast the Trot clip looks right at normal playback (m/s).")]
+        public float trotClipSpeed = 4f;
+        [Tooltip("Fastest a walk/trot/gallop clip may play to keep up with the donkey. Higher = less hoof sliding at top speed, but more frantic legs.")]
+        [Range(1f, 5f)] public float maxClipRate = 1.6f;
+        public string eatAnimation = "grazing";
 
         /// <summary>Who's riding (their player root), or null. Synced.</summary>
         [SyncVar] public NetworkIdentity rider;
@@ -71,6 +99,9 @@ namespace DonkaPhiPisa.Donkey
         public static RidableDonkey LocalRide { get; private set; }
 
         private static readonly HashSet<RidableDonkey> ServerDonkeys = new HashSet<RidableDonkey>();
+
+        /// <summary>Every donkey on this computer, so their bodies can ignore each other.</summary>
+        private static readonly HashSet<RidableDonkey> AllDonkeys = new HashSet<RidableDonkey>();
 
         private CharacterController _controller;
         private Animation _animation;
@@ -102,8 +133,47 @@ namespace DonkaPhiPisa.Donkey
         {
             _controller = GetComponent<CharacterController>();
             _animation = GetComponentInChildren<Animation>();
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Pelvis") _backBone = t;
+                else if (t.name == "NeckBase" || (t.name == "Neck" && _neckBone == null)) _neckBone = t;
+            }
             _lastPosition = transform.position;
             _nextIdleVariation = Time.time + Random.Range(6f, 15f);
+
+            // Donkeys bump into each other without hopping. Their movement capsules are rounded, so one donkey walking
+            // into another rode up over it and dropped back down (a stiff-legged hop): those capsules ignore each
+            // other, and instead each donkey has a box-shaped body. Its sides are straight up and down, so a donkey
+            // (or a player) walking into it just stops against it rather than climbing it, and its top is far too
+            // high to step onto. (Every computer moves some donkey, so all of them do this.)
+            MakeBodyBlocker();
+            foreach (RidableDonkey other in AllDonkeys)
+                if (other != null && other._controller != null) Physics.IgnoreCollision(_controller, other._controller);
+            AllDonkeys.Add(this);
+        }
+
+        private void MakeBodyBlocker()
+        {
+            Transform volume = transform.Find("Interact Volume");
+            BoxCollider around = volume != null ? volume.GetComponent<BoxCollider>() : null;
+            if (around == null || _controller == null) return;
+
+            BoxCollider body = new GameObject("Body Blocker").AddComponent<BoxCollider>();
+            body.transform.SetParent(transform, false);
+            body.gameObject.layer = gameObject.layer;
+            float bottom = _controller.stepOffset + 0.1f; // above step height, so nothing steps up onto it
+            // up to just under the top of its back (so it never pokes up around a rider), measured standing
+            float top = around.center.y + around.size.y * 0.3f;
+            if (_backBone != null && _neckBone != null)
+            {
+                float spine = 0f;
+                InRestPose(() => spine = SpinePoint().y - transform.position.y);
+                top = spine + BackThickness - 0.08f;
+            }
+            top = Mathf.Max(bottom + 0.2f, top);
+            body.center = new Vector3(0f, (bottom + top) * 0.5f, around.center.z);
+            body.size = new Vector3(_controller.radius * 2f, top - bottom, around.size.z * 0.75f);
+            Physics.IgnoreCollision(_controller, body); // not with its own movement capsule
         }
 
         public override void OnStartServer()
@@ -117,6 +187,8 @@ namespace DonkaPhiPisa.Donkey
 
         private void OnDestroy()
         {
+            _riderPose.Clear();
+            AllDonkeys.Remove(this);
             if (LocalRide == this) EndLocalRide();
         }
 
@@ -174,6 +246,8 @@ namespace DonkaPhiPisa.Donkey
 
         private void Update()
         {
+            _riderPose.BeforeAnimation(); // the rider's Animator should see their body unturned (LateUpdate turns it back)
+
             if (isServer)
             {
                 ServerChecks();
@@ -286,14 +360,190 @@ namespace DonkaPhiPisa.Donkey
             _controller.Move(velocity * dt);
         }
 
+        private readonly RiderPose _riderPose = new RiderPose();
+        private Transform _backBone, _neckBone;
+
+        /// <summary>
+        /// The top of the donkey's back where the rider sits, this frame: on its spine (between the hips and the base
+        /// of the neck), so it's right whatever the model's size and rises and falls with its gait. Falls back to the
+        /// Seat object if the skeleton has no such bones.
+        /// </summary>
+        public Vector3 SpinePoint()
+        {
+            if (_backBone == null || _neckBone == null)
+                return seat != null ? seat.position - Vector3.up * 0.25f : transform.position + Vector3.up;
+            return Vector3.Lerp(_backBone.position, _neckBone.position, seatAlongBack);
+        }
+
+        /// <summary>The base of the neck (the withers), for where the rider's hands rest.</summary>
+        public Vector3 WithersPoint() => _neckBone != null ? _neckBone.position : SpinePoint();
+
+        private float _measuredThickness = -1f, _measuredHalfWidth = -1f;
+
+        /// <summary>How far the top of the back is above <see cref="SpinePoint"/>, metres.</summary>
+        public float BackThickness
+        {
+            get
+            {
+                if (backThickness > 0f) return backThickness;
+                MeasureBody();
+                return _measuredThickness;
+            }
+        }
+
+        /// <summary>Half the donkey's width around the seat, metres (its widest, around the upper ribs).</summary>
+        public float HalfWidth
+        {
+            get
+            {
+                MeasureBody();
+                return _measuredHalfWidth;
+            }
+        }
+
+        // the donkey's cross-section right where a rider's legs go: half-width at each height relative to the spine
+        private const float ProfileBottom = -0.8f, ProfileStep = 0.02f;
+        private float[] _profile;
+
+        /// <summary>Half the donkey's width at a height (metres above <see cref="SpinePoint"/>) where a rider's legs go. 0 above its back.</summary>
+        public float HalfWidthAt(float aboveSpine)
+        {
+            MeasureBody();
+            if (_profile == null) return aboveSpine < BackThickness ? _measuredHalfWidth : 0f;
+            int i = Mathf.FloorToInt((aboveSpine - ProfileBottom) / ProfileStep);
+            float w = 0f;
+            for (int j = i - 1; j <= i + 1; j++) // neighbours too, to be safe between samples
+                if (j >= 0 && j < _profile.Length) w = Mathf.Max(w, _profile[j]);
+            return w;
+        }
+
+        /// <summary>
+        /// Once: reads the donkey's body mesh in its current pose around the seat to find how thick the back is above
+        /// the spine and how wide the body is, so a rider sits on top of it and keeps their legs outside it whatever
+        /// the model or its size.
+        /// </summary>
+        private void MeasureBody()
+        {
+            if (_measuredThickness >= 0f) return;
+            InRestPose(MeasureBodyNow);
+        }
+
+        /// <summary>
+        /// Runs something with the donkey standing in its idle pose, then puts it back exactly as it was. Anything
+        /// measured for a rider uses this, so it comes out the same whether the donkey was grazing (head and neck
+        /// down), walking or standing when they got on.
+        /// </summary>
+        public void InRestPose(System.Action action)
+        {
+            string idle = Resolve(idleAnimation);
+            AnimationClip clip = idle != null ? _animation[idle].clip : null;
+            if (clip == null)
+            {
+                action();
+                return;
+            }
+
+            Transform[] bones = _animation.GetComponentsInChildren<Transform>(true);
+            var positions = new Vector3[bones.Length];
+            var rotations = new Quaternion[bones.Length];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                positions[i] = bones[i].localPosition;
+                rotations[i] = bones[i].localRotation;
+            }
+            clip.SampleAnimation(_animation.gameObject, 0f);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                for (int i = 0; i < bones.Length; i++)
+                    bones[i].SetLocalPositionAndRotation(positions[i], rotations[i]);
+            }
+        }
+
+        private class BodyMeasurement
+        {
+            public float thickness, halfWidth;
+            public float[] profile;
+        }
+
+        private static readonly Dictionary<Mesh, BodyMeasurement> Measured = new Dictionary<Mesh, BodyMeasurement>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetMeasurements() => Measured.Clear(); // fresh each Play, in case the model changed
+
+        private void MeasureBodyNow()
+        {
+            _measuredThickness = 0.25f; // fallbacks
+            _measuredHalfWidth = 0.22f;
+
+            SkinnedMeshRenderer body = null; // the biggest mesh is the body (not the mane)
+            foreach (SkinnedMeshRenderer s in GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (s.sharedMesh != null && (body == null || s.sharedMesh.vertexCount > body.sharedMesh.vertexCount)) body = s;
+            if (body == null || _backBone == null || _neckBone == null) return;
+
+            // every donkey is the same model at the same size: measure once and share it, so all of them (and every
+            // time someone gets on) seat a rider exactly the same way
+            if (Measured.TryGetValue(body.sharedMesh, out BodyMeasurement known))
+            {
+                _measuredThickness = known.thickness;
+                _measuredHalfWidth = known.halfWidth;
+                _profile = known.profile;
+                return;
+            }
+
+            var mesh = new Mesh();
+            body.BakeMesh(mesh, true);
+            Vector3 spine = SpinePoint();
+            Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Transform t = body.transform;
+            float top = float.MinValue, wide = 0f;
+            _profile = new float[Mathf.CeilToInt(1.3f / ProfileStep)];
+            foreach (Vector3 v in mesh.vertices)
+            {
+                Vector3 d = t.position + t.rotation * v - spine;
+                float along = Vector3.Dot(d, forward);
+                float side = Mathf.Abs(Vector3.Dot(d, right));
+
+                // only the stretch of body the legs actually hang beside (not out to the shoulders, which are wider)
+                if (along > -0.08f && along < 0.2f)
+                {
+                    int i = Mathf.FloorToInt((d.y - ProfileBottom) / ProfileStep);
+                    if (i >= 0 && i < _profile.Length) _profile[i] = Mathf.Max(_profile[i], side);
+                }
+
+                if (Mathf.Abs(along) > 0.12f) continue; // only the slice of body right at the seat
+                if (side < 0.08f) top = Mathf.Max(top, d.y);
+                if (d.y > -0.3f) wide = Mathf.Max(wide, side);
+            }
+            Destroy(mesh);
+
+            if (top > 0.02f && top < 1f) _measuredThickness = top;
+            if (wide > 0.05f && wide < 1f) _measuredHalfWidth = wide;
+            Measured[body.sharedMesh] = new BodyMeasurement
+            {
+                thickness = _measuredThickness, halfWidth = _measuredHalfWidth, profile = _profile
+            };
+            Debug.Log($"[Donkey] Measured {name}: top of the back is {_measuredThickness:0.00} m above its spine, " +
+                      $"{spine.y + _measuredThickness - transform.position.y:0.00} m off the ground; body {_measuredHalfWidth * 2f:0.00} m wide at the seat.");
+        }
+
         private void LateUpdate()
         {
-            // keep the rider in the saddle on every screen (smoother than two separate network positions)
+            // keep the rider in the saddle on every screen (smoother than two separate network positions), sitting
+            // astride; a rider without a humanoid model is just pinned upright at the seat
             if (rider != null && seat != null)
             {
-                Transform body = BodyOf(rider);
-                if (body != null) body.position = seat.position - Vector3.up * riderDrop;
+                if (!_riderPose.Apply(this, rider))
+                {
+                    Transform body = BodyOf(rider);
+                    if (body != null) body.position = seat.position - Vector3.up * riderDrop;
+                }
             }
+            else _riderPose.Clear();
 
             Animate();
         }
@@ -359,15 +609,14 @@ namespace DonkaPhiPisa.Donkey
 
             string clip;
             float rate = 1f;
-            if (_observedSpeed > (walkSpeed + gallopSpeed) * 0.5f)
+            const float GaitUpTo = 1.8f; // a gait looks natural up to about this much faster than its clip; beyond, move up a gait
+            if (_observedSpeed > 0.25f)
             {
-                clip = gallopAnimation;
-                rate = Mathf.Clamp(_observedSpeed / gallopClipSpeed, 0.7f, 1.7f);
-            }
-            else if (_observedSpeed > 0.25f)
-            {
-                clip = walkAnimation;
-                rate = Mathf.Clamp(_observedSpeed / walkClipSpeed, 0.3f, 1.7f); // slow enough for an amble
+                // the slowest gait that can keep up, so the legs match the ground instead of sliding
+                if (_observedSpeed <= walkClipSpeed * GaitUpTo) { clip = walkAnimation; rate = _observedSpeed / walkClipSpeed; }
+                else if (Has(trotAnimation) && _observedSpeed <= trotClipSpeed * GaitUpTo) { clip = trotAnimation; rate = _observedSpeed / trotClipSpeed; }
+                else { clip = gallopAnimation; rate = _observedSpeed / gallopClipSpeed; }
+                rate = Mathf.Clamp(rate, 0.3f, maxClipRate);
             }
             else
             {
@@ -399,13 +648,30 @@ namespace DonkaPhiPisa.Donkey
 
         private bool Has(string clip) => Resolve(clip) != null;
 
-        /// <summary>The model's clips are named "Walk" and also "AnimalArmature|Walk"; take whichever exists.</summary>
+        private readonly Dictionary<string, string> _clipNames = new Dictionary<string, string>();
+
+        /// <summary>
+        /// The model's clip for a name like "walk": exact, or with the armature prefix models add ("Armature|walk",
+        /// "AnimalArmature|Walk"), ignoring case. Null if the model has no such clip.
+        /// </summary>
         private string Resolve(string clip)
         {
             if (_animation == null || string.IsNullOrEmpty(clip)) return null;
-            if (_animation[clip] != null) return clip;
-            string armature = "AnimalArmature|" + clip;
-            return _animation[armature] != null ? armature : null;
+            if (_clipNames.TryGetValue(clip, out string found)) return found;
+
+            found = null;
+            if (_animation[clip] != null) found = clip;
+            else
+            {
+                foreach (AnimationState state in _animation)
+                {
+                    int bar = state.name.LastIndexOf('|');
+                    string bare = bar >= 0 ? state.name.Substring(bar + 1) : state.name;
+                    if (string.Equals(bare, clip, System.StringComparison.OrdinalIgnoreCase)) { found = state.name; break; }
+                }
+            }
+            _clipNames[clip] = found;
+            return found;
         }
 
         // ---------------- HUD ----------------
