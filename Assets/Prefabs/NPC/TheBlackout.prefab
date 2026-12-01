@@ -110,14 +110,14 @@ MonoBehaviour:
   huntSpeed: 3
   fadeTime: 0.6
   animator: {fileID: 0}
-  droneClip: {fileID: 0}
+  droneClip: {fileID: 8300000, guid: b87265822c77c4e5e98ef609b4c94cd4, type: 3}
   droneVolume: 0.6
   droneRange: 25
-  heartbeatClip: {fileID: 0}
+  heartbeatClip: {fileID: 8300000, guid: a2452fdab5bec4146838ac0a439ec4db, type: 3}
   heartbeatVolume: 0.8
   heartbeatRange: 12
-  grabClip: {fileID: 0}
-  banishClip: {fileID: 0}
+  grabClip: {fileID: 8300000, guid: 9c0ecc1daee3b49dfa4293bbaa922491, type: 3}
+  banishClip: {fileID: 8300000, guid: 9c0ecc1daee3b49dfa4293bbaa922491, type: 3}
   followDistance: 8
   grabRange: 1.6
   grabDamage: 20
@@ -126,6 +126,9 @@ MonoBehaviour:
   flashlightOffChance: 0.5
   blackoutTime: 2.5
   grabCooldown: 15
+  wastedDamage: 60
+  chargeSpeed: 4.5
+  attackCooldown: 6
   stareTime: 2
   stareRange: 25
   stareAngle: 12
