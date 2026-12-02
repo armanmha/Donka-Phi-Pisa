@@ -129,16 +129,54 @@ namespace DonkaPhiPisa.Junk
             Debug.Log($"[Haul] {PlayerRoster.ServerNameOf(conn)} stashed {pieces} piece(s) for {rep} rep ({_serverPieces} in the cooler).");
         }
 
-        private void Update()
+        // ---------------- listening (always on, not just while a cooler is out) ----------------
+        // Mirror drops a connection that receives a message nobody's listening for, so both sides listen from the moment
+        // a game starts, for the whole game. (This used to happen in the cooler's own Update, with a flag that outlived the
+        // game: in the next game the count arrived with nobody listening, and the player was disconnected.)
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
         {
-            // the host: take stashes, and tell everyone the count (new players included, every few seconds)
-            if (NetworkServer.active)
+            _hooked = _serverHooked = false;
+            _current = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void CreateListener()
+        {
+            if (FindAnyObjectByType<Listener>() != null) return;
+            var go = new GameObject("Haul Cooler Listener");
+            DontDestroyOnLoad(go);
+            go.AddComponent<Listener>();
+        }
+
+        private class Listener : MonoBehaviour
+        {
+            private void Update()
             {
-                if (!_serverHooked)
+                // the host takes stashes from the moment hosting starts (handlers are cleared when it stops)
+                if (NetworkServer.active && !_serverHooked)
                 {
                     NetworkServer.ReplaceHandler<StashJunkMessage>(OnStash);
                     _serverHooked = true;
                 }
+                else if (!NetworkServer.active) _serverHooked = false;
+
+                // every game hears the count from the moment it connects
+                if (NetworkClient.active && !_hooked)
+                {
+                    NetworkClient.ReplaceHandler<HaulCountMessage>(OnCount);
+                    _hooked = true;
+                }
+                else if (!NetworkClient.active) _hooked = false;
+            }
+        }
+
+        private void Update()
+        {
+            // the host: tell everyone the count (new players included, every few seconds)
+            if (NetworkServer.active)
+            {
                 if (_serverPieces != _lastSent || Time.unscaledTime >= _nextSend)
                 {
                     _lastSent = _serverPieces;
@@ -148,14 +186,6 @@ namespace DonkaPhiPisa.Junk
                         if (c != null && c.isAuthenticated) c.Send(m);
                 }
             }
-            else _serverHooked = false;
-
-            if (NetworkClient.active && !_hooked)
-            {
-                NetworkClient.ReplaceHandler<HaulCountMessage>(OnCount);
-                _hooked = true;
-            }
-            if (!NetworkClient.active) _hooked = false;
 
             if (_tag != null && _shown != Pieces)
             {
