@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace DonkaPhiPisa.TitleScreen
 {
-    public enum TitleChoiceSetting { InvertY, Fullscreen, PushToTalk, Microphone, ReduceFlashing, Colorblind, ShowStats, MonsterVoice }
+    public enum TitleChoiceSetting { InvertY, Fullscreen, PushToTalk, Microphone, ReduceFlashing, Colorblind, ShowStats }
 
     /// <summary>
     /// A title screen setting you flip or cycle: ON / OFF (current one bright and underlined in red) for the yes/no
@@ -92,7 +92,6 @@ namespace DonkaPhiPisa.TitleScreen
                 case TitleChoiceSetting.Fullscreen: return GameSettings.Fullscreen;
                 case TitleChoiceSetting.ReduceFlashing: return GameSettings.ReduceFlashing;
                 case TitleChoiceSetting.ShowStats: return GameSettings.ShowStats;
-                case TitleChoiceSetting.MonsterVoice: return PlayerVoice.AllowMimic;
                 default: return PlayerVoice.PushToTalk;
             }
         }
@@ -105,7 +104,6 @@ namespace DonkaPhiPisa.TitleScreen
                 case TitleChoiceSetting.Fullscreen: GameSettings.Fullscreen = value; break;
                 case TitleChoiceSetting.ReduceFlashing: GameSettings.ReduceFlashing = value; break;
                 case TitleChoiceSetting.ShowStats: GameSettings.ShowStats = value; break;
-                case TitleChoiceSetting.MonsterVoice: PlayerVoice.AllowMimic = value; break;
                 default: PlayerVoice.PushToTalk = value; break;
             }
         }

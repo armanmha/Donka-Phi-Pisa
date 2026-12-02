@@ -200,7 +200,6 @@ namespace DonkaPhiPisa.TitleScreen
             GameSettings.MicVolume = GameSettings.DefaultMicVolume;
             GameSettings.MicSensitivity = GameSettings.DefaultMicSensitivity;
             PlayerVoice.PushToTalk = false;
-            PlayerVoice.AllowMimic = true;
             if (PlayerVoice.Local != null) PlayerVoice.Local.UseMicrophone("");
             else PlayerVoice.ChosenMicrophone = ""; // Automatic
             ApplyAndSave();
