@@ -190,6 +190,7 @@ namespace DonkaPhiPisa.TitleScreen
         {
             GameSettings.MasterVolume = GameSettings.DefaultMasterVolume;
             GameSettings.AmbienceVolume = GameSettings.DefaultAmbienceVolume;
+            GameSettings.VoiceLinesVolume = GameSettings.DefaultVoiceLinesVolume;
             ApplyAndSave();
         }
 

@@ -74,6 +74,7 @@ public class PlayerEmotes : NetworkBehaviour
     [ClientRpc]
     private void RpcPlayEmote(int index)
     {
+        SayEmote(index);
         Animator target = EmoteAnimator();
         if (target == null)
         {
@@ -93,6 +94,21 @@ public class PlayerEmotes : NetworkBehaviour
             StopEmote();
         }
         _playing = StartCoroutine(PlayEmote(target, state));
+    }
+
+    // the emote wheel's names, in its order (EmoteWheel.emotes): each has its recordings in Resources/Sounds/Voice/Emotes/<name>
+    private static readonly string[] EmoteVoices = { "Wave", "Laugh", "Cheer", "Dance", "Sigh", "Scared" };
+
+    /// <summary>Every game: the emote's voice line from this player's head (unless the listener muted them in the Tab list).</summary>
+    private void SayEmote(int index)
+    {
+        try
+        {
+            if (index < 0 || index >= EmoteVoices.Length) return;
+            if (DonkaPhiPisa.Voice.VoiceMutes.IsMuted(netIdentity)) return;
+            DonkaPhiPisa.Sound.VoiceLines.On(gameObject)?.Say("Voice/Emotes/" + EmoteVoices[index], priority: 1);
+        }
+        catch (System.Exception e) { Debug.LogException(e); } // never let a sound break the RPC (Mirror would drop the connection)
     }
 
     private IEnumerator PlayEmote(Animator target, string state)

@@ -190,6 +190,7 @@ namespace DonkaPhiPisa.UI
             Section("AUDIO");
             Slider("Master Volume", ref GameSettings.MasterVolume, 0f, 1f, Percent(GameSettings.MasterVolume));
             Slider("Ambience Volume", ref GameSettings.AmbienceVolume, 0f, 1f, Percent(GameSettings.AmbienceVolume));
+            Slider("Voice Lines Volume", ref GameSettings.VoiceLinesVolume, 0f, 3f, Percent(GameSettings.VoiceLinesVolume)); // emotes, frat brothers
             SpeakerTest();
             Note("Sound plays on your computer's default output. Change speakers or headphones in its sound settings.");
 

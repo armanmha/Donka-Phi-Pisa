@@ -9,6 +9,7 @@ namespace DonkaPhiPisa.TitleScreen
     {
         MasterVolume, AmbienceVolume, VoiceVolume, MicVolume, MicSensitivity,
         MouseSensitivity, FieldOfView, Brightness, HeadBob,
+        VoiceLinesVolume, // (new ones go at the end: the scene stores these as numbers)
     }
 
     /// <summary>
@@ -62,7 +63,8 @@ namespace DonkaPhiPisa.TitleScreen
         {
             switch (s)
             {
-                case TitleSliderSetting.VoiceVolume: min = 0f; max = 3f; break;
+                case TitleSliderSetting.VoiceVolume:
+                case TitleSliderSetting.VoiceLinesVolume: min = 0f; max = 3f; break;
                 case TitleSliderSetting.MicVolume: min = 0f; max = 2f; break;
                 case TitleSliderSetting.MicSensitivity: min = 0.25f; max = 4f; break;
                 case TitleSliderSetting.MouseSensitivity: min = 0.2f; max = 3f; break;
@@ -79,6 +81,7 @@ namespace DonkaPhiPisa.TitleScreen
                 case TitleSliderSetting.MasterVolume: return GameSettings.MasterVolume;
                 case TitleSliderSetting.AmbienceVolume: return GameSettings.AmbienceVolume;
                 case TitleSliderSetting.VoiceVolume: return GameSettings.VoiceVolume;
+                case TitleSliderSetting.VoiceLinesVolume: return GameSettings.VoiceLinesVolume;
                 case TitleSliderSetting.MicVolume: return GameSettings.MicVolume;
                 case TitleSliderSetting.MicSensitivity: return GameSettings.MicSensitivity;
                 case TitleSliderSetting.MouseSensitivity: return GameSettings.MouseSensitivity;
@@ -95,6 +98,7 @@ namespace DonkaPhiPisa.TitleScreen
                 case TitleSliderSetting.MasterVolume: GameSettings.MasterVolume = v; break;
                 case TitleSliderSetting.AmbienceVolume: GameSettings.AmbienceVolume = v; break;
                 case TitleSliderSetting.VoiceVolume: GameSettings.VoiceVolume = v; break;
+                case TitleSliderSetting.VoiceLinesVolume: GameSettings.VoiceLinesVolume = v; break;
                 case TitleSliderSetting.MicVolume: GameSettings.MicVolume = v; break;
                 case TitleSliderSetting.MicSensitivity: GameSettings.MicSensitivity = v; break;
                 case TitleSliderSetting.MouseSensitivity: GameSettings.MouseSensitivity = v; break;

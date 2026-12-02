@@ -158,6 +158,9 @@ namespace DonkaPhiPisa.NPC
         /// <summary>Synced so clients can show it (debug label now, animations later).</summary>
         [SyncVar] public State state;
 
+        /// <summary>What he says (each is a folder of takes in Resources/Sounds/Voice/FratBro).</summary>
+        public enum Line : byte { JumpScare, Lurk, Spotted, Bump, Dazed, Win, Lose, StartPushUps, StartChug, StartRPS, PunishDrink, PunishPants, PunishSlap, Gotcha }
+
         /// <summary>Debug: why he isn't attacking right now (synced so the label works for clients too).</summary>
         [SyncVar, HideInInspector] public string debugInfo;
         private string _lastWhyNot = "";
@@ -578,6 +581,7 @@ namespace DonkaPhiPisa.NPC
         public void ServerStun(Vector3 from)
         {
             if (!_ready) return;
+            ServerSay(Line.Dazed, priority: 3); // MY EYES
             if ((state == State.Hazing || state == State.JumpScaring) && _target != null && _target.state != HazeState.None)
                 _target.ServerRelease();
             dazed = true;
@@ -617,12 +621,21 @@ namespace DonkaPhiPisa.NPC
         private bool CheckSpotted()
         {
             if (_spotter == null || _spottedFor < spottedTime) return false;
+            ServerSay(Line.Spotted); // later, pledge
             Flee(_spotter.transform.position);
             return true;
         }
 
+        private float _nextWhisper;
+
         private void StartLurking()
         {
+            // now and then, a whisper from wherever he's hiding (quiet, and only carries a short way)
+            if (!scriptedOnly && Time.time >= _nextWhisper && Random.value < 0.3f)
+            {
+                _nextWhisper = Time.time + Random.Range(20f, 40f);
+                ServerSay(Line.Lurk, priority: 0, volume: 0.55f, range: 12f);
+            }
             SetState(State.Lurking);
             if (_agent.isOnNavMesh) _agent.ResetPath();
             _lurkUntil = Time.time + Random.Range(lurkTime.x, lurkTime.y);
@@ -645,7 +658,7 @@ namespace DonkaPhiPisa.NPC
                 int minigame = PickMinigame();
                 _target = p;
                 _forcedOutcome = minigame >= 0 ? minigame : -1; // no minigames enabled -> just scare
-                StartJumpScare();
+                StartJumpScare(Line.Bump); // watch it, instead of a boo
                 return true;
             }
             return false;
@@ -683,8 +696,9 @@ namespace DonkaPhiPisa.NPC
             _agent.SetDestination(_target.transform.position);
         }
 
-        private void StartJumpScare()
+        private void StartJumpScare(Line line = Line.JumpScare)
         {
+            ServerSay(line, priority: 3, range: 40f); // loud, and it carries
             SetState(State.JumpScaring);
             _agent.ResetPath();
             _agent.velocity = Vector3.zero;
@@ -720,6 +734,10 @@ namespace DonkaPhiPisa.NPC
                     _agent.speed = sneakSpeed;
                     _agent.SetDestination(hit.position);
                 }
+                // he grabs you: GOTCHA, then what you're doing for him (once the gotcha's said)
+                // (each outranks the one before, so the boo's tail or the gotcha's breather can't swallow it)
+                ServerSay(Line.Gotcha, priority: 4, range: 40f);
+                ServerSay(minigame == 1 ? Line.StartChug : minigame == 2 ? Line.StartRPS : Line.StartPushUps, priority: 5, delay: 1.45f);
                 _target.ServerStartMinigame(minigame);
             }
             else
@@ -748,6 +766,41 @@ namespace DonkaPhiPisa.NPC
 
             _cooldownUntil = Time.time + RollCooldown();
             Flee(player.transform.position);
+        }
+
+        /// <summary>
+        /// Server, from PlayerHazing: how the minigame went. A grudging fine-get-out-of-here if you passed; a taunt if you
+        /// didn't, then the line for whatever punishment you got (a moment later, so they don't talk over each other).
+        /// </summary>
+        [Server]
+        public void ServerSayResult(bool success, PlayerConsequence punishment)
+        {
+            if (success) { ServerSay(Line.Win, priority: 2); return; }
+            ServerSay(Line.Lose, priority: 2);
+            Line? punish = punishment is PlayerForcedDrink ? Line.PunishDrink
+                : punishment is PlayerPants ? Line.PunishPants
+                : punishment is PlayerSlap ? Line.PunishSlap : (Line?)null;
+            if (punish.HasValue) ServerSay(punish.Value, priority: 3, delay: 1.5f);
+        }
+
+        /// <summary>Server: everyone hears him say a line (a random take), from his head.</summary>
+        [Server]
+        public void ServerSay(Line line, int priority = 1, float volume = 1f, float range = 0f, float delay = 0f)
+        {
+            if (NetworkServer.active) RpcSay((byte)line, (byte)priority, volume, range, delay);
+        }
+
+        [ClientRpc]
+        private void RpcSay(byte line, byte priority, float volume, float range, float delay)
+        {
+            try
+            {
+                DonkaPhiPisa.Sound.VoiceLines voice = DonkaPhiPisa.Sound.VoiceLines.On(gameObject);
+                if (voice == null) return;
+                voice.headHeight = 1.7f; // the brothers are tall
+                voice.SayLater("Voice/FratBro/" + (Line)line, delay, priority, volume, range);
+            }
+            catch (System.Exception e) { Debug.LogException(e); } // never let a sound break the RPC (Mirror would drop the connection)
         }
 
         private float RollCooldown() => testMode ? Random.Range(5f, 8f) : Random.Range(scareCooldown.x, scareCooldown.y);

@@ -192,7 +192,8 @@ namespace DonkaPhiPisa.NPC
 
             if (success) DonkaPhiPisa.Junk.TeamRep.ServerEarnStacking("Passed a hazing", "Passed {0} hazings", DonkaPhiPisa.Junk.JunkCatalog.HazingRep);
             ServerMinigameFinished?.Invoke(this, index, success);
-            if (!success) HazingConsequences.ServerApplyFailure(this, npc != null ? npc.forceConsequence : null);
+            PlayerConsequence punishment = success ? null : HazingConsequences.ServerApplyFailure(this, npc != null ? npc.forceConsequence : null);
+            if (npc != null) npc.ServerSayResult(success, punishment); // the brother's verdict, and the punishment's line
             if (npc != null) npc.ServerOnMinigameFinished(this, success);
         }
 

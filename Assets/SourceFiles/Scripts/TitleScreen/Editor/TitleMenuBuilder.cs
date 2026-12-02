@@ -59,7 +59,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
 
         // settings screens
         private const float SettingsSpacing = 75f;  // settings rows sit a little closer than menu items
-        private const float TightSpacing = 66f;     // Voice: six rows above Back
+        private const float TightSpacing = 66f;     // Voice, Video: six rows above Back
         private const float ValueSize = 32f;        // 80%, ON / OFF
         private const float MicValueSize = 40f;     // < Automatic > (VT323 is small for its size, so bigger)
         private const float SliderW = 250f, SliderH = 6f, KnobSize = 20f;
@@ -567,8 +567,9 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             {
                 SliderRow(audio, "Master Volume", SettingsRow(0), TitleSliderSetting.MasterVolume),
                 SliderRow(audio, "Ambience Volume", SettingsRow(1), TitleSliderSetting.AmbienceVolume),
-                Button(audio, "Test Speakers", SettingsRow(2), b => UnityEventTools.AddPersistentListener(b.onClick, actions.TestSpeakers)),
-                Button(audio, "Reset to Defaults", SettingsRow(3), Open(confirmAudio)),
+                SliderRow(audio, "Voice Lines", SettingsRow(2), TitleSliderSetting.VoiceLinesVolume), // emotes, frat brothers
+                Button(audio, "Test Speakers", SettingsRow(3), b => UnityEventTools.AddPersistentListener(b.onClick, actions.TestSpeakers)),
+                Button(audio, "Reset to Defaults", SettingsRow(4), Open(confirmAudio)),
                 BackButton(audio, menu),
             });
 
