@@ -86,7 +86,7 @@ namespace DonkaPhiPisa.UI
         private bool _disabledPlayerInput;
 #endif
 
-        private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
+        private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && DonkaPhiPisa.Networking.LobbyMember.HasGameBody;
 
 /// <summary>Esc opens / closes the menu, unless it belongs to something else this frame (Settings, the chat, the map,
 /// or the themed menu going back a screen). Closes the menu if you leave the game.</summary>

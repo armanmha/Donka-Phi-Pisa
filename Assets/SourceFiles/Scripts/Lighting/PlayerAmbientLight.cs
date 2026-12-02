@@ -74,7 +74,7 @@ namespace DonkaPhiPisa.Lighting
         private void LateUpdate()
         {
             Camera cam = Camera.main;
-            bool on = NetworkClient.active && NetworkClient.localPlayer != null && cam != null
+            bool on = NetworkClient.active && DonkaPhiPisa.Networking.LobbyMember.HasGameBody && cam != null
                       && (_settings == null || _settings.isActiveAndEnabled && _settings.lightOn);
 
             float baseIntensity = _settings != null ? _settings.intensity : DefaultIntensity;

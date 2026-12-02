@@ -58,6 +58,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (Busy) return;
             _hostOnlineWhenReady = false;
             _message = "Starting game...";
+            DonkaPhiPisa.Networking.ReadyLobby.PrepareHost(Manager); // wait in a lobby on the title screen first (#288)
             Manager.StartHost();
         }
 
@@ -102,8 +103,12 @@ namespace DonkaPhiPisa.TitleScreen
         /// <summary> Forest1, Forest2, then Demo Complete, and back to the menu </summary>
         public void PlayDemo()
         {
+            if (Busy) return;
             GameMode.Current = GameMode.Mode.Demo;
-            HostDemo();
+            // online or Wi-Fi, whichever Play button led here (it used to always host on Wi-Fi)
+            DonkaPhiPisa.Levels.DemoRun.Prepare();
+            if (_hostOnline) HostOnline(); else HostWifi();
+            if (!Busy && !_hostOnlineWhenReady) DonkaPhiPisa.Levels.DemoRun.Cancel(); // couldn't host: not a demo after all
         }
 
         /// <summary>A Game Mode button: sets the mode and its first map, then hosts online or on Wi-Fi, whichever Play button led here.</summary>
@@ -274,6 +279,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (statusText == null) return;
             string shown;
             if (Connecting) shown = string.IsNullOrEmpty(_target) ? "Connecting...   [Esc] cancel" : $"Connecting to {_target}...   [Esc] cancel";
+            else if (DonkaPhiPisa.Networking.ReadyLobby.InLobby) shown = DonkaPhiPisa.Networking.RejoinInfo.Line()?.Replace("rejoin", "join") ?? "";
             else if (NetworkServer.active) shown = "Starting game...";
             else if (_hostOnlineWhenReady) shown = "Signing in to play online...";
             else if (online != null && online.Status == OnlineLobbies.State.Busy) shown = online.Message;

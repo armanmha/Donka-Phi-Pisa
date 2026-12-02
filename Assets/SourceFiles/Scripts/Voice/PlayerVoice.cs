@@ -116,6 +116,9 @@ namespace DonkaPhiPisa.Voice
         /// <summary>Server: how loud this player is talking (0 = quiet, 1 = yelling), fades when they stop.</summary>
         public float ServerLoudness { get; private set; }
 
+        /// <summary>This player is talking right now (on this computer: your mic is sending, or we're hearing them).</summary>
+        public bool Speaking => isLocalPlayer ? IsTransmitting : Time.time - _heardAt < 0.3f;
+
         /// <summary>Server: talked within the last moment.</summary>
         public bool ServerIsTalking => Time.time - _serverLastVoice < 0.3f;
 
@@ -898,6 +901,7 @@ namespace DonkaPhiPisa.Voice
         private void DrawSpeakerIcon()
         {
             if (Event.current.type != EventType.Repaint) return;
+            if (GetComponent<DonkaPhiPisa.Networking.LobbyMember>() != null) return; // the lobby lists who's talking itself
             if (_health == null) _health = GetComponent<DonkaPhiPisa.Health.PlayerHealth>();
             bool dead = _health != null && _health.isDead;
 
@@ -946,7 +950,7 @@ namespace DonkaPhiPisa.Voice
         }
 
         /// <summary>A white speaker with two sound waves, drawn once (smoothed edges), tinted when drawn.</summary>
-        private static Texture2D SpeakerIcon()
+        public static Texture2D SpeakerIcon()
         {
             if (_speakerIcon != null) return _speakerIcon;
             const int size = 64, sub = 4;

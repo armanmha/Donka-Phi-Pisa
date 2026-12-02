@@ -142,7 +142,7 @@ namespace DonkaPhiPisa.Networking
             _lobby = GetComponent<EOSLobby>();
             if (_lobby == null) _lobby = gameObject.AddComponent<EOSLobby>();
             _lobby.CreateLobbySucceeded += OnLobbyCreated;
-            _lobby.CreateLobbyFailed += error => Ready($"Couldn't create a lobby. ({error})");
+            _lobby.CreateLobbyFailed += error => { Debug.LogWarning($"[OnlineLobbies] Creating the lobby failed: {error}"); Ready($"Couldn't create a lobby. ({error})"); };
             _lobby.FindLobbiesSucceeded += OnLobbiesFound;
             _lobby.FindLobbiesFailed += OnFindFailed;
             _lobby.JoinLobbySucceeded += OnLobbyJoined;
@@ -178,10 +178,12 @@ namespace DonkaPhiPisa.Networking
 
         private void OnLobbyCreated(List<LobbyAttribute> attributes)
         {
+            Debug.Log($"[OnlineLobbies] Created \"{PlayerName.Value}'s lobby\" (game version {Application.version}); hosting it over Epic.");
             Ready("");
             UseTransport(_eosTransport);
             _inOnlineGame = true;
             CurrentLobbyName = $"{PlayerName.Value}'s lobby";
+            ReadyLobby.PrepareHost(_manager); // wait in a lobby on the title screen first (#288)
             _manager.StartHost();
         }
 

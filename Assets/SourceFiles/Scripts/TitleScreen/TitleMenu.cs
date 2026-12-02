@@ -136,7 +136,8 @@ namespace DonkaPhiPisa.TitleScreen
             bool fieldFocused = AnyFieldFocused();
             if (BackPressed() && SettingsMenu.ClosedFrame != Time.frameCount && !fieldFocused && !_fieldWasFocused
                 && !TitleKeybindRow.BusyThisFrame && !TitleMenuActions.Connecting
-                && TitleMenuActions.CancelledFrame != Time.frameCount && _history.Count > 0)
+                && TitleMenuActions.CancelledFrame != Time.frameCount && _history.Count > 0
+                && !DonkaPhiPisa.Networking.ReadyLobby.InLobby) // in the lobby, Leave Lobby is the way out
             {
                 PlayBack();
                 Back();

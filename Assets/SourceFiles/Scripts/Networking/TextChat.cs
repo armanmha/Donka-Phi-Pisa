@@ -70,7 +70,7 @@ namespace DonkaPhiPisa.Networking
             go.AddComponent<TextChat>();
         }
 
-        private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
+        private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && LobbyMember.HasGameBody;
 
         /// <summary>Chat is only for players who have died.</summary>
         private static bool CanChat => InGame && IsDead(NetworkClient.localPlayer);

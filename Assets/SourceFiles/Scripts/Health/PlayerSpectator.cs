@@ -308,12 +308,19 @@ namespace DonkaPhiPisa.Health
             float y = panel.y + 12f * s;
             if (paddleLine != null)
             {
-                HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, paddle.carrier != null ? HudTheme.Yellow : HudTheme.White);
+                HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, Carried(paddle, paddleLine) ? HudTheme.Yellow : HudTheme.White);
                 y += 36f * s;
             }
             HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Arrows / Click", "Switch teammate", "Mouse", "Look around",
                 Keybinds.KeyName(GameAction.Chat), "Dead chat");
         }
+
+        /// <summary>
+        /// Is my paddle being carried? (The old carried paddle says so itself; the paddle item, the usual one now, has
+        /// no RevivePaddle, so its status line says. Reading paddle.carrier with no paddle threw every frame.)
+        /// </summary>
+        private static bool Carried(RevivePaddle paddle, string line) =>
+            paddle != null ? paddle.carrier != null : line != null && line.StartsWith("A teammate");
 
         private RevivePaddle MyPaddle()
         {
