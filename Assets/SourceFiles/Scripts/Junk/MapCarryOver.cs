@@ -15,8 +15,12 @@ namespace DonkaPhiPisa.Junk
     ///  - what they're holding when the van leaves (including anything bought at the van's back doors): it's back in
     ///    their inventory when they spawn, or by the frat cooler if it somehow doesn't fit. Not the night's tools
     ///    (paddle pieces, teammates' paddles, the lighter), and junk is handed in before the van leaves;
-    ///  - their health, so paddle swats (and every other hit) are a real trade: you start the next map where you left off
-    ///    (a dead player who wasn't revived starts fresh);
+    ///  - their health, so paddle swats (and every other hit) are a real trade: you start the next map where you left off;
+    ///  - who's dead: a player who died and hasn't been revived stays dead on the next map too (spectating), the Camp
+    ///    included, until someone hangs their paddle on a Paddle Tree;
+    ///  - dead teammates' paddles that someone's carrying: they ride along and still belong to the same teammate (every
+    ///    player object is new on each map, so each paddle is matched back to its owner on arrival). A paddle nobody
+    ///    picked up is left behind;
     ///  - spare paddles bought: each is one more hook on the next map's Paddle Tree.
     /// The Camp is a rest stop: whatever you use up there comes back when you leave. What each player brings in and
     /// buys at the Camp is noted, and the van tops them back up to it on the way out (fire 1 of your 20 rockets at the
@@ -31,6 +35,11 @@ namespace DonkaPhiPisa.Junk
         private static readonly Dictionary<int, List<string>> Items = new Dictionary<int, List<string>>();
         private static readonly Dictionary<int, int> HealthByConnection = new Dictionary<int, int>();
         private static readonly List<string> Overflow = new List<string>();
+        // connections whose player died and wasn't revived: they arrive dead on the next map
+        private static readonly HashSet<int> DeadConnections = new HashSet<int>();
+        // a dead teammate's paddle while it rides along: "revive_paddle@<owner's connection id>" (matched back on arrival)
+        private const string CarriedPaddle = "revive_paddle@";
+        private const float OwnerWaitSeconds = 10f; // how long a carried paddle waits for its owner to show up on the new map
         private static int _spareHooks;
         // at the Camp: what each player should leave with at least (what they brought in and bought there)
         private static readonly Dictionary<int, Dictionary<string, int>> CampStock = new Dictionary<int, Dictionary<string, int>>();
@@ -82,6 +91,11 @@ namespace DonkaPhiPisa.Junk
             _leftScene = SceneManager.GetActiveScene();
             HealthByConnection.Clear();
             Items.Clear();
+            DeadConnections.Clear();
+            // whoever's dead (and not just a rejoined spectator) stays dead on the next map
+            foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
+                if (p != null && p.connectionToClient != null && p.isDead && !p.rejoinedSpectator)
+                    DeadConnections.Add(p.connectionToClient.connectionId);
             foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
             {
                 // the dead don't bring anything, except someone who rejoined to spectate (their things are theirs)
@@ -92,6 +106,14 @@ namespace DonkaPhiPisa.Junk
                 var holding = new Dictionary<string, int>();
                 foreach (InventorySlot slot in inventory.slots)
                 {
+                    // a dead teammate's paddle comes along, remembered by whose it is (not this map's player object)
+                    if (!slot.IsEmpty && RevivePaddleItem.IsRevivePaddle(slot.itemId))
+                    {
+                        PlayerHealth owner = RevivePaddleItem.OwnerOf(slot.itemId);
+                        if (owner != null && owner.isDead && owner.connectionToClient != null)
+                            ServerQueueItem(id, CarriedPaddle + owner.connectionToClient.connectionId);
+                        continue;
+                    }
                     if (slot.IsEmpty || !Carries(slot.itemId)) continue;
                     for (int n = 0; n < slot.count; n++) ServerQueueItem(id, slot.itemId);
                     holding.TryGetValue(slot.itemId, out int had);
@@ -123,6 +145,7 @@ namespace DonkaPhiPisa.Junk
             HealthByConnection.Clear();
             Overflow.Clear();
             CampStock.Clear();
+            DeadConnections.Clear();
             _spareHooks = 0;
             _leftScene = default;
         }
@@ -136,13 +159,18 @@ namespace DonkaPhiPisa.Junk
         private void Update()
         {
             if (!NetworkServer.active) return;
-            if (Items.Count == 0 && HealthByConnection.Count == 0 && Overflow.Count == 0 && _spareHooks == 0) return;
+            if (Items.Count == 0 && HealthByConnection.Count == 0 && Overflow.Count == 0 && _spareHooks == 0 && DeadConnections.Count == 0) return;
             if (SceneManager.GetActiveScene() == _leftScene) return; // still on the map we're leaving
-
             foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
             {
                 if (p == null || p.connectionToClient == null) continue;
                 int id = p.connectionToClient.connectionId;
+                // died on an earlier map and nobody's brought them back yet: still dead here
+                if (DeadConnections.Remove(id))
+                {
+                    p.ServerArriveDead();
+                    Debug.Log($"[CarryOver] Player {id} is still dead: spectating until someone hangs their paddle on a Paddle Tree.");
+                }
 
                 if (HealthByConnection.TryGetValue(id, out int hp))
                 {
@@ -154,9 +182,11 @@ namespace DonkaPhiPisa.Junk
                 {
                     PlayerInventory inventory = p.GetComponentInChildren<PlayerInventory>();
                     if (inventory == null || inventory.slots.Count == 0) continue; // not set up yet: next frame
+                    // carried paddles go back to being their owner's on this map; wait (a little) for the owners to show up
+                    if (!ResolvePaddles(bought, out List<string> resolved)) continue;
                     Items.Remove(id);
                     bool spilled = false;
-                    foreach (string itemId in bought)
+                    foreach (string itemId in resolved)
                     {
                         ItemData item = ItemDatabase.Get(itemId);
                         if (item == null) continue;
@@ -170,6 +200,7 @@ namespace DonkaPhiPisa.Junk
             // a connection that left takes its order with it
             CleanUp(Items);
             CleanUp(HealthByConnection);
+            DeadConnections.RemoveWhere(c => !NetworkServer.connections.ContainsKey(c));
 
             if (Overflow.Count > 0) TryDropOverflow();
 
@@ -178,6 +209,34 @@ namespace DonkaPhiPisa.Junk
                 PaddleTree.Current.ServerAddHooks(_spareHooks);
                 _spareHooks = 0;
             }
+        }
+
+        /// <summary>
+        /// Turns carried paddles ("revive_paddle@&lt;connection&gt;") back into their owner's paddle on this map. False while
+        /// an owner hasn't spawned yet (try again next frame), for up to <see cref="OwnerWaitSeconds"/>; after that, a
+        /// paddle whose owner left the game, or is somehow alive, is dropped from the list.
+        /// </summary>
+        private bool ResolvePaddles(List<string> items, out List<string> resolved)
+        {
+            resolved = new List<string>(items.Count);
+            bool waiting = Time.unscaledTime - _sceneLoadedAt < OwnerWaitSeconds;
+            foreach (string itemId in items)
+            {
+                if (!itemId.StartsWith(CarriedPaddle)) { resolved.Add(itemId); continue; }
+                if (!int.TryParse(itemId.Substring(CarriedPaddle.Length), out int ownerConnection)) continue;
+                PlayerHealth owner = null;
+                foreach (PlayerHealth h in PlayerHealth.ServerPlayers)
+                    if (h != null && h.connectionToClient != null && h.connectionToClient.connectionId == ownerConnection) { owner = h; break; }
+                // the owner's still on their way in (or not marked dead yet): wait for them
+                if (owner == null || !owner.isDead)
+                {
+                    if (waiting) return false;
+                    continue;
+                }
+                NetworkIdentity who = owner.GetComponentInParent<NetworkIdentity>();
+                if (who != null) resolved.Add(RevivePaddleItem.IdFor(who));
+            }
+            return true;
         }
 
         private static void CleanUp<T>(Dictionary<int, T> map)

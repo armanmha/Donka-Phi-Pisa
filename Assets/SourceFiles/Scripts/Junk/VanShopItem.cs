@@ -15,6 +15,13 @@ namespace DonkaPhiPisa.Junk
         private const float ConfirmSeconds = 4f;
 
         public ShopEntry entry;
+
+        /// <summary>A lost paddle slot: the dead teammate it's for (set by VanShopShelves).</summary>
+        public PlayerHealth forPlayer;
+
+        private string What => forPlayer != null ? $"{DonkaPhiPisa.Networking.PlayerRoster.NameOf(forPlayer.GetComponentInParent<NetworkIdentity>())}'s Paddle"
+            : entry.count > 1 ? $"{entry.name} (x{entry.count})" : entry.name;
+        private uint ForNetId => forPlayer != null && forPlayer.GetComponentInParent<NetworkIdentity>() is NetworkIdentity id && id != null ? id.netId : 0;
         private float _askedAt = -100f;
 
         private bool Asking => Time.unscaledTime - _askedAt < ConfirmSeconds;
@@ -25,7 +32,7 @@ namespace DonkaPhiPisa.Junk
         /// <summary>The E prompt: the price if the team can afford it, otherwise rep only, the swats on offer, or the swat confirmation.</summary>
         public string GetPrompt(PlayerInteractor player)
         {
-            string what = entry.count > 1 ? $"{entry.name} (x{entry.count})" : entry.name;
+            string what = What;
             if (entry.kind == ShopKind.Upgrade && FlashlightUpgrades.LocalHas) return $"{entry.name}: you've already got it";
             if (Affordable) return $"Buy {what}: {entry.price} rep (team has {TeamRep.Rep})";
             if (!entry.swats) return $"{what}: {entry.price} rep (team has {TeamRep.Rep}). Rep only";
@@ -84,7 +91,7 @@ namespace DonkaPhiPisa.Junk
         {
             if (Affordable)
             {
-                NetworkClient.Send(new ShopBuyMessage { itemId = entry.itemId, swats = false });
+                NetworkClient.Send(new ShopBuyMessage { itemId = entry.itemId, swats = false, forPlayer = ForNetId });
                 return;
             }
             if (!entry.swats) return; // rep only
@@ -96,7 +103,7 @@ namespace DonkaPhiPisa.Junk
                 return;
             }
             _askedAt = -100f;
-            NetworkClient.Send(new ShopBuyMessage { itemId = entry.itemId, swats = true });
+            NetworkClient.Send(new ShopBuyMessage { itemId = entry.itemId, swats = true, forPlayer = ForNetId });
         }
     }
 }

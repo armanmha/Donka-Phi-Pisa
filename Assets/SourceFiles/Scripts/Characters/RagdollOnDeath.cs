@@ -28,8 +28,9 @@ namespace DonkaPhiPisa.Characters
             if (!NetworkServer.active || _ragdoll == null || _health == null || !_ragdoll.isServer) return;
             bool down = _ragdoll.ServerIsRagdolledBy(RagdollSources.Death);
             // until released (0), and don't stand up where we fell: the revive puts us at the revive point
-            if (_health.isDead && !down) _ragdoll.ServerRagdoll(RagdollSources.Death, 0f, default, standWhereLanded: false);
-            else if (!_health.isDead && down) _ragdoll.ServerRelease(RagdollSources.Death);
+            // no ragdoll for someone who arrived dead (died on an earlier map): there's no body, just their empty seat
+            if (_health.isDead && !down && !_health.noBody) _ragdoll.ServerRagdoll(RagdollSources.Death, 0f, default, standWhereLanded: false);
+            else if ((!_health.isDead || _health.noBody) && down) _ragdoll.ServerRelease(RagdollSources.Death);
         }
     }
 }

@@ -35,6 +35,7 @@ namespace DonkaPhiPisa.Junk
     {
         Item,      // an item in your inventory
         Upgrade,   // a change to you that lasts the whole run (the better flashlight)
+        LostPaddle, // a dead teammate's paddle that nobody carried out (the Camp's shop only)
     }
 
     /// <summary>Something the brothers sell in the van (the Pledge Commissary). Design: "Van Shop Items".</summary>
@@ -47,9 +48,10 @@ namespace DonkaPhiPisa.Junk
         public readonly int stockPerRun;   // 0 = as many as you like; 1 = one for the whole team, all run
         public readonly bool swats;        // can be paid for in paddle swats when the team's short
         public readonly string looksLike;  // whose model goes on the shelf, if not its own (an upgrade has no item)
+        public readonly bool campOnly;     // only on the Camp van's shelves
 
         public ShopEntry(string itemId, string name, int price, string why, ShopKind kind = ShopKind.Item, int count = 1,
-            int stockPerRun = 0, bool swats = true, string looksLike = null)
+            int stockPerRun = 0, bool swats = true, string looksLike = null, bool campOnly = false)
         {
             this.itemId = itemId;
             this.name = name;
@@ -60,6 +62,7 @@ namespace DonkaPhiPisa.Junk
             this.stockPerRun = stockPerRun;
             this.swats = swats;
             this.looksLike = looksLike;
+            this.campOnly = campOnly;
         }
 
         /// <summary>Paddle swats it costs when the wallet can't cover it: cheap 1, mid-priced 2, expensive 3.</summary>
@@ -116,7 +119,8 @@ namespace DonkaPhiPisa.Junk
         };
 
         public const string BetterFlashlightId = "better_flashlight", FoundersPaddleId = "founders_paddle",
-            WalkieTalkieId = "walkie_talkie", PaddleTapeId = "paddle_tape", FireworkId = "firework";
+            WalkieTalkieId = "walkie_talkie", PaddleTapeId = "paddle_tape", FireworkId = "firework",
+            LostPaddleId = "lost_paddle";
 
         /// <summary>The first version of the van shop (Paolo's "Van Shop Items": 8 items to build and balance first).</summary>
         public static readonly ShopEntry[] Shop =
@@ -133,6 +137,8 @@ namespace DonkaPhiPisa.Junk
                 count: 20),
             new ShopEntry(FoundersPaddleId, "Founder's Paddle", 150, "Slam it down: every dead teammate rises, and everyone's fired up for 30 s",
                 stockPerRun: 1, swats: false),
+            new ShopEntry(LostPaddleId, "Lost Paddle", 40, "A dead teammate's paddle nobody carried out. Hang it on the Paddle Tree",
+                ShopKind.LostPaddle, looksLike: "revive_paddle", campOnly: true),
         };
 
         public static bool TryGet(string id, out JunkInfo info)
