@@ -483,7 +483,8 @@ namespace DonkaPhiPisa.Flashlight
             }
 
             // raise when switched on, lower when switched off
-            _raise = Mathf.MoveTowards(_raise, isOn ? 1f : 0f, Time.deltaTime / raiseTime);
+            // (and lowered while a frat brother hazes you, so you're not frozen holding it up; it comes back up after)
+            _raise = Mathf.MoveTowards(_raise, isOn && !BeingHazed ? 1f : 0f, Time.deltaTime / raiseTime);
             bool visible = _raise > 0f;
             bool justShown = visible && !_rig.gameObject.activeSelf;
             if (_rig.gameObject.activeSelf != visible) _rig.gameObject.SetActive(visible);

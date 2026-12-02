@@ -60,6 +60,9 @@ namespace DonkaPhiPisa.NPC
         /// <summary>Synced so other systems (and the NPC) know you're busy.</summary>
         [SyncVar] public HazeState state;
 
+        /// <summary>Synced: which minigame they're doing (HazingMinigames index), or -1. For the label others see over them.</summary>
+        [SyncVar] public sbyte minigame = -1;
+
         public Vector3 EyePosition => transform.position + Vector3.up * 1.5f;
 
         /// <summary>Server: how fast this player is moving (m/s), worked out from position. Used for hearing.</summary>
@@ -165,6 +168,7 @@ namespace DonkaPhiPisa.NPC
         public void ServerStartScare(FratBrotherNPC npc, float duration)
         {
             state = HazeState.Scared;
+            minigame = -1;
             _hazer = npc;
             ServerScared?.Invoke(this);
             TargetJumpScare(npc.netIdentity, duration);
@@ -175,6 +179,7 @@ namespace DonkaPhiPisa.NPC
         {
             if (_hazer == null) { ServerRelease(); return; }
             state = HazeState.Minigame;
+            minigame = (sbyte)index;
             TargetStartMinigame(_hazer.netIdentity, index);
         }
 
@@ -183,6 +188,7 @@ namespace DonkaPhiPisa.NPC
         public void ServerRelease()
         {
             state = HazeState.None;
+            minigame = -1;
             _hazer = null;
             FratBrotherDirector.ServerEncounterEnded(this); // their breather starts now
             TargetRelease();
@@ -493,10 +499,11 @@ namespace DonkaPhiPisa.NPC
             return _sting;
         }
 
-        // the white flash at the start of the jump scare (off with Reduce Flashing)
+        // the white flash at the start of the jump scare (off with Reduce Flashing); over other players, the hazing label
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
+            if (!isLocalPlayer) { DrawHazedLabel(); return; }
             if (!isLocalPlayer || _flash <= 0.001f) return;
             if (DonkaPhiPisa.UI.GameSettings.ReduceFlashing) return; // no white flash for photosensitive players
             if (_white == null)
@@ -509,6 +516,71 @@ namespace DonkaPhiPisa.NPC
             GUI.color = new Color(1f, 0.85f, 0.85f, _flash * 0.8f);
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _white);
             GUI.color = old;
+        }
+
+        // ---------------- the label other players see ----------------
+
+        [Header("Label over a hazed player (what others see)")]
+        [Tooltip("Show the label to players within this many metres who can see the victim.")]
+        public float labelRange = 30f;
+
+        private float _labelAlpha, _nextSightCheck;
+        private bool _inSight;
+        private Transform _labelHead;
+
+        /// <summary>
+        /// Other players: a small board over a hazed player's head, "HAZED" and what he's making them do ("ROCK PAPER
+        /// SCISSORS"), so the frozen pledge makes sense. Only when you're close and can see them; smaller further off.
+        /// </summary>
+        private void DrawHazedLabel()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            bool hazed = state != HazeState.None && IsAlive;
+            Camera cam = Camera.main;
+            Vector3 head = LabelPoint();
+            float distance = cam != null ? Vector3.Distance(cam.transform.position, head) : float.MaxValue;
+
+            // line of sight, checked a few times a second (not through walls)
+            if (hazed && cam != null && Time.unscaledTime >= _nextSightCheck)
+            {
+                _nextSightCheck = Time.unscaledTime + 0.25f;
+                _inSight = distance <= labelRange && NPCVision.Clear(cam.transform.position, head);
+            }
+            bool show = hazed && cam != null && _inSight;
+            _labelAlpha = Mathf.MoveTowards(_labelAlpha, show ? 1f : 0f, Time.unscaledDeltaTime / (show ? 0.2f : 0.35f));
+            if (_labelAlpha <= 0.01f || cam == null) return;
+
+            Vector3 p = cam.WorldToScreenPoint(head);
+            if (p.z <= 0.1f) return; // behind you
+
+            string what = state == HazeState.Minigame ? HazingMinigames.Name(minigame) : null;
+            float near = Mathf.Lerp(1f, 0.6f, Mathf.InverseLerp(3f, labelRange, distance)); // smaller further off
+            float s = DonkaPhiPisa.UI.HudTheme.Scale * near;
+            GUIStyle top = DonkaPhiPisa.UI.HudTheme.Heading(Mathf.Round(30f * near)); // (font sizes are scaled to the screen already)
+            GUIStyle sub = DonkaPhiPisa.UI.HudTheme.Body(Mathf.Round(20f * near));
+            float width = Mathf.Max(DonkaPhiPisa.UI.HudTheme.Width("HAZED", top), what != null ? DonkaPhiPisa.UI.HudTheme.Width(what, sub) : 0f) + 28f * s;
+            float height = (what != null ? 66f : 42f) * s;
+            var board = new Rect(p.x - width / 2f, Screen.height - p.y - height, width, height);
+
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, _labelAlpha);
+            DonkaPhiPisa.UI.HudTheme.Wood(board, new Color(0.75f, 0.62f, 0.5f, 0.92f));
+            DonkaPhiPisa.UI.HudTheme.Border(board, DonkaPhiPisa.UI.HudTheme.Outline, Mathf.Max(1.5f, 2f * s));
+            DonkaPhiPisa.UI.HudTheme.Text(new Rect(board.x, board.y + 2f * s, board.width, 40f * s), "HAZED", top, DonkaPhiPisa.UI.HudTheme.Red);
+            if (what != null)
+                DonkaPhiPisa.UI.HudTheme.Text(new Rect(board.x, board.y + 36f * s, board.width, 26f * s), what, sub, DonkaPhiPisa.UI.HudTheme.White);
+            GUI.color = old;
+        }
+
+        /// <summary>Just above their head (the model's head bone, so it fits every model and crouching), else 2 m up.</summary>
+        private Vector3 LabelPoint()
+        {
+            if (_labelHead == null || !_labelHead.gameObject.activeInHierarchy)
+            {
+                Animator animator = GetComponent<Animator>();
+                _labelHead = animator != null && animator.isHuman && animator.avatar != null ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            }
+            return _labelHead != null ? _labelHead.position + Vector3.up * 0.45f : transform.position + Vector3.up * 2.1f;
         }
 
         private void OnDestroy()

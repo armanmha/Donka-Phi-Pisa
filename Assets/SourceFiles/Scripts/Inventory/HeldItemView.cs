@@ -163,10 +163,23 @@ namespace DonkaPhiPisa.Inventory
         private static void FlashlightHandIKSolve(Transform upper, Transform lower, Transform hand, Vector3 wrist, Vector3 hint) =>
             DonkaPhiPisa.Flashlight.FlashlightHandIK.SolveArm(upper, lower, hand, wrist, hint);
 
+        private DonkaPhiPisa.NPC.PlayerHazing _hazing;
+
+        /// <summary>In a frat brother's jump scare or minigame.</summary>
+        private bool Hazed
+        {
+            get
+            {
+                if (_hazing == null && _inventory != null) _hazing = _inventory.GetComponentInParent<Mirror.NetworkIdentity>()?.GetComponentInChildren<DonkaPhiPisa.NPC.PlayerHazing>();
+                return _hazing != null && _hazing.state != DonkaPhiPisa.NPC.HazeState.None;
+            }
+        }
+
         /// <summary>The id of what should be in their hands now, or null.</summary>
         private string WantShown()
         {
             if (_health != null && _health.isDead) return null;
+            if (Hazed) return null; // a frat brother has them: hands down until he lets go
             ItemData item = _inventory.SelectedItem;
             if (item == null || item.worldPrefab == null) return null;
             if (_flashlight != null && item.itemId == _flashlight.flashlightItemId) return null; // its own rig shows it
