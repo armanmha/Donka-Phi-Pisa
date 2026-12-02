@@ -93,13 +93,15 @@ namespace DonkaPhiPisa.Donkey
                     Arm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 1f, rest, forward, right);
             }
 
-            // 6. the rider's own first-person camera height (from the spine, so it doesn't depend on the rider's size)
+            // 6. the rider's own first-person camera: carried steadily by the donkey (see RidableDonkey.RiderEyePoint),
+            // not by the body, which rides the gait's bounce (it's hidden from its own camera anyway, and looks right
+            // to everyone else). The camera target goes back to its usual place once they walk again.
+            float eyeHeight = spine.y + donkey.eyesAboveSpine; // (for the log below; others' riders have no camera here)
             if (_rider.isLocalPlayer && _controller != null && _controller.CinemachineCameraTarget != null)
             {
-                Transform eyes = _controller.CinemachineCameraTarget.transform;
-                Vector3 p = eyes.localPosition;
-                p.y = spine.y + donkey.eyesAboveSpine - _body.position.y;
-                eyes.localPosition = p;
+                Vector3 eyes = donkey.RiderEyePoint();
+                _controller.CinemachineCameraTarget.transform.position = eyes;
+                eyeHeight = eyes.y;
             }
 
             if (!_logged)
@@ -108,7 +110,7 @@ namespace DonkaPhiPisa.Donkey
                 Debug.Log($"[Donkey] Rider on: top of the back {back.y - donkey.transform.position.y:0.00} m up, " +
                           $"rider's thighs {_legRadius.x * 2f:0.00} m thick (shins {_legRadius.y * 2f:0.00}), " +
                           $"hip joints {hipJoints - donkey.transform.position.y:0.00} m up, " +
-                          $"camera {spine.y + donkey.eyesAboveSpine - donkey.transform.position.y:0.00} m up.");
+                          $"camera {eyeHeight - donkey.transform.position.y:0.00} m up.");
             }
             return true;
         }

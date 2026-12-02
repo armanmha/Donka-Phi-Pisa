@@ -192,6 +192,13 @@ MonoBehaviour:
   fleeDistance: {x: 15, y: 25}
   fleeSpeed: 4.5
   braySound: {fileID: 8300000, guid: 51300b9a56885f844b811bcbf23df690, type: 3}
+  walkSteps: {fileID: 8300000, guid: 5ad2987631c84da68712fbb3cc077672, type: 3}
+  runSteps: {fileID: 8300000, guid: bdd17e052dea4016af9bc9af27194405, type: 3}
+  walkStepVolume: 0.55
+  runStepVolume: 0.8
+  hoofNearDistance: 3
+  hoofFarDistance: 30
+  cameraGaitBob: 0.2
   brayVolume: 0.9
   brayEvery: {x: 60, y: 140}
   brayNearDistance: 6
