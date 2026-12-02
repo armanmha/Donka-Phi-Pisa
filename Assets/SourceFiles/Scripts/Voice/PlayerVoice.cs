@@ -31,6 +31,32 @@ namespace DonkaPhiPisa.Voice
 
         private const string PrefPushToTalk = "voice.pushToTalk";
         private const string PrefMic = "voice.microphone";
+        private const string PrefAllowMimic = "voice.allowMimic";
+
+        /// <summary>
+        /// Settings > "Let monsters use my voice": whether the Were-Donkey may say back things you said loudly
+        /// (VoiceMemory, MimicSpeaker). On unless you turn it off. Saved on this computer and told to the host.
+        /// </summary>
+        public static bool AllowMimic
+        {
+            get => PlayerPrefs.GetInt(PrefAllowMimic, 1) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(PrefAllowMimic, value ? 1 : 0);
+                PlayerPrefs.Save();
+                if (Local != null) Local.CmdSetAllowMimic(value);
+            }
+        }
+
+        /// <summary>Server: this player is fine with monsters using their voice (their Settings choice).</summary>
+        [SyncVar] public bool allowMimic = true;
+
+        [Command]
+        private void CmdSetAllowMimic(bool allowed)
+        {
+            allowMimic = allowed;
+            if (!allowed && connectionToClient != null) VoiceMemory.ServerForget(connectionToClient.connectionId);
+        }
 
         /// <summary>Saved microphone name ("" = automatic).</summary>
         public static string ChosenMicrophone
@@ -178,20 +204,62 @@ namespace DonkaPhiPisa.Voice
         // =====================================================================
 
         public override void OnStartServer() => ServerVoices.Add(this);
-        public override void OnStopServer() => ServerVoices.Remove(this);
+        public override void OnStopServer()
+        {
+            ServerVoices.Remove(this);
+            if (!NetworkServer.active && ServerVoices.Count == 0) VoiceMemory.ServerClear(); // hosting stopped: forget every voice
+        }
 
         public override void OnStartLocalPlayer()
         {
             // keep capturing/playing voice even if this window loses focus (otherwise Unity throttles or pauses)
             Application.runInBackground = true;
             Local = this;
+            CmdSetAllowMimic(AllowMimic); // tell the host whether monsters may use my voice
             StartMicrophone();
             // push-to-talk is remembered per computer, so make it obvious when it's on
             if (PushToTalk) Toast($"Push-to-talk is ON (hold {Keybinds.KeyName(GameAction.PushToTalk)} to talk). Press N for open mic.", 6f);
         }
 
+        private void Start()
+        {
+            // the debug menu (` key): your mic, live, and whether the Were-Donkey is saving it; on the host, how much it has
+            if (isLocalPlayer)
+            {
+                DebugOptions.AddInfo(this, "Voice Mimic", MicMeterReadout);
+                DebugOptions.AddInfo(this, "Voice Mimic", MimicStatusReadout);
+            }
+            else if (isServer) DebugOptions.AddInfo(this, "Voice Mimic", () =>
+                connectionToClient == null ? "" :
+                $"{name}: {VoiceMemory.ServerCount(connectionToClient.connectionId)} line(s) saved{(allowMimic ? "" : " (opted out)")}");
+        }
+
+        /// <summary>"Mic [|||||||.......]": how loud your mic is right now, so you can see it react.</summary>
+        private string MicMeterReadout()
+        {
+            if (_micFailed) return "Mic: none found (Settings > Microphone)";
+            const int cells = 20;
+            // -60 dB (a whisper on a quiet mic) .. -10 dB (yelling), so even quiet mics move it
+            float db = 20f * Mathf.Log10(Mathf.Max(_lastLevel, 1e-5f));
+            int lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(-60f, -10f, db) * cells), 0, cells);
+            if (_lastLevel >= _effectiveThreshold) lit = Mathf.Max(lit, 1);
+            return $"Mic  [{new string('|', lit)}{new string('.', cells - lit)}]  {(IsTransmitting ? "talking" : "quiet")}";
+        }
+
+        private string MimicStatusReadout()
+        {
+            string kept = isServer && connectionToClient != null ? $"{VoiceMemory.ServerCount(connectionToClient.connectionId)} of your lines saved" : "";
+            string state;
+            if (!AllowMimic) state = "Off (Settings: Let monsters use my voice)";
+            else if (PushToTalk && !IsTransmitting) state = $"Push-to-talk: hold {Keybinds.KeyName(GameAction.PushToTalk)} to talk";
+            else if (IsTransmitting) state = "Saving what you say";
+            else state = "Talk to save a line";
+            return kept.Length > 0 ? $"{state}  -  {kept}" : state;
+        }
+
         private void OnDestroy()
         {
+            DebugOptions.RemoveInfo(this);
             if (Local == this) Local = null;
             if (_micClip != null) Microphone.End(_device);
         }
@@ -551,6 +619,8 @@ namespace DonkaPhiPisa.Voice
 
             _serverLastVoice = Time.time;
             ServerLoudness = Mathf.Max(ServerLoudness, loudness / 255f);
+            // the loud bits are remembered for the Were-Donkey to say back (unless they've said no)
+            if (connectionToClient != null) VoiceMemory.ServerHeard(connectionToClient.connectionId, data, loudness, allowMimic);
 
             // only send it to people close enough to hear it
             float range = hearingRange + 5f;
