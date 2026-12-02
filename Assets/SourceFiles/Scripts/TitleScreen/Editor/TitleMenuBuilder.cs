@@ -24,7 +24,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
     ///   Main      Play, Settings (opens the team's Settings board), Credits, Quit
     ///   Play      Host Online, Host on Wi-Fi, Browse Lobbies, Join by IP, Back
     ///   Join IP   IP Address [text box], Join, Back
-    ///   Credits   text, Back
+    ///   Credits   rolls the credits (RunEnding), then back to Main
     ///   plus the logo, and ● REC / timestamp in the corners.
     ///
     /// Running it again replaces the old "Title Menu Canvas", so retune the numbers below and rebuild.
@@ -193,12 +193,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             };
             LinkVertically(joinItems);
 
-            // Credits
-            var creditsText = Text(credits, "Credits Text", ListX, Row(0) - 20f, 1000f, 330f, _vcr, 28f, Bone, TextAlignmentOptions.TopLeft);
-            creditsText.rectTransform.pivot = new Vector2(0f, 1f);
-            creditsText.text =
-                "Donka Phi Pisa  -  CS 180, Team Friendslop\n\n" +
-                "(RunEnding fills this in and rolls the full credits when the page opens.)";
+            // Credits: no text of its own; opening it rolls the full credits (RunEnding), then goes back to Main
             LinkVertically(new List<Selectable> { BackButton(credits, menu) });
 
             BuildSettings(menu, actions, settings, audio, voice, controls, keys, video, access);
