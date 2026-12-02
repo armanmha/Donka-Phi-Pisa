@@ -73,6 +73,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private static string ZoneName(RoomBrother r) => $"Frat brother {(r.minigame == PushUps ? "push-ups" : "rock paper scissors")} ({r.room})";
         private const string OldTrigger = "Frat brother push-ups (laundry + pantry)"; // an earlier version
 
+        /// <summary>Finds the FratHouse in the open scene and runs <see cref="UseScriptedBrother"/> on its Tutorial object (or the house itself).</summary>
         [MenuItem("Tools/Donka Phi Pisa/Frat House/Scripted Frat Brother (Open Scene)", priority = 10)]
         public static void ApplyToOpenScene()
         {
@@ -130,6 +131,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             foreach (RoomBrother r in Rooms) AddRoomBrother(tutorial, prefab, r);
         }
 
+        /// <summary>
+        /// Places one room brother: the brother where he waits, his corner to walk to afterwards, and a trigger zone that
+        /// starts his minigame the first time each pledge walks in.
+        /// </summary>
         private static void AddRoomBrother(Transform tutorial, GameObject prefab, RoomBrother r)
         {
             // he's already in the room and goes for you from where he stands, then to the corner
@@ -164,6 +169,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             trigger.brother = npc;
         }
 
+        /// <summary>Deletes every child of <paramref name="parent"/> with that name (undoable).</summary>
         private static void RemoveChild(Transform parent, string name)
         {
             Transform old = parent.Find(name);

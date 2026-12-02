@@ -15,6 +15,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
         private const string MaterialsFolder = "Assets/SourceFiles/Materials/Flashlight";
         private static readonly Color Blue = new Color(0.35f, 0.8f, 1f);
 
+        /// <summary>When the editor loads (not playing or compiling), builds the prefab if it doesn't exist yet.</summary>
         [InitializeOnLoadMethod]
         private static void BuildIfMissing()
         {
@@ -25,6 +26,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
             };
         }
 
+        /// <summary>Builds (or rebuilds) the forest recharge station prefab out of primitives, with RechargeStation and RechargeBeacon on it.</summary>
         [MenuItem("Tools/Donka Phi Pisa/Flashlight/4. Build Forest Recharge Station", priority = 23)]
         public static void Build()
         {
@@ -56,6 +58,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
             Debug.Log($"[Flashlight] Built the forest recharge station ({PrefabPath}). The forest maps put 3 out each match.");
         }
 
+        /// <summary>Adds one primitive piece under the station; its collider is removed unless <paramref name="keepCollider"/>.</summary>
         private static void Part(GameObject root, PrimitiveType shape, string name, Vector3 at, Vector3 size, Material mat, bool keepCollider = false)
         {
             GameObject go = GameObject.CreatePrimitive(shape);
@@ -67,6 +70,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
             if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
+        /// <summary>A URP Lit material (glowing if <paramref name="emission"/> &gt; 0), loaded if it exists, otherwise made. Null without URP.</summary>
         private static Material Mat(string name, Color colour, float emission, float smooth = 0.2f, float metallic = 0f)
         {
             EnsureFolder(MaterialsFolder);

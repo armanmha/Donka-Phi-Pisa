@@ -34,6 +34,8 @@ namespace DonkaPhiPisa.Props
         private float _connectedAt = -1f, _wokeAt = -1f;
         private static Texture2D _lidTop, _lidBottom;
 
+        /// <summary>Makes the one Van Wake Up object (kept across scenes) at start-up and tells the screen fader to stay black
+        /// while it waits.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
@@ -49,6 +51,8 @@ namespace DonkaPhiPisa.Props
 
         private void OnDestroy() => SceneManager.sceneLoaded -= OnSceneLoaded;
 
+        /// <summary>A new map: works out if the van drops the team off here (the Camp, or any ExitPoints) and starts asleep
+        /// again.</summary>
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (mode != LoadSceneMode.Single) return;
@@ -77,6 +81,7 @@ namespace DonkaPhiPisa.Props
             return !Ready();
         }
 
+        /// <summary>True once you've been sat in the van, it's been too long to keep waiting, or the drop-off is already over.</summary>
         private bool Ready()
         {
             if (Seated) return true;
@@ -86,6 +91,7 @@ namespace DonkaPhiPisa.Props
             return van != null && van.phase != PledgeVan.Phase.DropOff;
         }
 
+        /// <summary>The moment it's ready: wakes you up, lifts the black and runs everything that was waiting for it.</summary>
         private void Update()
         {
             if (!_vanMap || _wokeAt >= 0f || !NetworkClient.active) return;
@@ -98,6 +104,7 @@ namespace DonkaPhiPisa.Props
             foreach (Action a in run) a();
         }
 
+        /// <summary>The waking up: eyelids that crack open, blink and open, over a darkened screen that clears.</summary>
         private void OnGUI()
         {
             if (_wokeAt < 0f) return;

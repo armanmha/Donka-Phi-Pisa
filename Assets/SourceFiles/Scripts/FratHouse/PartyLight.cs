@@ -67,6 +67,10 @@ namespace DonkaPhiPisa.FratHouse
             _block = new MaterialPropertyBlock();
         }
 
+        /// <summary>
+        /// Every frame: sets the light's color and beat pulse (from the song if the DJ music is playing, otherwise the shared Bpm clock),
+        /// tints the glowing renderers to match, and spins/sweeps the light if it moves.
+        /// </summary>
         private void Update()
         {
             float t = Time.time;
@@ -114,6 +118,7 @@ namespace DonkaPhiPisa.FratHouse
             }
         }
 
+        /// <summary>The light's color now: this beat's palette color if there's a palette, else the rainbow (or its own color).</summary>
         private Color CurrentColor(float t, float beat)
         {
             if (palette != null && palette.Length > 0)

@@ -55,6 +55,7 @@ namespace DonkaPhiPisa.Levels
 
         // ---------------- server: is everyone here? ----------------
 
+        /// <summary>Server: counts the living players inside the zone (synced for the HUD) and starts leaving once they all are.</summary>
         private void Update()
         {
             if (!isServer || _leaving) return;
@@ -77,6 +78,7 @@ namespace DonkaPhiPisa.Levels
             }
         }
 
+        /// <summary>Server: fades everyone to black, saves what the team carries over, then loads the next scene.</summary>
         [Server]
         private IEnumerator ServerLeave()
         {
@@ -115,6 +117,7 @@ namespace DonkaPhiPisa.Levels
 
         // ---------------- HUD (every player's own screen) ----------------
 
+        /// <summary>Shows "Waiting for teammates (2/4)" to a living player standing in the zone while others are still missing.</summary>
         private void OnGUI()
         {
             if (PauseMenu.IsOpen || _leaving || _needed <= 1) return; // nothing to wait for when you're alone

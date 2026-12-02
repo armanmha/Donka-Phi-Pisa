@@ -23,6 +23,7 @@ namespace DonkaPhiPisa.NPC
             return stars;
         }
 
+        /// <summary>Makes the ring of four little gold stars above the head (hidden), the first time they're needed.</summary>
         private void Build()
         {
             _ring = new GameObject("Dazed Stars").transform;
@@ -49,6 +50,7 @@ namespace DonkaPhiPisa.NPC
             _ring.gameObject.SetActive(false);
         }
 
+        /// <summary>Grows or shrinks the stars as <see cref="show"/> changes, and spins and bobs them while they're up.</summary>
         private void LateUpdate()
         {
             _fade = Mathf.MoveTowards(_fade, show ? 1f : 0f, Time.deltaTime * 4f);

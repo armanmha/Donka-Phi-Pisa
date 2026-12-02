@@ -26,6 +26,7 @@ namespace DonkaPhiPisa.Levels
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Apply(scene);
 
+        /// <summary>Unless enabled: hides the "Exit Bridge" planks in <paramref name="scene"/> and turns off its exit zone.</summary>
         private static void Apply(Scene scene)
         {
             if (Enabled || !scene.IsValid() || !scene.isLoaded) return;
@@ -43,6 +44,7 @@ namespace DonkaPhiPisa.Levels
             }
         }
 
+        /// <summary>The first object named <paramref name="name"/> at or anywhere under <paramref name="t"/> (null if none).</summary>
         private static Transform FindDeep(Transform t, string name)
         {
             if (t.name == name) return t;

@@ -25,6 +25,7 @@ namespace DonkaPhiPisa.Junk
         private static AudioClip _whistle, _bang;
         private static Material _sparkMaterial;
 
+        /// <summary>Server: lights the fuse once (every game hears it fizz) and starts the countdown to the bang.</summary>
         [Server]
         public void ServerOnThrown(GameObject thrower)
         {
@@ -35,6 +36,7 @@ namespace DonkaPhiPisa.Junk
             StartCoroutine(ServerGoOff());
         }
 
+        /// <summary>Server: after the fuse, makes the loud noise monsters come to, shows the burst everywhere, and removes the firework.</summary>
         [Server]
         private IEnumerator ServerGoOff()
         {
@@ -46,6 +48,7 @@ namespace DonkaPhiPisa.Junk
             NetworkServer.Destroy(gameObject); // used up
         }
 
+        /// <summary>Every game: plays the fuse fizz and shriek from the firework itself, so it follows it.</summary>
         [ClientRpc]
         private void RpcFuse()
         {
@@ -89,6 +92,7 @@ namespace DonkaPhiPisa.Junk
             return go;
         }
 
+        /// <summary>A one-off spray of coloured sparks in three bursts, using the altar's smoke material (none if it can't be loaded).</summary>
         private static void Sparks(Transform at)
         {
             Material mat = Resources.Load<Material>(DonkaPhiPisa.Objectives.OldPaddle.StoneAltar.SmokeMaterialResource);
@@ -192,6 +196,7 @@ namespace DonkaPhiPisa.Junk
             _light.shadows = LightShadows.None;
         }
 
+        /// <summary>Flashes through the colours every 0.35 s, fading out over about 3 s (dimmer with Reduce Flashing on).</summary>
         private void Update()
         {
             float t = Time.time - _born;

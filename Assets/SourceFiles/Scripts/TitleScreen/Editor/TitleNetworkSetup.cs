@@ -25,6 +25,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const string TitlePath = "Assets/Scenes/TitleScreen.unity";
         private const string GamePath = "Assets/Scenes/FratHouse_Tutorial.unity";
 
+        /// <summary>
+        /// Opens the game scene alongside the title screen, copies its NetworkManager object's components across, fixes the
+        /// scene links, then closes it again. Needs the TitleScreen scene open, out of Play mode.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Title Screen/Set Up Networking", priority = 41)]
         public static void SetUp()
         {

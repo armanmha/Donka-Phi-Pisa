@@ -58,6 +58,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             if (SetUp()) AddToOpenScene();
         }
 
+        /// <summary>
+        /// Menu: builds (or refreshes) the four pieces' meshes, items and prefabs and registers them. False if the picture or the revive
+        /// paddle's material is missing.
+        /// </summary>
         [MenuItem(Menu + "Set Up Paddle Pieces (no scene changes)", priority = 1)]
         public static bool SetUp()
         {
@@ -106,6 +110,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             public int Width, Height;
             private Color32[] _pixels;
 
+            /// <summary>
+            /// Reads the PNG's pixels straight from the file (no import settings needed). Null if it's missing or unreadable.
+            /// </summary>
             public static Picture Load(string path)
             {
                 if (!File.Exists(path)) return null;
@@ -152,6 +159,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             public Vector2 Centre; // in pixels
             public Vector2 Size;   // in pixels
 
+            /// <summary>
+            /// Traces one piece row by row: the picture's own outline, cut off by the jagged break lines it shares with its
+            /// neighbours, remembering which edges are breaks (raw wood). Also works out its centre and size.
+            /// </summary>
             public static PieceShape Build(PaddlePiece.Part part, Picture picture)
             {
                 var shape = new PieceShape();
@@ -243,6 +254,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
                 return centre + depth * Mathf.Lerp(a, b, t - k);
             }
 
+            /// <summary>The height of tooth k: up and down in turn, each a repeatable random depth.</summary>
             private static float Peak(int k, int seed)
             {
                 float sign = (k & 1) == 0 ? 1f : -1f;
@@ -258,6 +270,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // dark spot on the picture), break edges (sub-mesh 1, raw wood)
         // =====================================================================
 
+        /// <summary>
+        /// Builds the piece's mesh and saves it as an asset, updating the existing one in place so prefabs keep their link.
+        /// </summary>
         private static Mesh SaveMesh(PaddlePiece.Part part, PieceShape shape, Picture picture)
         {
             Mesh mesh = BuildMesh(part, shape, picture);
@@ -276,6 +291,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return mesh;
         }
 
+        /// <summary>
+        /// The slab: picture on the front and back, outer edges in the paddle's dark outline colour, break edges as a second sub-mesh (raw
+        /// wood).
+        /// </summary>
         private static Mesh BuildMesh(PaddlePiece.Part part, PieceShape shape, Picture picture)
         {
             var verts = new List<Vector3>();
@@ -366,6 +385,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // Item + world prefab
         // =====================================================================
 
+        /// <summary>The piece's item asset in Resources/Items (made if missing), with its id, name and description filled in.</summary>
         private static ItemData GetOrCreateItem(PaddlePiece.Part part)
         {
             string name = PaddlePiece.DisplayNames[(int)part];
@@ -388,6 +408,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return item;
         }
 
+        /// <summary>
+        /// The piece's dropped prefab: the slab model, a solid collider and a bigger grab trigger, a faint glow, the WorldItem,
+        /// and the PaddlePiece with where it sits on the assembled paddle. Keeps an existing prefab's other settings.
+        /// </summary>
         private static GameObject BuildWorldPrefab(PaddlePiece.Part part, ItemData item, Mesh mesh, PieceShape shape,
             Material paddleMat, Material rawWood)
         {
@@ -457,6 +481,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);
         }
 
+        /// <summary>The light raw-wood material for the break edges (made once).</summary>
         private static Material GetOrCreateRawWoodMaterial()
         {
             EnsureFolder(MaterialsFolder);
@@ -470,6 +495,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return mat;
         }
 
+        /// <summary>Adds the prefabs to the open scene's NetworkManager spawn list, if there is one and they aren't on it yet.</summary>
         private static void RegisterWithNetworkManager(List<GameObject> prefabs)
         {
             NetworkManager manager = Object.FindFirstObjectByType<NetworkManager>();
@@ -491,6 +517,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // Preview: drop all four in front of the spawn point
         // =====================================================================
 
+        /// <summary>
+        /// Menu: drops all four pieces in a row, lying flat, in front of the spawn point (or the scene view's pivot) to look at.
+        /// </summary>
         [MenuItem(Menu + "Add All 4 Pieces To Open Scene (preview)", priority = 20)]
         public static void AddToOpenScene()
         {
@@ -532,6 +561,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // Testing in Play mode (as the host)
         // =====================================================================
 
+        /// <summary>
+        /// Play mode, host only: adds the paddle objective to this map if it didn't roll, and spawns the pieces (for testing).
+        /// </summary>
         [MenuItem(Menu + "Play Mode: Force Broken Paddle Pieces + Respawn", priority = 40)]
         public static void ForceObjective()
         {

@@ -129,6 +129,10 @@ namespace DonkaPhiPisa.Flashlight
             _controller = GetComponent<FirstPersonController>();
         }
 
+        /// <summary>
+        /// Every game, after the Animator: as the flashlight comes up, eases the right arm into the hold beside the head,
+        /// puts the flashlight in the fist, closes the fingers round it and (on other players) moves the beam there.
+        /// </summary>
         private void LateUpdate()
         {
             Transform rig = _flashlight.HeldRig;
@@ -210,6 +214,10 @@ namespace DonkaPhiPisa.Flashlight
 
         private Transform Bone(HumanBodyBones bone) => _animator.isHuman ? _animator.GetBoneTransform(bone) : null;
 
+        /// <summary>
+        /// Copies PlayerFlashlight's model into a hand-held one (no colliders, shadow-only on your own player). On other
+        /// players it also hides the first-person one at the eyes and takes over its beam.
+        /// </summary>
         private void CreateHeldFlashlight(Transform rig)
         {
             // copy the model PlayerFlashlight built (its first child that isn't the beam)
@@ -341,6 +349,7 @@ namespace DonkaPhiPisa.Flashlight
                 _gripJoints[i].localRotation = Quaternion.Slerp(_animatedLocal[i], _gripLocal[i], weight);
         }
 
+        /// <summary>Curls each finger round the handle towards the palm, and the thumb round the other way to hook over it.</summary>
         private void SolveGrip(Vector3 handleCentre, Vector3 handleAxis, Vector3 palmWorld, Vector3 knucklesWorld)
         {
             float touch = handleRadius + fingerThickness;

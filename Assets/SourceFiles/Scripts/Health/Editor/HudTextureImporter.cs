@@ -17,6 +17,7 @@ namespace DonkaPhiPisa.Health.EditorTools
             Apply((TextureImporter)assetImporter);
         }
 
+        /// <summary>Sets the HUD import settings on one texture (doesn't reimport it).</summary>
         private static void Apply(TextureImporter importer)
         {
             importer.textureType = TextureImporterType.GUI;

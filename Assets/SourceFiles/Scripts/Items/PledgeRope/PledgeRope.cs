@@ -269,6 +269,7 @@ namespace DonkaPhiPisa.Items
         // Drawing (every game)
         // =====================================================================
 
+        /// <summary>Sets up the LineRenderer that draws the rope; without a rope material it makes a plain lit one in the fallback colour.</summary>
         private void Start()
         {
             if (!TryGetComponent(out _line)) _line = gameObject.AddComponent<LineRenderer>();
@@ -292,6 +293,10 @@ namespace DonkaPhiPisa.Items
             }
         }
 
+        /// <summary>
+        /// Every game, every frame: draws the rope. A hanging rope swings and flops as a chain; a tied one wraps round
+        /// corners, sags with its slack and lies on whatever is under it.
+        /// </summary>
         private void LateUpdate()
         {
             if (_line == null || (!hanging && endA == null)) { if (_line != null) _line.enabled = false; return; }
@@ -367,6 +372,10 @@ namespace DonkaPhiPisa.Items
         // Server
         // =====================================================================
 
+        /// <summary>
+        /// Server only: unties the rope when an end disappears or is yanked impossibly far, hauls it in or lets it back out,
+        /// pulls a loose object on the end toward the player, and makes a taut rope creak for NPCs to hear.
+        /// </summary>
         private void FixedUpdate()
         {
             if (!isServer) return;
@@ -965,6 +974,10 @@ namespace DonkaPhiPisa.Items
             return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.zero;
         }
 
+        /// <summary>
+        /// The swing of a hanging rope: a pendulum from the edge that the climber hangs on, bouncing off walls (and
+        /// remembering how hard for <see cref="TakeSlam"/>). If someone else is climbing, it just follows their hands.
+        /// </summary>
         private void SimulateHang(float dt)
         {
             Vector3 pivot = HangPivot;
@@ -1043,6 +1056,7 @@ namespace DonkaPhiPisa.Items
         private Vector3[] _chain, _chainPrev;
         private bool _chainInit;
 
+        /// <summary>Draws a hanging rope: straight from where it's tied over the edge bends, then the floppy chain hanging down.</summary>
         private void DrawHanging()
         {
             _draw.Clear();
@@ -1062,6 +1076,7 @@ namespace DonkaPhiPisa.Items
         private float _chainClock;
         private const float ChainStep = 1f / 60f;
 
+        /// <summary>Lays out the chain when the rope first catches (or its link count changes), then runs it in fixed 1/60 s ticks.</summary>
         private void StepChain(float dt)
         {
             Vector3 pivot = HangPivot;
@@ -1092,6 +1107,10 @@ namespace DonkaPhiPisa.Items
 
         private bool _chainHeld;
 
+        /// <summary>
+        /// One step of the hanging chain (looks only): hangs from the edge or the climber's hands, falls with a little drag,
+        /// keeps its links the same length, rests against walls and lies on the floor.
+        /// </summary>
         private void ChainTick(Vector3 pivot, int links)
         {
             // what the free part hangs from: the edge, or the climber's hands (the rope between the edge and their hands
@@ -1264,6 +1283,7 @@ namespace DonkaPhiPisa.Items
             return found;
         }
 
+        /// <summary>Where two line segments come closest: <paramref name="s"/> along p1-q1 and <paramref name="t"/> along p2-q2 (0 to 1).</summary>
         private static void ClosestBetweenSegments(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2, out float s, out float t)
         {
             Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
@@ -1301,6 +1321,9 @@ namespace DonkaPhiPisa.Items
             if (item != null) Add(manager, item.worldPrefab);
         }
 
+        /// <summary>
+        /// Adds a prefab to the NetworkManager's spawn list, and registers it with the client straight away if it's already connected.
+        /// </summary>
         private static void Add(NetworkManager manager, GameObject prefab)
         {
             if (prefab == null) return;

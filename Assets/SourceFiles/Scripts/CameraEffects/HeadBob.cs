@@ -84,6 +84,10 @@ namespace DonkaPhiPisa.CameraEffects
             else Debug.LogWarning("[HeadBob] No FirstPersonController found on this player, so the head won't bob.");
         }
 
+        /// <summary>
+        /// Local player only: works out this frame's bob and landing dip from how fast you're moving.
+        /// The offsets are stored here and applied to the camera in <see cref="PostPipelineStageCallback"/>.
+        /// </summary>
         private void Update()
         {
             if (!_isLocal || _characterController == null) return;
@@ -124,6 +128,7 @@ namespace DonkaPhiPisa.CameraEffects
             _rotationOffset = Quaternion.Euler(-up * pitchAmount * s, 0f, -side * rollAmount * s);
         }
 
+        /// <summary>Local player only: adds the bob worked out in Update to the camera after Cinemachine's noise stage.</summary>
         protected override void PostPipelineStageCallback(
             CinemachineVirtualCameraBase vcam, CinemachineCore.Stage stage, ref CameraState state, float deltaTime)
         {

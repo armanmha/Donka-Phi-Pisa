@@ -20,6 +20,7 @@ namespace DonkaPhiPisa.Junk
         private Transform _throwerRoot;
         private static AudioClip _clatter;
 
+        /// <summary>Server: the can was just thrown, so its next landing (not on the thrower) clatters.</summary>
         [Server]
         public void ServerOnThrown(GameObject thrower)
         {
@@ -29,6 +30,9 @@ namespace DonkaPhiPisa.Junk
             _throwerRoot = id != null ? id.transform : null;
         }
 
+        /// <summary>
+        /// Server: the first thing a thrown can hits (other than the thrower) makes a noise NPCs hear and plays the clatter everywhere.
+        /// </summary>
         private void OnCollisionEnter(Collision collision)
         {
             if (!isServer || !_armed) return;
@@ -39,6 +43,7 @@ namespace DonkaPhiPisa.Junk
             RpcClatter(at);
         }
 
+        /// <summary>Every game: plays the can's clatter in 3D where it landed, on a throwaway object.</summary>
         [ClientRpc]
         private void RpcClatter(Vector3 at)
         {

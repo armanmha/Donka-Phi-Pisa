@@ -39,6 +39,7 @@ namespace DonkaPhiPisa.UI
         // Controls tab: the action waiting for its new key (Esc cancels)
         private static GameAction? _rebinding;
 
+/// <summary>Makes the one Settings Menu object when the game starts; it lives across scene loads.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
@@ -50,6 +51,8 @@ namespace DonkaPhiPisa.UI
 
         public static void Open() => IsOpen = true;
 
+        /// <summary>Closes the board, cancels any rebind and saves the settings. Remembers the frame so the pause menu
+        /// ignores this Esc.</summary>
         public static void Close()
         {
             if (!IsOpen) return;
@@ -63,6 +66,7 @@ namespace DonkaPhiPisa.UI
 
         private void Start() => GameSettings.Apply(); // now the scene is loaded, its post-processing can be found
 
+/// <summary>Re-applies the settings whenever a new local player shows up; while open, listens for a rebind key or Esc.</summary>
         private void Update()
         {
             // a new local player (joined a game, or respawned as a new object): give it our FOV, keys etc.
@@ -98,6 +102,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- drawing ----------------
 
+/// <summary>Draws the board: tabs, the current tab's controls, Reset and Back. Applies the settings whenever anything changed.</summary>
         private void OnGUI()
         {
             if (!IsOpen) return;
@@ -164,6 +169,7 @@ namespace DonkaPhiPisa.UI
             GUI.matrix = oldMatrix;
         }
 
+        /// <summary>The row of tab buttons; the current one is full brightness. Switching tabs cancels a rebind.</summary>
         private static void Tabs()
         {
             GUILayout.BeginHorizontal();
@@ -185,6 +191,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- Audio & Voice ----------------
 
+        /// <summary>Volumes, the speaker test, microphone, mic volume, push-to-talk or mic sensitivity, and the mic meter.</summary>
         private static void AudioVoiceTab()
         {
             Section("AUDIO");
@@ -224,6 +231,7 @@ namespace DonkaPhiPisa.UI
             GUILayout.EndHorizontal();
         }
 
+        /// <summary>Plays the left-then-right chime on a 2D source that keeps playing while the game's paused. Made on first use.</summary>
         public static void PlaySpeakerTest()
         {
             if (_testSource == null)
@@ -339,6 +347,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- Controls ----------------
 
+        /// <summary>Mouse sensitivity, invert Y, and a button per rebindable key (click it, then press the new key).</summary>
         private static void ControlsTab()
         {
             Section("MOUSE");
@@ -364,6 +373,8 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- Video ----------------
 
+        /// <summary>Field of view, brightness, head bob, fullscreen, ping / FPS, plus colorblind mode (click to cycle)
+        /// and Reduce Flashing.</summary>
         private static void VideoTab()
         {
             Section("VIDEO");
@@ -388,6 +399,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- widgets ----------------
 
+/// <summary>A faded heading between groups of settings.</summary>
         private static void Section(string title)
         {
             GUILayout.Space(10);
@@ -399,6 +411,7 @@ namespace DonkaPhiPisa.UI
             style.alignment = TextAnchor.MiddleCenter;
         }
 
+        /// <summary>One settings row: label, slider and the value as text.</summary>
         private static void Slider(string label, ref float value, float min, float max, string shown)
         {
             GUILayout.BeginHorizontal();

@@ -145,6 +145,8 @@ namespace DonkaPhiPisa.UI
         public static string GroupOf(string group) =>
             group != null && GroupAliases.TryGetValue(group, out string to) ? to : group ?? "General";
 
+        /// <summary>Sort key for a section: its place in <see cref="GroupOrder"/>, other NPC groups after the Were-Donkey,
+        /// and anything else just before You.</summary>
         public static int GroupRank(string group)
         {
             int i = Array.IndexOf(GroupOrder, group);
@@ -184,6 +186,7 @@ namespace DonkaPhiPisa.UI
             ButtonLists.RemoveAll(b => b.owner == owner);
         }
 
+/// <summary>Every play: clears the readouts and buttons and turns every switch off, so nothing carries over.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOnPlay()
         {
@@ -214,6 +217,7 @@ namespace DonkaPhiPisa.UI
         private GUIStyle _toggle;
         private readonly List<string> _groups = new List<string>();
 
+/// <summary>Makes the one Debug Menu object when the game starts (editor and development builds only).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
@@ -223,6 +227,8 @@ namespace DonkaPhiPisa.UI
             go.AddComponent<DebugMenu>();
         }
 
+/// <summary>Opens / closes on `, closes itself when you leave the game or the Esc menu opens, and keeps the cursor
+/// free and the character still while it's open (other scripts try to lock the cursor again).</summary>
         private void Update()
         {
             bool inGame = NetworkClient.localPlayer != null;
@@ -283,6 +289,7 @@ namespace DonkaPhiPisa.UI
             Cursor.visible = true;
         }
 
+        /// <summary>Gives the character and keys back and locks the cursor again (unless the pause menu is up).</summary>
         private void Close()
         {
             IsOpen = false;
@@ -313,6 +320,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- the panel ----------------
 
+        /// <summary>Players in the lobby: the host counts connections, a client counts the players it can see.</summary>
         private static int PlayerCount()
         {
             if (NetworkServer.active) return NetworkServer.connections.Count;
@@ -349,6 +357,7 @@ namespace DonkaPhiPisa.UI
             return GUI.Toggle(new Rect(x, y + 2f * s, w, rowHeight - 4f * s), on, shown, _toggle);
         }
 
+        /// <summary>A plain Arial label style that doesn't change on hover or click.</summary>
         private static GUIStyle MakeLabel(int size, TextAnchor anchor, FontStyle fontStyle = FontStyle.Normal)
         {
             var st = new GUIStyle(GUI.skin.label) { font = Arial, fontSize = size, alignment = anchor, fontStyle = fontStyle,
@@ -359,6 +368,7 @@ namespace DonkaPhiPisa.UI
             return st;
         }
 
+        /// <summary>Makes the menu's text, button and switch styles for this HUD scale. Only rebuilds when the scale changes.</summary>
         private void BuildStyles(float s)
         {
             int body = Mathf.RoundToInt(17f * s), head = Mathf.RoundToInt(20f * s), title = Mathf.RoundToInt(26f * s);
@@ -396,6 +406,8 @@ namespace DonkaPhiPisa.UI
 
         private readonly List<(string group, string label, Action click)> _buttonRows = new List<(string, string, Action)>();
 
+/// <summary>Draws the panel: title, game info and the master switch, then (when it's on) every section's readouts,
+/// switches and buttons in a scroll view, sorted by <see cref="DebugOptions.GroupRank"/>.</summary>
         private void OnGUI()
         {
             if (!IsOpen) return;
@@ -569,6 +581,7 @@ namespace DonkaPhiPisa.UI
     {
         private static GUIStyle _style;
 
+        /// <summary>Draws the waypoint label with a shadow. Call from OnGUI; hidden while the pause menu or map is open.</summary>
         public static void Draw(Vector3 world, string text, Color color)
         {
             if (PauseMenu.IsOpen || MapHUD.IsOpen) return;
@@ -640,6 +653,7 @@ namespace DonkaPhiPisa.UI
     /// </summary>
     public static class WorldDebugActions
     {
+/// <summary>Adds the two buttons to the debug menu when the game starts.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Register()
         {
@@ -652,6 +666,7 @@ namespace DonkaPhiPisa.UI
         private static bool Matches(DonkaPhiPisa.Objectives.ObjectiveState o, bool optional) =>
             !o.done && o.optional == optional && o.id != DonkaPhiPisa.Objectives.ObjectiveTracker.ExitId;
 
+        /// <summary>True on the host while there's still a required (or optional) objective left to complete.</summary>
         private static bool AnyLeft(bool optional)
         {
             var tracker = DonkaPhiPisa.Objectives.ObjectiveTracker.Instance;
@@ -661,6 +676,7 @@ namespace DonkaPhiPisa.UI
             return false;
         }
 
+        /// <summary>Host only: completes every unfinished required (or optional) objective, except Find the exit, and logs which.</summary>
         private static void Complete(bool optional)
         {
             var tracker = DonkaPhiPisa.Objectives.ObjectiveTracker.Instance;

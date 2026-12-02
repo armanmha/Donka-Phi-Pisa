@@ -154,6 +154,10 @@ namespace DonkaPhiPisa.Donkey
             AllDonkeys.Add(this);
         }
 
+        /// <summary>
+        /// Adds a straight-sided box collider ("Body Blocker") from just above step height to just under the top of the back,
+        /// so donkeys and players stop against it instead of riding up over the rounded capsule. Needs the Interact Volume.
+        /// </summary>
         private void MakeBodyBlocker()
         {
             Transform volume = transform.Find("Interact Volume");
@@ -201,6 +205,10 @@ namespace DonkaPhiPisa.Donkey
 
         public bool CanInteract(PlayerInteractor player) => rider == null && LocalRide == null && Standing; // not while lying down / getting up
 
+        /// <summary>
+        /// Server: puts the player on, if the donkey is free and standing and they're alive, not being hazed and not already
+        /// riding. Hands their game authority over the donkey so they steer it.
+        /// </summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
@@ -219,6 +227,10 @@ namespace DonkaPhiPisa.Donkey
             netIdentity.AssignClientAuthority(who.connectionToClient); // the rider's computer steers
         }
 
+        /// <summary>
+        /// Server: takes the rider off and takes back authority. The spot it was left becomes its new home, and it rests
+        /// a bit before wandering or lying down again.
+        /// </summary>
         [Server]
         public void ServerDismount()
         {
@@ -249,6 +261,10 @@ namespace DonkaPhiPisa.Donkey
 
         // ---------------- per frame ----------------
 
+        /// <summary>
+        /// Server runs the rider checks, herd life and wandering; the rider's own game notices getting on/off,
+        /// listens for E to get off and steers.
+        /// </summary>
         private void Update()
         {
             _riderPose.BeforeAnimation(); // the rider's Animator should see their body unturned (LateUpdate turns it back)
@@ -271,6 +287,7 @@ namespace DonkaPhiPisa.Donkey
             }
         }
 
+        /// <summary>Server: knocks the rider off if they disconnected, died or got grabbed for hazing.</summary>
         [Server]
         private void ServerChecks()
         {
@@ -482,6 +499,10 @@ namespace DonkaPhiPisa.Donkey
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetMeasurements() => Measured.Clear(); // fresh each Play, in case the model changed
 
+        /// <summary>
+        /// The actual measuring behind <see cref="MeasureBody"/>: bakes the body mesh and reads its back height, width and
+        /// side profile around the seat. Shared by every donkey with the same mesh; keeps rough fallbacks if it can't measure.
+        /// </summary>
         private void MeasureBodyNow()
         {
             _measuredThickness = 0.25f; // fallbacks
@@ -539,6 +560,7 @@ namespace DonkaPhiPisa.Donkey
                       $"{spine.y + _measuredThickness - transform.position.y:0.00} m off the ground; body {_measuredHalfWidth * 2f:0.00} m wide at the seat.");
         }
 
+        /// <summary>Every game: pins the rider into the saddle (after their own animation), then plays the donkey's animation.</summary>
         private void LateUpdate()
         {
             // keep the rider in the saddle on every screen (smoother than two separate network positions), sitting
@@ -558,6 +580,7 @@ namespace DonkaPhiPisa.Donkey
 
         // ---------------- getting on and off (the rider's computer) ----------------
 
+        /// <summary>Rider's game, on getting on: grabs their controller and input, marks them as riding and turns off their own body collider.</summary>
         private void BeginLocalRide()
         {
             _wasLocalRider = true;
@@ -571,6 +594,7 @@ namespace DonkaPhiPisa.Donkey
             if (_riderBody != null) _riderBody.enabled = false; // the donkey moves us; don't bump into it
         }
 
+        /// <summary>Rider's game, on getting off: puts them on the ground beside the donkey and gives them back their own movement.</summary>
         private void EndLocalRide()
         {
             _wasLocalRider = false;
@@ -605,6 +629,10 @@ namespace DonkaPhiPisa.Donkey
 
         // ---------------- animation (every screen) ----------------
 
+        /// <summary>
+        /// Every game: picks the clip from how fast the donkey is really moving (the slowest gait that keeps up, sped up to
+        /// match), with the odd graze when idle. Lying down, getting up and braying win first.
+        /// </summary>
         private void Animate()
         {
             float dt = Mathf.Max(Time.deltaTime, 0.0001f);
@@ -642,6 +670,7 @@ namespace DonkaPhiPisa.Donkey
             Play(clip, 0.25f, rate, once: false);
         }
 
+        /// <summary>Cross-fades to a clip (looping, or once), or just updates its speed if it's already playing.</summary>
         private void Play(string clip, float fade, float rate, bool once)
         {
             string name = Resolve(clip);

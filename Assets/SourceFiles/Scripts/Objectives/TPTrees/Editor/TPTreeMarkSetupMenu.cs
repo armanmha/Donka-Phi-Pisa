@@ -37,6 +37,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
         private static readonly Color RibbonRed = new Color(0.56f, 0.04f, 0.07f);
         private static readonly Color PaintRed = new Color(0.62f, 0.03f, 0.05f);
 
+        /// <summary>The menu item: makes the materials, meshes and tree measurements, bakes the TP collision, and saves the tree
+        /// mark prefab.</summary>
         [MenuItem(Menu + "Build Tree Mark", priority = 60)]
         public static void Build()
         {
@@ -115,6 +117,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
                       $"Baked TP collision shapes for {baked} tree models (Resources/{DonkaPhiPisa.Items.TPTreeCollision.MeshFolder}).");
         }
 
+        /// <summary>A child object showing <paramref name="mesh"/> with <paramref name="mat"/>, casting shadows or not.</summary>
         private static GameObject Part(Transform parent, string name, Mesh mesh, Material mat, bool shadows)
         {
             var go = new GameObject(name);
@@ -126,6 +129,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             return go;
         }
 
+        /// <summary>A spray can: the body with its nozzle on top, turned a little.</summary>
         private static GameObject Can(Transform parent, string name, Mesh body, Material mat, Mesh nozzle, Material nozzleMat)
         {
             GameObject go = Part(parent, name, body, mat, true);
@@ -170,6 +174,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             return shapes;
         }
 
+        /// <summary>One tree model's trunk shape (see <see cref="MeasureTrees"/>): follows the trunk's outline up from the roots,
+        /// 10 cm at a time. Null if the model has no mesh or no trunk near the ground.</summary>
         private static TPTreeMark.TrunkShape Measure(GameObject prefab)
         {
             MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>();
@@ -289,6 +295,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             return Mathf.Abs(a) * 0.5f;
         }
 
+        /// <summary>The middle of an outline (its area's centre), or the average of its points if it has no area.</summary>
         private static Vector2 Centroid(List<Vector2> p)
         {
             float a = 0f, cx = 0f, cy = 0f;
@@ -309,6 +316,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             return new Vector2(cx / (3f * a), cy / (3f * a));
         }
 
+        /// <summary>True if <paramref name="pt"/> is inside the outline.</summary>
         private static bool Contains(List<Vector2> p, Vector2 pt)
         {
             bool inside = false;
@@ -354,6 +362,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
         /// </summary>
         [MenuItem(Menu + "Bake Tree Collision Only", priority = 61)]
         private static void BakeTreeCollisionMenu() => Debug.Log($"[TPTrees] Baked TP collision shapes for {BakeTreeCollision()} tree models.");
+
+        /// <summary>Does the baking described above: saves one combined collision mesh per forest tree model, returns how many.</summary>
 
         private static int BakeTreeCollision()
         {
@@ -601,6 +611,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
         // Textures and materials
         // =====================================================================
 
+        /// <summary>The frat letters in red spray paint with drips, as a cut-out material so it's lit like the bark it's painted
+        /// on.</summary>
         private static Material SprayMaterial()
         {
             // letters as wide as the texture allows, with room under them for drips
@@ -742,6 +754,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
 
         private static Material Plastic(string name, Color color, float smoothness) => Lit(name, color, null, 0f, smoothness);
 
+        /// <summary>Loads or makes a URP Lit material in the folder and sets its colour, texture, metallic and smoothness.</summary>
         private static Material Lit(string name, Color color, Texture2D map, float metallic, float smoothness)
         {
             string path = $"{Folder}/{name}.mat";
@@ -759,6 +772,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             return mat;
         }
 
+        /// <summary>Switches a URP Lit material to see-through (alpha blended, no depth writes).</summary>
         private static void Transparent(Material mat)
         {
             mat.SetFloat("_Surface", 1f);
@@ -772,6 +786,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees.EditorTools
             EditorUtility.SetDirty(mat);
         }
 
+        /// <summary>Saves the pixels as a PNG in the folder, sets its import settings, and returns the imported texture.</summary>
         private static Texture2D SaveTexture(string name, int w, int h, Color32[] px, bool alpha, TextureWrapMode wrapU, TextureWrapMode wrapV)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);

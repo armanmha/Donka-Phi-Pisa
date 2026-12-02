@@ -118,6 +118,7 @@ namespace DonkaPhiPisa.Monsters
             if (_ai != null) _ai.OnLurk -= PlayLurk;
         }
 
+        /// <summary>A new 3D audio source: full volume up to <paramref name="near"/> m and silent past <paramref name="far"/> m.</summary>
         private AudioSource MakeSource(float near, float far)
         {
             AudioSource s = gameObject.AddComponent<AudioSource>();
@@ -130,6 +131,10 @@ namespace DonkaPhiPisa.Monsters
             return s;
         }
 
+        /// <summary>
+        /// Every game: drives the animator from how fast the Rake is really moving and the AI's synced state, and plays
+        /// the get-up, screech and attack one-shots when that state changes.
+        /// </summary>
         private void Update()
         {
             if (_ai == null) return;
@@ -214,6 +219,10 @@ namespace DonkaPhiPisa.Monsters
 
         // ---------------- sounds ----------------
 
+        /// <summary>
+        /// Every frame: starts the screech sound when its delay is up, fades the lurk sound out when the stalking stops,
+        /// and on the host, picks the next piece of lurk sound for everyone to hear.
+        /// </summary>
         private void UpdateSounds()
         {
             if (_screechAt >= 0f && Time.time >= _screechAt) PlayScreechSound();
@@ -248,6 +257,7 @@ namespace DonkaPhiPisa.Monsters
             _lurk.Play(_lurkSource, lurkClip, lurkVolume, pitch, start, length, fade, fade);
         }
 
+        /// <summary>Plays the screech sound for the current screech's length, at a slightly random pitch.</summary>
         private void PlayScreechSound()
         {
             _screechAt = -1f;

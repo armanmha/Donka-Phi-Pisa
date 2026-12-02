@@ -47,6 +47,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return false;
         }
 
+        /// <summary>
+        /// The search itself: tries 3000 random spots in the ring around the spawn, keeps the dry, flat, open ones inside the
+        /// walls, then picks one at random (roomier ones a bit more often). False if none passed.
+        /// </summary>
         private static bool FindClearing(out Vector3 best, System.Random rng, float minFromSpawn, float maxFromSpawn, float room,
             IList<(Vector3 point, float minDistance)> keepAway)
         {
@@ -222,6 +226,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 }
         }
 
+        /// <summary>Ground height at p: the terrain if there is one, else the first thing hit straight down that isn't the altar
+        /// itself or an invisible wall. float.MaxValue if there's nothing.</summary>
         public static float GroundUnder(Vector3 p, Transform ignore)
         {
             float h = WaterAreas.TerrainHeight(p);
@@ -233,6 +239,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return float.MaxValue;
         }
 
+        /// <summary>
+        /// Which way the ground faces at p (the terrain's normal, or worked out from three nearby heights; straight up if unknown).
+        /// </summary>
         public static Vector3 GroundNormal(Vector3 p, Transform ignore)
         {
             Terrain t = TerrainUnder(p);
@@ -265,6 +274,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                    !(c is TerrainCollider);
         }
 
+        /// <summary>The terrain tile under p (falls back to the active terrain when p is off every tile).</summary>
         public static Terrain TerrainUnder(Vector3 p)
         {
             foreach (Terrain t in Terrain.activeTerrains)

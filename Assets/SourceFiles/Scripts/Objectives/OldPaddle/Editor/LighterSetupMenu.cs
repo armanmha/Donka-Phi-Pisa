@@ -30,6 +30,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // a real lighter is ~8 cm: made a little bigger so it can be found in the dark
         private const float Scale = 1.35f;
 
+        /// <summary>
+        /// Menu: makes (or updates) the lighter's materials, item asset and world prefab, and registers the prefab with the scene's
+        /// NetworkManager.
+        /// </summary>
         [MenuItem(Menu + "Set Up Lighter", priority = 80)]
         public static void SetUp()
         {
@@ -75,6 +79,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
                       "the Broken Paddle Pieces objective.");
         }
 
+        /// <summary>
+        /// Builds the lighter model piece by piece into the world prefab (replacing its old Model), with a solid collider,
+        /// a bigger grab trigger, the WorldItem and a test marker. Keeps an existing prefab's other settings.
+        /// </summary>
         private static GameObject BuildPrefab(ItemData item, Material red, Material chrome, Material steel, Material black)
         {
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -218,6 +226,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             }, ridges * 2, a => (Mathf.FloorToInt(a / (Mathf.PI * 2f) * ridges * 2f) & 1) == 0 ? 1f : 0.88f);
         }
 
+        /// <summary>
+        /// Spins a profile (x = radius, y = height) around Y into a mesh; radiusAt can bump the radius by angle (the wheel's ridges).
+        /// </summary>
         private static Mesh Lathe(string name, Vector2[] profile, int segments, System.Func<float, float> radiusAt)
         {
             var verts = new List<Vector3>();
@@ -241,6 +252,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return Save(name, verts, null, uvs, tris);
         }
 
+        /// <summary>
+        /// Turns the lists into a mesh and saves it under the models folder, updating the existing asset in place so prefabs keep their
+        /// link.
+        /// </summary>
         private static Mesh Save(string name, List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<int> tris)
         {
             var mesh = new Mesh { name = name };
@@ -261,6 +276,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return existing;
         }
 
+        /// <summary>One piece of the model: a child with this mesh and material, casting shadows.</summary>
         private static void Part(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, Quaternion? rot = null)
         {
             var go = new GameObject(name);
@@ -273,6 +289,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             r.shadowCastingMode = ShadowCastingMode.On;
         }
 
+        /// <summary>
+        /// A URP Lit material saved in the materials folder (made if missing), with its colour, metallic and smoothness set.
+        /// </summary>
         private static Material Mat(string name, Color color, float metallic, float smoothness)
         {
             string path = $"{MaterialFolder}/{name}.mat";

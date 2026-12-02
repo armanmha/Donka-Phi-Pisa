@@ -21,6 +21,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
         // ---------------- materials ----------------
 
+        /// <summary>Makes (or updates) every material the house uses, so the other builders can ask for them by name.</summary>
         private static void CreateMaterials()
         {
             EnsureFolder(MaterialsFolder);
@@ -70,6 +71,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>Loads or creates one material asset, sets its colour, shine and glow, and remembers it under <paramref name="name"/>.</summary>
         private static void Mat(string name, Color color, float smoothness, float metallic = 0f, float emission = 0f)
         {
             string path = $"{MaterialsFolder}/{name}.mat";
@@ -106,6 +108,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             return go.transform;
         }
 
+        /// <summary>A cube centred at <paramref name="center"/> with one of the house materials; its collider is removed if <paramref name="collider"/> is false.</summary>
         private static GameObject Box(Transform parent, string name, Vector3 center, Vector3 size, string mat,
             bool collider = true, Quaternion? rotation = null)
         {
@@ -133,6 +136,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             return go;
         }
 
+        /// <summary>A sphere centred at <paramref name="center"/>; no collider unless asked for.</summary>
         private static GameObject Ball(Transform parent, string name, Vector3 center, float diameter, string mat, bool collider = false)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -179,6 +183,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private static void WallZ(Transform p, string name, float x, float z0, float z1, float y, float h, float t,
             string inner, string outer, int outside, params Gap[] gaps) => BuildWall(p, name, false, x, z0, z1, y, h, t, inner, outer, outside, gaps);
 
+        /// <summary>
+        /// Builds a wall for <see cref="WallX"/> / <see cref="WallZ"/> out of boxes around the gaps (doors, windows), in pieces of
+        /// at most a few metres for lighting. Windows get invisible glass and boards if asked; exterior walls get a separate outside skin.
+        /// </summary>
         private static void BuildWall(Transform p, string name, bool alongX, float at, float s0, float s1, float y, float h, float t,
             string inner, string outer, int outside, Gap[] gaps)
         {
@@ -274,6 +282,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
 
         private const float MaxTile = 3.5f;
 
+        /// <summary>Adds to <paramref name="result"/> the rectangles that cover <paramref name="r"/> minus the hole <paramref name="h"/> (just r if they don't overlap).</summary>
         private static void Subtract(Rect r, Rect h, List<Rect> result)
         {
             if (h.xMax <= r.xMin || h.xMin >= r.xMax || h.yMax <= r.yMin || h.yMin >= r.yMax) { result.Add(r); return; }
@@ -326,6 +335,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private const float HouseBrightness = 1.6f;
         private const float HouseRangeBoost = 1.5f;
 
+        /// <summary>
+        /// A realtime point light (made brighter and wider by the house boost unless <paramref name="boost"/> is false),
+        /// optionally flickering, with a hanging bulb and cord.
+        /// </summary>
         private static Light Lamp(Transform p, string name, Vector3 pos, Color color, float intensity, float range,
             bool shadows = false, bool flicker = false, bool bulb = true, bool boost = true)
         {
@@ -374,6 +387,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             glass.AddComponent<PlanarMirror>();
         }
 
+        /// <summary>The mirror glass material, made the first time; uses plain URP Unlit (with a warning) if the mirror shader isn't imported yet.</summary>
         private static Material MirrorMaterial()
         {
             string path = $"{MaterialsFolder}/Mirror.mat";

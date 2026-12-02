@@ -97,6 +97,7 @@ namespace DonkaPhiPisa.Junk
             if (JunkOn(player) > 0) NetworkClient.Send(new StashJunkMessage());
         }
 
+        /// <summary>How many pieces of party junk the player is carrying.</summary>
         private static int JunkOn(PlayerInteractor player)
         {
             PlayerInventory inventory = player.GetComponent<PlayerInventory>();
@@ -109,6 +110,10 @@ namespace DonkaPhiPisa.Junk
 
         // ---------------- the host ----------------
 
+        /// <summary>
+        /// Server: a living player within reach of the cooler stashes all their junk. It's handed in for rep right away,
+        /// added to the cooler's count, and they're told what it was worth.
+        /// </summary>
         private static void OnStash(NetworkConnectionToClient conn, StashJunkMessage msg)
         {
             HaulCooler cooler = Current;
@@ -129,6 +134,10 @@ namespace DonkaPhiPisa.Junk
             Debug.Log($"[Haul] {PlayerRoster.ServerNameOf(conn)} stashed {pieces} piece(s) for {rep} rep ({_serverPieces} in the cooler).");
         }
 
+        /// <summary>
+        /// Hooks up the stash and count messages, sends the count to everyone when it changes (and every few seconds for
+        /// newcomers) on the host, and keeps the lid's tag showing the count.
+        /// </summary>
         private void Update()
         {
             // the host: take stashes, and tell everyone the count (new players included, every few seconds)
@@ -279,6 +288,9 @@ namespace DonkaPhiPisa.Junk
             _shown = -1; // write the count now
         }
 
+        /// <summary>
+        /// The ground height under <paramref name="p"/>: the terrain if there is one, otherwise something below that isn't the van. NaN if nothing.
+        /// </summary>
         private static float GroundUnder(Vector3 p, Transform ignore)
         {
             foreach (Terrain t in Terrain.activeTerrains)

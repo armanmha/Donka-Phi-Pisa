@@ -68,6 +68,7 @@ namespace DonkaPhiPisa.Health
             _me = GetComponentInParent<NetworkIdentity>();
         }
 
+        /// <summary>Local player only (switches itself off otherwise): finds your follow camera, eyes and ears, and makes the pivot.</summary>
         private void Start()
         {
             if (_me == null || !_me.isLocalPlayer) { enabled = false; return; }
@@ -91,6 +92,10 @@ namespace DonkaPhiPisa.Health
             if (_pivot != null) Destroy(_pivot.gameObject);
         }
 
+        /// <summary>
+        /// Alive: back to your own eyes. Dead for startDelay seconds: watches a living teammate (moving on if they die,
+        /// back to the death screen if nobody's left), with clicks to switch and the mouse to look around.
+        /// </summary>
         private void Update()
         {
             if (_follow == null) return;
@@ -138,6 +143,10 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- switching camera ----------------
 
+        /// <summary>
+        /// Points your camera at a teammate from behind. The first time, it also turns your first-person camera into an
+        /// over-the-shoulder one (saving its settings) and moves your ears to the camera.
+        /// </summary>
         private void Watch(PlayerHealth teammate)
         {
             if (teammate == null || teammate == _target) return;
@@ -166,6 +175,7 @@ namespace DonkaPhiPisa.Health
             _camera.PreviousStateIsValid = false;     // jump straight there rather than sweeping across the map
         }
 
+        /// <summary>Puts the follow camera's saved settings back, back on your own eyes, and gives you your own ears again.</summary>
         private void StopSpectating()
         {
             _target = null;
@@ -219,6 +229,7 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- HUD ----------------
 
+        /// <summary>While spectating: who you're watching at the top, and a board at the bottom with your paddle and the controls.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
@@ -286,6 +297,10 @@ namespace DonkaPhiPisa.Health
             return null;
         }
 
+        /// <summary>
+        /// Where my old-style carried paddle is (lying or carried) and how far it is from the Paddle Tree or the nearest
+        /// revive point. Null if there's no such paddle.
+        /// </summary>
         private static string PaddleStatus(RevivePaddle paddle)
         {
             if (paddle == null) return null;
@@ -311,6 +326,7 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- input ----------------
 
+        /// <summary>Left click this frame (ignored while the player list is open, since its clicks are for the Mute buttons).</summary>
         private static bool NextPressed()
         {
             if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false; // clicks go to the player list's Mute buttons
@@ -321,6 +337,7 @@ namespace DonkaPhiPisa.Health
 #endif
         }
 
+        /// <summary>Right click this frame (ignored while the player list is open).</summary>
         private static bool PreviousPressed()
         {
             if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false;

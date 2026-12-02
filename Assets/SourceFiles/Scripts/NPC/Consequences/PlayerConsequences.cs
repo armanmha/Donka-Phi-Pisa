@@ -103,6 +103,7 @@ namespace DonkaPhiPisa.NPC
             return pick != null ? ServerApply(pick) : null;
         }
 
+        /// <summary>A random pickable consequence, weighted by each one's weight (only ones you don't have, if asked). Null if none.</summary>
         private PlayerConsequence Pick(bool onlyInactive)
         {
             float total = 0f;
@@ -140,6 +141,10 @@ namespace DonkaPhiPisa.NPC
             if (IsLocal) ApplyMovement();
         }
 
+        /// <summary>
+        /// Local player, every frame: combines the active consequences into one speed multiplier and the sprint, jump
+        /// and item blocks on your controller.
+        /// </summary>
         private void ApplyMovement()
         {
             if (_fpc == null) return;
@@ -179,6 +184,7 @@ namespace DonkaPhiPisa.NPC
             _bannerUntil = Time.time + bannerTime;
         }
 
+        /// <summary>Local player: the consequence banner, a big red title that slams in, then fades out.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

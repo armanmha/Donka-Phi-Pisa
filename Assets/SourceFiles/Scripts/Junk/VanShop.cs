@@ -66,6 +66,7 @@ namespace DonkaPhiPisa.Junk
             return van != null && van.ShopOpen ? van : null;
         }
 
+        /// <summary>Hooks up the shop's message handlers whenever the server or client starts (and forgets sold-out goods once disconnected).</summary>
         private void Update()
         {
             if (!NetworkServer.active) _serverHooked = false;
@@ -98,6 +99,10 @@ namespace DonkaPhiPisa.Junk
             return Vector3.Distance(health.transform.position, van.ShopPoint) <= Reach;
         }
 
+        /// <summary>
+        /// Server: a player at the open shop buys something. Checks stock, pocket room and upgrades they already have, takes
+        /// the team's rep (or swats off their health), hands it over, and rings the till for everyone.
+        /// </summary>
         private static void OnBuy(NetworkConnectionToClient conn, ShopBuyMessage msg)
         {
             if (!AtShop(conn, out _, out PlayerHealth health, out PlayerInventory inventory)) return;
@@ -260,6 +265,7 @@ namespace DonkaPhiPisa.Junk
             AudioSource.PlayClipAtPoint(_crack, Camera.main != null ? Camera.main.transform.position : Vector3.zero, 1f);
         }
 
+        /// <summary>The swat's flash over the screen (unless Reduce Flashing is on), and the centre-screen shop notice fading in and out.</summary>
         private void OnGUI()
         {
             float f = 1f - (Time.unscaledTime - _flashAt) / 0.45f;

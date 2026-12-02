@@ -22,6 +22,10 @@ namespace DonkaPhiPisa.Characters.EditorTools
             ("Pledge_GymBro", "Assets/SourceFiles/Characters/Players/Player2/player2rigged.fbx"),
         };
 
+        /// <summary>
+        /// Adds PlayerRagdoll and RagdollOnDeath to the player's body in the PlayerRobot prefab, if they're missing.
+        /// Leaves the prefab alone when both are already there.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Player/Add Ragdoll To PlayerRobot", priority = 20)]
         public static void AddRagdoll()
         {
@@ -44,6 +48,10 @@ namespace DonkaPhiPisa.Characters.EditorTools
             }
         }
 
+        /// <summary>
+        /// Swaps the robot body in PlayerRobot for the pledge models: moves the audio listener to the camera root, deletes
+        /// the robot mesh and skeleton, adds each model under Robot and fills in PlayerModelSelector. Then cleans up the old robot files.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Player/Use Fraternity Models On PlayerRobot", priority = 0)]
         public static void UseFraternityModels()
         {

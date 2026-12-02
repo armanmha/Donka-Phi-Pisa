@@ -52,6 +52,10 @@ namespace DonkaPhiPisa.Items.EditorTools
             RegisterWithNetworkManager();
         }
 
+        /// <summary>
+        /// Sets up the TP assets, then adds the kitchen TP setup to the open scene's FratHouse, removes its instruction signs,
+        /// points the "(opens after TP)" doors at the donkey head and switches the tutorial orders to the TP ones.
+        /// </summary>
         [MenuItem(Menu + "Add TP Tutorial To Open Frat House", priority = 1)]
         public static void AddToOpenFratHouse()
         {
@@ -158,6 +162,9 @@ namespace DonkaPhiPisa.Items.EditorTools
             Debug.Log("[TP] Registered the TP Roll and TP Streamer with the NetworkManager. Save the scene (Ctrl+S).");
         }
 
+        /// <summary>
+        /// Makes a bare-bones roll prefab (model, Rigidbody, WorldItem, TPRoll); UpdateRollPrefab then fills in its colliders and pose.
+        /// </summary>
         private static GameObject BuildRollPrefab(ItemData item)
         {
             var root = new GameObject(ItemName);
@@ -227,6 +234,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
         }
 
+        /// <summary>The roll's physics material: grippy with a little bounce, so a spinning roll rolls along instead of sliding.</summary>
         private static PhysicsMaterial GetGrip()
         {
             EnsureFolder(MaterialsFolder);
@@ -246,6 +254,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return m;
         }
 
+        /// <summary>The networked trail of unrolled paper a thrown roll leaves behind (NetworkIdentity + TPStreamer, two-sided paper).</summary>
         private static GameObject BuildStreamer()
         {
             var root = new GameObject("TP Streamer");
@@ -595,6 +604,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             SetUpGate(door);
         }
 
+        /// <summary>Drops an instance of a prefab under <paramref name="parent"/> at a house-local spot, turned by <paramref name="yaw"/>.</summary>
         private static void Place(Transform parent, string prefabPath, Vector3 localPos, float yaw)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
@@ -626,6 +636,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         // Helpers
         // =====================================================================
 
+        /// <summary>A named Unity primitive placed and scaled under <paramref name="parent"/>; its collider is removed unless asked for.</summary>
         private static GameObject Prim(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat, bool collider)
         {
             GameObject go = GameObject.CreatePrimitive(type);
@@ -638,6 +649,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return go;
         }
 
+        /// <summary>Loads or creates a plain lit material by name and sets its colour and shine (two-sided for the paper).</summary>
         private static Material GetMaterial(string name, Color color, float smoothness, float metallic = 0f, bool twoSided = false)
         {
             EnsureFolder(MaterialsFolder);

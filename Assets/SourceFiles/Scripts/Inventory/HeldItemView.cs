@@ -62,6 +62,10 @@ namespace DonkaPhiPisa.Inventory
             if (_view != null) _view.gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// Every game: rebuilds the held copy when the selected item changes, moves it to the hold point,
+        /// and poses the arms for the launcher.
+        /// </summary>
         private void LateUpdate()
         {
             if (_inventory == null) return;
@@ -171,6 +175,10 @@ namespace DonkaPhiPisa.Inventory
 
         private bool Mine => _inventory.isLocalPlayer;
 
+        /// <summary>
+        /// Throws away the old held copy and builds one for the item (null = nothing): copies its meshes, turns shouldered items
+        /// lengthwise, shrinks anything too big, and switches shadows off for your own first-person copy.
+        /// </summary>
         private void Build(string id)
         {
             if (_view != null) Destroy(_view.gameObject);
@@ -213,6 +221,10 @@ namespace DonkaPhiPisa.Inventory
             Place(snap: true);
         }
 
+        /// <summary>
+        /// Moves the held copy to where it's held: low-right of your view or on your shoulder (centred when aiming the launcher)
+        /// in first person, in the right hand or on the shoulder for everyone else. Rotation lags behind unless snap.
+        /// </summary>
         private void Place(bool snap)
         {
             Quaternion aim = Aim();
@@ -299,6 +311,7 @@ namespace DonkaPhiPisa.Inventory
             return b;
         }
 
+        /// <summary>The box that holds all 8 corners of a local bounds box after it's moved by m.</summary>
         private static Bounds Transformed(Matrix4x4 m, Bounds local)
         {
             var b = new Bounds(m.MultiplyPoint3x4(local.center), Vector3.zero);

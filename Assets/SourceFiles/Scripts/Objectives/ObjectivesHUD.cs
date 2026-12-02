@@ -73,6 +73,10 @@ namespace DonkaPhiPisa.Objectives
             _startTime = Time.time;
         }
 
+        /// <summary>
+        /// Fades the HUD out while paused or in a cutscene, slides the list out while Tab is held, and notes when each order first appeared
+        /// (for NEW).
+        /// </summary>
         private void Update()
         {
             if (_tracker == null) _tracker = ObjectiveTracker.Instance;
@@ -115,6 +119,7 @@ namespace DonkaPhiPisa.Objectives
             if (JustFinished(before, _listening.objectives[index])) PlayCompleteSound();
         }
 
+        /// <summary>The completion chime, once per frame even if several orders finish together (not on a dedicated server).</summary>
         private void PlayCompleteSound()
         {
             if (!NetworkClient.active) return;                // a dedicated server has nobody to hear it
@@ -156,6 +161,10 @@ namespace DonkaPhiPisa.Objectives
         // Drawing
         // =====================================================================
 
+        /// <summary>
+        /// The tally marks, or the full list as it slides out. Also publishes where the list sits (LocalPanelBottom etc.)
+        /// so the strike card can line up under it.
+        /// </summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
@@ -199,6 +208,10 @@ namespace DonkaPhiPisa.Objectives
             GUI.color = old;
         }
 
+        /// <summary>
+        /// The full list: TONIGHT, each objective's heading and orders (crossed out when done, glowing when new), the leave line and the
+        /// team's rep.
+        /// </summary>
         private void DrawList(Rect r, float s)
         {
             float pad = 18f * s, rowH = 30f * s, valueW = 74f * s, gap = 18f * s;
@@ -394,6 +407,9 @@ namespace DonkaPhiPisa.Objectives
             return Mathf.Clamp(needed, panelWidth * s, Mathf.Max(panelWidth * s, Screen.width * maxWidthFraction));
         }
 
+        /// <summary>
+        /// How tall the full list is, worked out the same way DrawList lays it out (wrapped titles, headings, leave line, rep).
+        /// </summary>
         private float ListHeight(float s)
         {
             float pad = 18f * s, valueW = 74f * s, gap = 18f * s;

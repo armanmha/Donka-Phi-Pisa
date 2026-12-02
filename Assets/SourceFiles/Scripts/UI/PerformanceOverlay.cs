@@ -22,6 +22,7 @@ namespace DonkaPhiPisa.UI
         private float _sampleStart;
         private int _fps;
 
+/// <summary>Makes the one overlay object when the game starts; it lives across scene loads.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
@@ -31,6 +32,7 @@ namespace DonkaPhiPisa.UI
             go.AddComponent<PerformanceOverlay>();
         }
 
+/// <summary>Builds its own top-most canvas and text in code, hidden until the setting is turned on.</summary>
         private void Awake()
         {
             var canvasGo = new GameObject("Performance Canvas", typeof(RectTransform));
@@ -67,6 +69,7 @@ namespace DonkaPhiPisa.UI
             _canvas.enabled = false;
         }
 
+/// <summary>Counts frames and refreshes the text every half second; shows / hides the canvas as the setting changes.</summary>
         private void Update()
         {
             _frames++;
@@ -86,6 +89,7 @@ namespace DonkaPhiPisa.UI
             }
         }
 
+        /// <summary>The overlay's text: FPS, then HOST for the host, or the coloured ping when connected to someone else's game.</summary>
         private static string Describe(int fps)
         {
             string text = $"{fps} FPS";

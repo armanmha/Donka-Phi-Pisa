@@ -161,6 +161,7 @@ namespace DonkaPhiPisa.Props
             Spawned.Clear();
         }
 
+        /// <summary>The ground under p: the terrain's height, or else whatever a ray down hits. False (and p) if there's nothing.</summary>
         private static bool Ground(Vector3 p, out Vector3 ground)
         {
             foreach (Terrain t in Terrain.activeTerrains)
@@ -182,6 +183,7 @@ namespace DonkaPhiPisa.Props
             return false;
         }
 
+        /// <summary>Which way the terrain faces under p (straight up off the terrain).</summary>
         private static Vector3 Normal(Vector3 p)
         {
             foreach (Terrain t in Terrain.activeTerrains)

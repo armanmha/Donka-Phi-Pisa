@@ -96,6 +96,8 @@ namespace DonkaPhiPisa.UI
             Apply();
         }
 
+        /// <summary>Reads every setting from PlayerPrefs, falling back to the defaults for anything never saved.
+        /// Fullscreen comes from the window's current mode instead.</summary>
         public static void Load()
         {
             MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", DefaultMasterVolume);
@@ -116,6 +118,7 @@ namespace DonkaPhiPisa.UI
             Fullscreen = Screen.fullScreenMode != FullScreenMode.Windowed;
         }
 
+        /// <summary>Writes every setting to PlayerPrefs so it sticks next launch (Fullscreen isn't saved; Unity remembers it).</summary>
         public static void Save()
         {
             PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
@@ -135,6 +138,7 @@ namespace DonkaPhiPisa.UI
             PlayerPrefs.Save();
         }
 
+        /// <summary>Puts every setting back to its default (Fullscreen is left alone). Doesn't save or apply on its own.</summary>
         public static void ResetToDefaults()
         {
             MasterVolume = DefaultMasterVolume;
@@ -199,6 +203,8 @@ namespace DonkaPhiPisa.UI
         private static Volume _brightnessVolume;
         private static ColorAdjustments _brightnessAdjust;
 
+        /// <summary>Sets the brightness offset: makes the brightness Volume the first time, then adds the setting to
+        /// the scene's own exposure so dark scenes stay darker than bright ones.</summary>
         private static void ApplyBrightness()
         {
             if (_brightnessVolume == null)

@@ -16,6 +16,7 @@ namespace DonkaPhiPisa.Props
     {
         private static CampVan _instance;
 
+        /// <summary>Makes the one Camp Van object (kept across scenes) at start-up and checks every scene that loads from now on.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
@@ -36,6 +37,8 @@ namespace DonkaPhiPisa.Props
             StartCoroutine(SpawnWhenHosting(scene));
         }
 
+        /// <summary>Host: waits for hosting to start, then spawns the van (unless one is already in the scene) and the campfire
+        /// brother.</summary>
         private IEnumerator SpawnWhenHosting(Scene scene)
         {
             // hosting may start a while after the scene loads (pressing Host in the editor)

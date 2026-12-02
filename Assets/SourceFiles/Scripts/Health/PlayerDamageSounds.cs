@@ -55,6 +55,7 @@ namespace DonkaPhiPisa.Health
             _health = GetComponent<PlayerHealth>();
         }
 
+        /// <summary>Your own player only: makes the 2D impact and heartbeat sources and starts listening for health changes.</summary>
         public override void OnStartLocalPlayer()
         {
             // 2D sources: these are "in your head", not coming from somewhere in the world
@@ -71,6 +72,7 @@ namespace DonkaPhiPisa.Health
             _health.HealthChanged -= OnHealthChanged;
         }
 
+        /// <summary>Plays a random impact sound (slightly re-pitched) whenever health goes down. Healing is silent.</summary>
         private void OnHealthChanged(int oldValue, int newValue)
         {
             if (newValue >= oldValue || impactSounds == null || impactSounds.Length == 0) return;
@@ -81,6 +83,7 @@ namespace DonkaPhiPisa.Health
             _impactSource.PlayOneShot(clip, impactVolume);
         }
 
+        /// <summary>Local player: plays the death sound when you die, and fades/speeds the heartbeat with how low your health is.</summary>
         private void Update()
         {
             if (!isLocalPlayer || _heartbeatSource == null) return;
@@ -114,6 +117,7 @@ namespace DonkaPhiPisa.Health
             _heartbeatSource.pitch = Mathf.Lerp(1f, heartbeatMaxSpeed, _heartbeatLevel);
         }
 
+        /// <summary>A child object with a non-3D AudioSource, so it plays "in your head" rather than from a spot in the world.</summary>
         private AudioSource CreateSource(string name)
         {
             GameObject go = new GameObject(name);

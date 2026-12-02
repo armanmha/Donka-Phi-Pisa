@@ -108,6 +108,7 @@ namespace DonkaPhiPisa.Networking
             UpdateServer();
         }
 
+        // client: hooks up the roster handler and sends my name whenever it changes; clears the list once the client stops
         private void UpdateClient()
         {
             if (!NetworkClient.active)
@@ -138,6 +139,7 @@ namespace DonkaPhiPisa.Networking
             }
         }
 
+        // server: drops players who left and sends everyone the list right away when it changes, else every couple of seconds for the pings
         private void UpdateServer()
         {
             if (!NetworkServer.active)
@@ -171,6 +173,7 @@ namespace DonkaPhiPisa.Networking
                 if (conn != null && conn.isAuthenticated) conn.Send(msg);
         }
 
+        // server: one entry per connection with their name and ping, host first
         private RosterEntry[] BuildEntries()
         {
             var list = new List<RosterEntry>(NetworkServer.connections.Count);

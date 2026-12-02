@@ -40,6 +40,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             StartRound();
         }
 
+        /// <summary>A fresh "rock... paper... scissors..." countdown with no hands picked (and a taunt after the first round).</summary>
         private void StartRound()
         {
             _round++;
@@ -50,6 +51,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             if (_round > 1) BrotherLine = Pick(Taunts);
         }
 
+        /// <summary>Reads your pick until SHOOT, then after the reveal: a draw goes again, otherwise it's passed or failed.</summary>
         protected override void Tick(float dt)
         {
             float t = Time.time - _phaseStart;
@@ -86,6 +88,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             return ((int)_mine - (int)_his + 3) % 3 == 1 ? 1 : -1; // paper>rock, scissors>paper, rock>scissors
         }
 
+        /// <summary>The hand picked with 1 / 2 / 3 this frame, or None (also None while typing in the text chat).</summary>
         private static Hand ReadPick()
         {
 #if ENABLE_INPUT_SYSTEM
@@ -104,6 +107,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         // ---------------- drawing ----------------
 
+        /// <summary>The chant or SHOOT!, the three hand cards (yours green, his marked red) and who won.</summary>
         protected override void DrawGame(Rect area)
         {
             float s = S;

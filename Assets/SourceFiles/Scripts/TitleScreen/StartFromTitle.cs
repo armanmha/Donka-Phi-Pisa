@@ -18,6 +18,7 @@ namespace DonkaPhiPisa.TitleScreen
         /// <summary>The map Play was pressed in (hosting from the title screen goes there), or null.</summary>
         public static string StartedIn { get; private set; }
 
+        /// <summary>Editor only, before the first scene loads: picks up the map Play was pressed in, and if there is one, watches for the title screen.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Hook()
         {

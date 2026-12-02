@@ -88,6 +88,7 @@ namespace DonkaPhiPisa.Sound
             return src;
         }
 
+        /// <summary>Shared setup for Play and Loop: a fully 3D source with the clip, volume and range, no Doppler, not playing yet.</summary>
         private static AudioSource Setup(AudioSource src, AudioClip clip, float volume, float minDistance, float maxDistance, AudioRolloffMode rolloff)
         {
             src.clip = clip;

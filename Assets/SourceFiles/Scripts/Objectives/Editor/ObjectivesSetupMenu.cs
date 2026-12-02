@@ -9,6 +9,7 @@ namespace DonkaPhiPisa.Objectives.EditorTools
     /// <summary>Tools > Donka Phi Pisa > Objectives: puts an objective tracker (with its HUD) in the open scene.</summary>
     public static class ObjectivesSetupMenu
     {
+        /// <summary>Menu: adds an Objective Tracker to the open scene and selects it (or just selects the one already there).</summary>
         [MenuItem("Tools/Donka Phi Pisa/Objectives/Add Objective Tracker To Open Scene", priority = 0)]
         public static void AddTracker()
         {
@@ -141,6 +142,9 @@ namespace DonkaPhiPisa.Objectives.EditorTools
             return tracker;
         }
 
+        /// <summary>
+        /// Menu: the open scene picks 3 random orders + 1 optional from the forest pool each game (makes the pool if missing).
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Objectives/Use Forest Objectives (open scene)", priority = 21)]
         public static void UseForestObjectivesMenu()
         {
@@ -190,6 +194,7 @@ namespace DonkaPhiPisa.Objectives.EditorTools
             AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
         }
 
+        /// <summary>The scene's Objective Tracker (inactive ones too), or null.</summary>
         private static ObjectiveTracker FindTracker(Scene scene)
         {
             foreach (GameObject root in scene.GetRootGameObjects())

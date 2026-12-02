@@ -48,6 +48,9 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         protected override void OnBegin() => BrotherLine = "The whole thing, pledge.";
 
+        /// <summary>
+        /// Holding SPACE drinks and fills the gag meter in waves; letting go drains it. Ends on a full gag, an empty cup or the clock.
+        /// </summary>
         protected override void Tick(float dt)
         {
             bool holding = SpaceHeld();
@@ -78,6 +81,9 @@ namespace DonkaPhiPisa.NPC.Minigames
             else if (PlayTime >= timeLimit) { ResultLine = "\"Too slow. Finish it anyway.\""; Finish(false); }
         }
 
+        /// <summary>
+        /// Makes you as drunk as the share of the cup you got down (one full drink for the whole cup) and tells the server.
+        /// </summary>
         protected override void OnFinished(bool success)
         {
             // you get exactly as drunk as what you got down, pass or fail
@@ -96,6 +102,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             if (consumer != null) consumer.CmdChugged(drank); // counts toward alcohol poisoning
         }
 
+        /// <summary>The timer, the cup bar and the gag meter, with the key hints at the bottom.</summary>
         protected override void DrawGame(Rect area)
         {
             float s = S;

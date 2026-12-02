@@ -259,6 +259,7 @@ namespace DonkaPhiPisa.Monsters
             _vans = FindObjectsByType<DonkaPhiPisa.Props.PledgeVan>(FindObjectsSortMode.None);
         }
 
+        /// <summary>Every game: switches the NavMeshAgent off (the server turns it on) and adds its monster footsteps.</summary>
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
@@ -272,6 +273,10 @@ namespace DonkaPhiPisa.Monsters
             steps.hearRange = 35f;
         }
 
+        /// <summary>
+        /// Server: makes sure there's a NavMesh, puts it on walkable ground, starts it rising (Starting) and listens for
+        /// noises. If there's no NavMesh or ground nearby it never becomes ready and does nothing.
+        /// </summary>
         public override void OnStartServer()
         {
             if (!RuntimeNavMesh.Ensure())
@@ -372,6 +377,10 @@ namespace DonkaPhiPisa.Monsters
             Debug.Log($"[Rake] First encounter: showing itself to {player.name}.");
         }
 
+        /// <summary>
+        /// Server, every think during the first encounter: waits until the player has seen it long enough (then stares
+        /// back a moment), and ends it when time's up, they walk right up to it, or they can't be targeted any more.
+        /// </summary>
         private void TickDebut()
         {
             PlayerHazing p = _debutPlayer;
@@ -408,6 +417,10 @@ namespace DonkaPhiPisa.Monsters
         // Server brain
         // =====================================================================
 
+        /// <summary>
+        /// Every game: the debug colour. Server: handles the debug Freeze, syncs who it's hunting, runs Think a few
+        /// times a second, and turns it to face its target while it stands still.
+        /// </summary>
         private void Update()
         {
             UpdateDebugColor(); // every player's game (state is synced)
@@ -449,6 +462,10 @@ namespace DonkaPhiPisa.Monsters
             }
         }
 
+        /// <summary>
+        /// Server, every ThinkInterval: updates what it sees and hears, then runs the current state (roam, stalk, lurk,
+        /// chase, retreat, cooldown), switching states as players spot it, light it up or get away.
+        /// </summary>
         private void Think()
         {
             RefreshVans();
@@ -534,6 +551,10 @@ namespace DonkaPhiPisa.Monsters
 
         // ---------------- senses ----------------
 
+        /// <summary>
+        /// Server: remembers where it last saw or heard (footsteps, voice chat) each player, updates the light meter, and
+        /// sets _spotter once the nearest player staring at it in the dark has done so for noticeTime.
+        /// </summary>
         private void UpdateSenses()
         {
             PlayerHazing looker = null;
@@ -691,6 +712,7 @@ namespace DonkaPhiPisa.Monsters
         private bool CanSee(Vector3 from, Vector3 to) =>
             NPCVision.Clear(from, to) && !(treesBlockSight && TreeOcclusion.Blocks(from, to));
 
+        /// <summary>Where it last saw or heard this player, if they're still targetable and that was within memoryTime.</summary>
         private bool KnowsWhere(PlayerHazing p, out Vector3 position)
         {
             position = default;
@@ -759,6 +781,7 @@ namespace DonkaPhiPisa.Monsters
             return true;
         }
 
+        /// <summary>Goes back to wandering at wanderSpeed, heading for a random spot nearby.</summary>
         private void StartRoaming()
         {
             _roamingSince = Time.time;
@@ -768,6 +791,10 @@ namespace DonkaPhiPisa.Monsters
             RoamSomewhere();
         }
 
+        /// <summary>
+        /// Walks to a random walkable spot within roamRadius, optionally one at least <paramref name="avoidPlayersWithin"/> m
+        /// from every player. Keeps its old path if 10 tries find nothing.
+        /// </summary>
         private void RoamSomewhere(float avoidPlayersWithin = 0f)
         {
             for (int i = 0; i < 10; i++)
@@ -864,6 +891,10 @@ namespace DonkaPhiPisa.Monsters
             }
         }
 
+        /// <summary>
+        /// Retreating: once it's far enough from whoever scared it (or after 20 s), goes back to stalking its target, or
+        /// forgets them and wanders if they're past giveUpDistance. Keeps running if they followed.
+        /// </summary>
         private void TickRetreat()
         {
             if (Paused) return; // still flinching in the light
@@ -887,6 +918,7 @@ namespace DonkaPhiPisa.Monsters
 
         // ---------------- chasing ----------------
 
+        /// <summary>Gets Angry at this player: stands and screeches at them for chaseWindup (if set), then charges.</summary>
         private void StartChase(PlayerHazing player)
         {
             _target = player;
@@ -900,6 +932,10 @@ namespace DonkaPhiPisa.Monsters
             else _agent.SetDestination(player.transform.position);
         }
 
+        /// <summary>
+        /// Chasing: runs at the target (a fast lunge, then cruising speed) and hits them when close enough. Gives up into
+        /// cooldown when they can't be targeted, get too far away, or the chase runs too long.
+        /// </summary>
         private void TickChase()
         {
             if (!Targetable(_target)) { StartCooldown(); return; } // dead, being hazed, or safe in the van
@@ -992,6 +1028,7 @@ namespace DonkaPhiPisa.Monsters
             if (Arrived()) RoamSomewhere(cooldownAvoidRadius);
         }
 
+        /// <summary>How far the nearest living player is from <paramref name="point"/> (float.MaxValue if nobody's alive).</summary>
         private static float NearestPlayerDistance(Vector3 point)
         {
             float best = float.MaxValue;
@@ -1043,6 +1080,7 @@ namespace DonkaPhiPisa.Monsters
         private bool Arrived() =>
             _agent.isOnNavMesh && !_agent.pathPending && _agent.remainingDistance <= _agent.stoppingDistance + 0.2f;
 
+        /// <summary>Turns it on the spot towards where it thinks its target is.</summary>
         private void FaceTarget(float dt)
         {
             if (!KnowsWhere(_target, out Vector3 p)) return;
@@ -1052,6 +1090,7 @@ namespace DonkaPhiPisa.Monsters
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), 180f * dt);
         }
 
+        /// <summary>The debug text (synced as debugInfo): its state, target, who's staring at it, and the light meter.</summary>
         private string DebugText()
         {
             string target = KnowsWhere(_target, out Vector3 p)
@@ -1070,6 +1109,10 @@ namespace DonkaPhiPisa.Monsters
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"); // URP
         private static readonly int ColorId = Shader.PropertyToID("_Color");       // built-in shaders
 
+        /// <summary>
+        /// Every game, with the debug menu's "Colour by state" on: swaps its materials for one unlit colour showing its
+        /// state (only when the state changes). Off: puts the real materials back.
+        /// </summary>
         private void UpdateDebugColor()
         {
             if (!ShowColours)
@@ -1167,6 +1210,7 @@ namespace DonkaPhiPisa.Monsters
             DebugOptions.RemoveInfo(this);
         }
 
+        /// <summary>The debug menu's "Target:" line: who it's hunting (from the synced targetNetId) and how far away they are.</summary>
         private string TargetText()
         {
             if (targetNetId == 0 || !NetworkClient.spawned.TryGetValue(targetNetId, out NetworkIdentity who) || who == null)
@@ -1222,6 +1266,10 @@ namespace DonkaPhiPisa.Monsters
             DebugWaypoint.Draw(transform.position + Vector3.up * 2.6f, text, StateColor(state)); // pinned to the edge when off screen
         }
 
+        /// <summary>
+        /// The debug compass in the top right of your screen: a dot in the Wendigo's direction relative to where you're
+        /// looking, in its state colour, with its distance and state underneath.
+        /// </summary>
         private void DrawCompass()
         {
             NetworkIdentity me = NetworkClient.localPlayer;

@@ -29,6 +29,7 @@ namespace DonkaPhiPisa.TitleScreen
         private readonly List<string> _keys = new List<string>();
         private string _shown;
 
+        /// <summary>Screen opened: asks the online lobby list to keep refreshing while it's up, and forces a rebuild.</summary>
         private void OnEnable()
         {
             _shown = null;
@@ -46,6 +47,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (online != null) online.WantList = false;
         }
 
+        /// <summary>Gathers the online lobbies and Wi-Fi games, and rebuilds the rows and the status text only when that list changes.</summary>
         private void Update()
         {
             OnlineLobbies online = TitleMenuActions.Online;
@@ -84,6 +86,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        /// <summary>Swaps the rows for fresh copies of the template (full lobbies greyed out), relinks up / down, and keeps the selection.</summary>
         private void Rebuild(List<(string key, string text, bool canJoin, System.Action join)> entries)
         {
             // remember what was selected so the selection survives the rebuild

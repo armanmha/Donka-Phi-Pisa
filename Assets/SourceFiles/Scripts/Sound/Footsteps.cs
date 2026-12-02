@@ -116,6 +116,7 @@ namespace DonkaPhiPisa.Sound
             return set;
         }
 
+        /// <summary>Are these feet in water? Finds the map's water once per scene (and clears the cached layers on scene load).</summary>
         private static bool Wading(Vector3 feet)
         {
             if (!_hooked)
@@ -134,6 +135,7 @@ namespace DonkaPhiPisa.Sound
             return p.x >= o.x && p.x <= o.x + s.x && p.z >= o.z && p.z <= o.z + s.z;
         }
 
+        /// <summary>The surface of whichever terrain layer is painted strongest at this point (dirt if the terrain has no layers).</summary>
         private static Surface OnTerrain(Terrain t, Vector3 p)
         {
             if (t == null || t.terrainData == null) return Surface.Dirt;
@@ -149,6 +151,7 @@ namespace DonkaPhiPisa.Sound
             return best < layers.Length ? Of(layers[best]) : Surface.Dirt;
         }
 
+        /// <summary>Grass or dirt for a terrain layer, guessed from its name (or its colour if the name doesn't say). Cached per layer.</summary>
         private static Surface Of(TerrainLayer layer)
         {
             if (layer == null) return Surface.Dirt;
@@ -182,6 +185,7 @@ namespace DonkaPhiPisa.Sound
             return avg.g > avg.r * 1.05f && avg.g > avg.b * 1.1f;
         }
 
+        /// <summary>The surface of a non-terrain floor, guessed from its object and material names. Anything unknown counts as wood.</summary>
         private static Surface OnObject(Collider c)
         {
             string name = c.name;

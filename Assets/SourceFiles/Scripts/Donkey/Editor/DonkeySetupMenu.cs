@@ -41,6 +41,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             if (CreatePrefab() != null) AddDonkeysToScene();
         }
 
+        /// <summary>
+        /// Builds RidableDonkey.prefab from scratch (model, body, seat, rider-to-server NetworkTransform) and adds it to the open
+        /// scene's NetworkManager spawn list. Returns the prefab, or null in Play mode or if the model won't load.
+        /// </summary>
         [MenuItem(Menu + "1. Create Donkey Prefab + Register With NetworkManager", priority = 20)]
         public static GameObject CreatePrefab()
         {
@@ -359,6 +363,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             return speed;
         }
 
+        /// <summary>
+        /// Every vertex of the model in world space, skinned meshes baked in their current pose. No longer used for fitting:
+        /// the baked heights came out about double (see <see cref="FitToAnimations"/>).
+        /// </summary>
         private static List<Vector3> BakedVertices(GameObject visual)
         {
             var points = new List<Vector3>();
@@ -376,6 +384,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             return points;
         }
 
+        /// <summary>The model's clip called <paramref name="name"/>, ignoring case and any "Armature|" style prefix. Null if there isn't one.</summary>
         private static AnimationClip FindClip(GameObject animated, string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
@@ -409,6 +418,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             return values[values.Count / 2];
         }
 
+        /// <summary>
+        /// Drops 3 donkeys on the ground a short walk ahead of the scene's spawn point, under a "Donkeys" object.
+        /// Skips it if the scene already has any donkeys.
+        /// </summary>
         [MenuItem(Menu + "2. Add Donkeys To Open Scene", priority = 21)]
         public static void AddDonkeysToScene()
         {
@@ -531,6 +544,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
 
         // ------------------------------------------------------------------
 
+        /// <summary>The world-space box around every renderer under <paramref name="go"/>, hidden ones too (a 1 m box if it has none).</summary>
         private static Bounds WorldBounds(GameObject go)
         {
             Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);

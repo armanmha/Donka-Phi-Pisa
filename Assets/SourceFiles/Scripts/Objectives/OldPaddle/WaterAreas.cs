@@ -35,6 +35,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return result;
         }
 
+        /// <summary>True if the renderer, one of its parents, or one of its materials/shaders has a water word (water, lake,
+        /// river...) in its name.</summary>
         public static bool LooksLikeWater(Renderer r)
         {
             if (r == null) return false;

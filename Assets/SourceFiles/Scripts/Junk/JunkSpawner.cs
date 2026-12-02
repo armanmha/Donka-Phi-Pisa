@@ -31,6 +31,10 @@ namespace DonkaPhiPisa.Junk
         /// <summary>Server: how many of each junk spawned on this map.</summary>
         public static readonly Dictionary<string, int> SpawnedThisMap = new Dictionary<string, int>();
 
+        /// <summary>
+        /// Server: scatters this map's junk (rare things first, then a handful round each landmark, then a few in the woods)
+        /// and has the brothers pick tonight's wanted list from what spawned. Does nothing if no junk items are built.
+        /// </summary>
         [Server]
         public static void ServerSpawn()
         {
@@ -99,6 +103,7 @@ namespace DonkaPhiPisa.Junk
             return from.Count > 0 ? from[Random.Range(0, from.Count)] : available[0].id;
         }
 
+        /// <summary>Server: spawns one piece of junk resting at <paramref name="spot"/> at a random angle, and counts it for this map.</summary>
         private static void Spawn(string id, Vector3 spot, List<Vector3> placed)
         {
             ItemData item = ItemDatabase.Get(id);
@@ -146,6 +151,9 @@ namespace DonkaPhiPisa.Junk
             foreach (ShopEntry s in JunkCatalog.Shop) Register(manager, s.itemId); // bought items that don't fit are set down
         }
 
+        /// <summary>
+        /// Adds one item's world prefab to the NetworkManager's spawn list, and registers it with the client straight away if connected.
+        /// </summary>
         private static void Register(NetworkManager manager, string id)
         {
             ItemData item = ItemDatabase.Find(id);

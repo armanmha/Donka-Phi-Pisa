@@ -29,6 +29,7 @@ namespace DonkaPhiPisa.Items
 
         public bool CanInteract(PlayerInteractor player) => true;
 
+        /// <summary>Server: tops the player up to <see cref="fillTo"/> rolls (or says they're full) and reports the "grab the TP" objective.</summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {

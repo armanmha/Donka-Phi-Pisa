@@ -62,6 +62,7 @@ namespace DonkaPhiPisa.Items
         /// <summary>True while the local player is climbing a rope.</summary>
         public bool IsClimbing => _climbing != null;
 
+        /// <summary>Picks the climbable rope nearest along the crosshair within <see cref="grabReach"/>, skipping ones someone else is on.</summary>
         private void FindClimbTarget()
         {
             _climbTarget = null;
@@ -93,6 +94,7 @@ namespace DonkaPhiPisa.Items
             return false;
         }
 
+        /// <summary>Grabs the rope we're looking at where our hands are, tells the server we're on it, and switches to riding mode.</summary>
         private void StartClimb()
         {
             if (_climbTarget == null || _cc == null || !_cc.enabled) return;
@@ -110,6 +112,10 @@ namespace DonkaPhiPisa.Items
             if (_fpc != null) _fpc.IsRiding = true; // no walking or gravity; looking around still works
         }
 
+        /// <summary>
+        /// Every frame on the rope: knocks you off if needed, climbs or slides with W/S, swings with A/D, spends stamina,
+        /// tries the pull-up at the top, lets go at the bottom, and moves the body to hang below the hands.
+        /// </summary>
         private void UpdateClimb()
         {
             // knocked off: the rope's gone, someone else got it first, scared or hazed (controls locked), ragdolled, dead
@@ -179,6 +185,10 @@ namespace DonkaPhiPisa.Items
             _cc.Move((target - transform.position) * (1f - Mathf.Exp(-25f * dt)));
         }
 
+        /// <summary>
+        /// At the top: starts the pull-up onto the ledge if there's floor and room to stand just past the edge.
+        /// Returns false (and waits a second before trying again) when there's no room.
+        /// </summary>
         private bool TryMantle()
         {
             // onto the ledge: a step past the edge, toward where the rope is tied (or the way we're facing, off a beam)
@@ -212,6 +222,7 @@ namespace DonkaPhiPisa.Items
             return true;
         }
 
+        /// <summary>Moves the body through the pull-up: up level with the ledge, then forward onto it, then lets go of the rope.</summary>
         private void UpdateMantle()
         {
             _mantleT += Time.deltaTime / Mathf.Max(0.05f, mantleTime);
@@ -224,6 +235,7 @@ namespace DonkaPhiPisa.Items
             if (t >= 1f) StopClimb(false);
         }
 
+        /// <summary>Lets go of the rope (tells the server), gives back normal movement and stamina, and hops a little if we jumped off.</summary>
         private void StopClimb(bool jumpOff)
         {
             if (_climbing != null)

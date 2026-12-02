@@ -21,6 +21,7 @@ namespace DonkaPhiPisa.Voice
             _maxLatency = Mathf.RoundToInt(sampleRate * maxLatencySeconds);
         }
 
+        /// <summary>Adds n received samples. Called from the network side; drops the oldest audio if it's over the latency limit.</summary>
         public void Write(float[] src, int n)
         {
             lock (_lock)
@@ -84,6 +85,8 @@ namespace DonkaPhiPisa.Voice
             return x < 0f ? -limited : limited;
         }
 
+        /// <summary>Audio thread: multiplies the carrier by the voice, stepping through the 24 kHz samples at the output rate
+        /// and blending between neighbours. Silence when there's no buffer yet.</summary>
         private void OnAudioFilterRead(float[] data, int channels)
         {
             VoiceJitterBuffer buffer = Buffer;

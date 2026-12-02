@@ -157,6 +157,10 @@ namespace DonkaPhiPisa.Consumables
 
         // ---------------- update ----------------
 
+        /// <summary>
+        /// Local player only: eases the level toward the target (fading once the buzz runs out), fires SoberedUp when it
+        /// hits zero, and applies the screen, movement and audio effects for this frame.
+        /// </summary>
         private void Update()
         {
             if (!IsLocal) return;
@@ -178,6 +182,10 @@ namespace DonkaPhiPisa.Consumables
             ApplyAudio(L);
         }
 
+        /// <summary>
+        /// The stumbling: sideways sway, wandering and the odd lurch, handed to FirstPersonController as ExtraVelocity,
+        /// plus slowly turning you off course. Does nothing while sober, respawning or input-locked.
+        /// </summary>
         private void ApplyMovement(float L, float t, float dt)
         {
             if (_fpc != null) _fpc.ExtraVelocity = Vector3.zero;
@@ -223,6 +231,10 @@ namespace DonkaPhiPisa.Consumables
             transform.Rotate(0f, veer * yawDrift * feel * movingScale * dt, 0f);
         }
 
+        /// <summary>
+        /// Drives the drunk post-processing (lens wobble, colour fringing, hue drift, blur, vignette) from the level.
+        /// Switches the volume off when sober, and only makes it the first time you drink.
+        /// </summary>
         private void ApplyScreen(float L, float t)
         {
             if (L <= 0.001f)
@@ -264,6 +276,7 @@ namespace DonkaPhiPisa.Consumables
             _vignette.intensity.Override(maxVignette * L);
         }
 
+        /// <summary>Muffles everything you hear by putting a low-pass filter on your own audio listener (added the first time you drink).</summary>
         private void ApplyAudio(float L)
         {
             if (!muffleAudio) return;
@@ -282,6 +295,7 @@ namespace DonkaPhiPisa.Consumables
 
         // ---------------- setup ----------------
 
+        /// <summary>Makes the global post-processing volume and its profile in code the first time it's needed (nothing to set up in the scene).</summary>
         private void EnsureVolume()
         {
             if (_volume != null) return;

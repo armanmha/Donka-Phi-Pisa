@@ -52,6 +52,10 @@ namespace DonkaPhiPisa.FratHouse
             _mirrorCam = null; _rt = null; _material = null;
         }
 
+        /// <summary>
+        /// Puts the mirror camera at your reflection in the glass and clips everything behind the glass. Turns the camera off
+        /// when you're too far, behind the mirror, or it's off screen.
+        /// </summary>
         private void LateUpdate()
         {
             Camera main = Camera.main;
@@ -93,6 +97,7 @@ namespace DonkaPhiPisa.FratHouse
             _mirrorCam.enabled = true;
         }
 
+        /// <summary>Makes the reflection texture (again if the screen size changed) and, the first time, the hidden mirror camera.</summary>
         private void EnsureTargets(Camera main)
         {
             int w = Mathf.Max(64, Mathf.RoundToInt(Screen.width * resolutionScale));
@@ -117,6 +122,7 @@ namespace DonkaPhiPisa.FratHouse
 
         // ---------------- show your own body to the mirror camera only ----------------
 
+        /// <summary>Just before the mirror camera renders: switches your hidden body to fully visible, remembering how it was.</summary>
         private void BeginCamera(ScriptableRenderContext ctx, Camera cam)
         {
             if (cam != _mirrorCam) return;
@@ -131,6 +137,7 @@ namespace DonkaPhiPisa.FratHouse
             }
         }
 
+        /// <summary>Right after the mirror camera renders: hides your body again.</summary>
         private void EndCamera(ScriptableRenderContext ctx, Camera cam)
         {
             if (cam != _mirrorCam || _ownBody == null) return;
@@ -140,6 +147,7 @@ namespace DonkaPhiPisa.FratHouse
             _ownBody = null;
         }
 
+        /// <summary>The local player's body renderers, or null if there's no local player or their body isn't hidden from them.</summary>
         private static Renderer[] LocalBody()
         {
             NetworkIdentity me = NetworkClient.localPlayer;

@@ -19,6 +19,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
         private const string SettingsFolder = "Assets/SourceFiles/Resources/Donkey";
         private const string SettingsPath = SettingsFolder + "/DonkeySpawning.asset";
 
+        /// <summary>When the editor loads (not entering Play mode), runs <see cref="SetUp"/> if the settings or the sleeper's NetworkIdentity are missing.</summary>
         static DonkeySpawningSetup()
         {
             EditorApplication.delayCall += () =>
@@ -36,6 +37,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
                    (sleeper != null && sleeper.GetComponent<NetworkIdentity>() == null);
         }
 
+        /// <summary>
+        /// Makes the sleeping donkey prefab if it's missing and gives it a NetworkIdentity, then creates or updates the
+        /// DonkeySpawning settings to point at both prefabs. Edit mode only.
+        /// </summary>
         [MenuItem(Menu + "Set Up Donkey Spawning", priority = 40)]
         public static void SetUp()
         {
@@ -82,6 +87,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             DonkeySpawner.ServerSpawn();
         }
 
+        /// <summary>Host only: puts your player 12 m from the closest herd's middle.</summary>
         [MenuItem(Menu + "Play Mode: Teleport To Nearest Herd", priority = 61)]
         public static void ToNearestHerd()
         {
@@ -95,6 +101,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             Teleport(me, best.Value + new Vector3(0f, 0f, -12f)); // 12 m away, so they don't all get up at once
         }
 
+        /// <summary>Host only: puts your player 4 m from the sleeping donkey, if this map has one.</summary>
         [MenuItem(Menu + "Play Mode: Teleport To Sleeping Donkey", priority = 62)]
         public static void ToSleeper()
         {
@@ -105,6 +112,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             Teleport(me, DonkeySpawner.SleeperSpot.Value + new Vector3(0f, 0f, -4f));
         }
 
+        /// <summary>Host only: makes the donkey closest to you bray, heard on this game only.</summary>
         [MenuItem(Menu + "Play Mode: Make Nearest Donkey Bray", priority = 63)]
         public static void BrayNearest()
         {
@@ -133,6 +141,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             return body != null ? body.transform : me.transform;
         }
 
+        /// <summary>Moves the player's body to a spot on the terrain, turning the CharacterController off for the move so it sticks.</summary>
         private static void Teleport(Transform body, Vector3 to)
         {
             float h = DonkaPhiPisa.Objectives.OldPaddle.WaterAreas.TerrainHeight(to);

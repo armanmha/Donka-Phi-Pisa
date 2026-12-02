@@ -53,6 +53,8 @@ namespace StarterAssets
             }
         }
 
+        // Puts the player back where they started (facing 90 degrees, not their starting rotation), stops their fall,
+        // turns the camera to match and plays the respawn sound. Used for falling off the map and by PlayerHealth.
         public void Respawn() // public so PlayerHealth can respawn a dead player
 {
     // Disable the CharacterController so we can manually adjust position
@@ -87,6 +89,7 @@ namespace StarterAssets
 
 }
 
+        // Zeroes the controller's falling speed; for the third-person controller it has to reach into a private field.
         private void ResetVerticalVelocity()
         {
             // Ensures no residual vertical velocity after respawning

@@ -16,6 +16,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const int Height = 1080;
         private const string CameraName = "TitleCamera";
 
+        /// <summary>Renders TitleCamera once into a 1920x1080 texture, saves it to the Desktop with a timestamp and shows it in Finder.</summary>
         [MenuItem("Tools/Donka Phi Pisa/Title Screen/Save Screenshot (1920x1080)", priority = 50)]
         public static void Save()
         {

@@ -22,6 +22,7 @@ namespace DonkaPhiPisa.Junk
 
         public bool CanInteract(PlayerInteractor player) => VanShop.OpenVan() != null && !WantedNoteReader.Reading;
 
+        /// <summary>The E prompt: the price if the team can afford it, otherwise rep only, the swats on offer, or the swat confirmation.</summary>
         public string GetPrompt(PlayerInteractor player)
         {
             string what = entry.count > 1 ? $"{entry.name} (x{entry.count})" : entry.name;
@@ -38,6 +39,9 @@ namespace DonkaPhiPisa.Junk
 
         public void ServerInteract(PlayerInteractor player) { } // buying goes through VanShop's own message
 
+        /// <summary>
+        /// E: buys with rep if the team can afford it; otherwise the first E asks about swats and a second E within a few seconds takes them.
+        /// </summary>
         public void LocalInteract(PlayerInteractor player)
         {
             if (Affordable)

@@ -31,6 +31,9 @@ namespace DonkaPhiPisa.Props
             Bank(mat, from, dir, mid, far, width * 1.3f, 1f, MistColorDeep, groundAt);   // the thick of it
         }
 
+        /// <summary>One stretch of mist along the road, from <paramref name="start"/> to <paramref name="end"/> m out, sat on the
+        /// ground there. It rolls in over 5 s, drifts, and cleans itself up afterwards.</summary>
+
         private static void Bank(Material mat, Vector3 from, Vector3 dir, float start, float end, float width, float density,
             Color colour, System.Func<Vector3, float> groundAt)
         {
@@ -138,6 +141,7 @@ namespace DonkaPhiPisa.Props
             return ps;
         }
 
+        /// <summary>Draws the particles as soft billboards with the smoke material, sorted by distance, with no shadows.</summary>
         private static void Render(ParticleSystem ps, Material mat, float maxSize)
         {
             var r = ps.GetComponent<ParticleSystemRenderer>();

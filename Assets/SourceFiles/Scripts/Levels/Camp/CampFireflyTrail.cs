@@ -51,6 +51,7 @@ namespace DonkaPhiPisa.Levels
             return points;
         }
 
+        /// <summary>Every "Firefly Bundle" object in the open scene, switched off ones included.</summary>
         private static List<GameObject> FindBundles()
         {
             var list = new List<GameObject>();
@@ -77,6 +78,10 @@ namespace DonkaPhiPisa.Levels
             _litSet.Clear();
         }
 
+        /// <summary>
+        /// On the Camp only: sets the trail up once the van exists, then lights each bundle as the van drives past it
+        /// (and all of them once it's parked at the exit).
+        /// </summary>
         private void Update()
         {
             if (SceneManager.GetActiveScene().name != PledgeVanSpawner.CampScene || !NetworkClient.active) return;
@@ -101,6 +106,10 @@ namespace DonkaPhiPisa.Levels
             for (int i = 0; i <= furthest; i++) Light(_bundles[i]);
         }
 
+        /// <summary>
+        /// Once per Camp load: switches off the old walk-out exits, collects the bundles sorted nearest the van first,
+        /// and turns them all dark.
+        /// </summary>
         private void SetUp(PledgeVan van)
         {
             _setUp = true;

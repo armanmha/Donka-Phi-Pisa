@@ -23,6 +23,10 @@ namespace DonkaPhiPisa.Flashlight
 
         private static readonly List<GameObject> Spawned = new List<GameObject>();
 
+        /// <summary>
+        /// Server: removes the last map's stations, then puts one out in each distance band from the spawn, away from the
+        /// van, the Paddle Tree, the altar and each other, with the panel facing back toward the spawn.
+        /// </summary>
         [Server]
         public static void ServerSpawn()
         {

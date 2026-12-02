@@ -11,6 +11,7 @@ namespace DonkaPhiPisa.Lighting.EditorTools
     /// </summary>
     public static class AmbientLightMenu
     {
+        /// <summary>The menu item: selects the scene's AmbientLightSettings if it has one, otherwise adds one (undoable).</summary>
         [MenuItem("Tools/Donka Phi Pisa/Lighting/Add Ambient Light Settings To Open Scene", priority = 20)]
         public static void AddSettings()
         {

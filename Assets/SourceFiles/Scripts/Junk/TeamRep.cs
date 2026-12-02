@@ -82,6 +82,7 @@ namespace DonkaPhiPisa.Junk
 
         private void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
 
+        /// <summary>Registers the junk prefabs for the new scene and, on a new map, clears tonight's wanted list and earnings (rep stays).</summary>
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             JunkSpawner.RegisterPrefabs();
@@ -235,6 +236,10 @@ namespace DonkaPhiPisa.Junk
             UpdateClient();
         }
 
+        /// <summary>
+        /// Host: recounts how much of the wanted list the team has (updating the objectives line) and sends rep and the list
+        /// to everyone when they change, or every few seconds. When the game ends it resets rep and the other per-run state.
+        /// </summary>
         private void UpdateServer()
         {
             if (!NetworkServer.active)
@@ -292,6 +297,7 @@ namespace DonkaPhiPisa.Junk
             return sb.ToString();
         }
 
+        /// <summary>Client: listens for the host's rep messages, and clears this game's copy once disconnected.</summary>
         private void UpdateClient()
         {
             if (!NetworkClient.active)
@@ -312,6 +318,7 @@ namespace DonkaPhiPisa.Junk
             _clientHooked = true;
         }
 
+        /// <summary>Client: takes the host's rep and wanted list as this game's copy and tells the UI it changed.</summary>
         private static void OnRepState(RepStateMessage msg)
         {
             Rep = msg.rep;

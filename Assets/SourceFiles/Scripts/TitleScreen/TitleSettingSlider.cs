@@ -59,6 +59,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (valueText != null) valueText.text = Format(setting, _slider.value);
         }
 
+        /// <summary>The slider's min and max for each setting (same limits as the in-game Settings board).</summary>
         private static void Range(TitleSliderSetting s, out float min, out float max)
         {
             switch (s)
@@ -74,6 +75,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        /// <summary>Reads the GameSettings value this slider controls.</summary>
         private static float Get(TitleSliderSetting s)
         {
             switch (s)
@@ -91,6 +93,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        /// <summary>Writes the slider's value into the matching GameSettings value (Apply is called separately).</summary>
         private static void Set(TitleSliderSetting s, float v)
         {
             switch (s)
@@ -108,6 +111,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        /// <summary>The text shown next to the slider: percent, "x1.0", degrees, "Muted" / "Off" at zero, etc.</summary>
         private static string Format(TitleSliderSetting s, float v)
         {
             switch (s)

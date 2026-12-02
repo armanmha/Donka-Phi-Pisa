@@ -41,6 +41,8 @@ namespace DonkaPhiPisa.Revive.EditorTools
 
         private static readonly HashSet<string> UsedMeshNames = new HashSet<string>();
 
+        /// <summary>The menu item: scales the forest's birch to the terrain's tree size (then wider and taller), adds the hooks, plank,
+        /// hanging paddles and roots, and saves the prefab. Returns it (null in Play mode or without the birch).</summary>
         [MenuItem(Menu + "Build Paddle Tree", priority = 40)]
         public static GameObject Build()
         {
@@ -117,6 +119,8 @@ namespace DonkaPhiPisa.Revive.EditorTools
             finally { Object.DestroyImmediate(root); }
         }
 
+        /// <summary>The preview menu item: drops the Paddle Tree (building it first if needed) on the ground where the Scene view
+        /// is looking.</summary>
         [MenuItem(Menu + "Add Paddle Tree To Open Scene (preview)", priority = 41)]
         public static void AddToOpenScene()
         {
@@ -740,6 +744,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return ((h ^ (h >> 16)) & 0xffff) / 65535f;
         }
 
+        /// <summary>Loads or makes a URP Lit material in the materials folder and sets its colour, metallic and smoothness.</summary>
         private static Material Lit(string name, Color color, float metallic, float smoothness)
         {
             string path = $"{MaterialFolder}/{name}.mat";
@@ -756,6 +761,8 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return mat;
         }
 
+        /// <summary>Saves the pixels as a PNG in the textures folder, imported crunchy (point filtered, no mipmaps) like the PSX
+        /// trees.</summary>
         private static Texture2D SaveTexture(string name, int w, int h, Color32[] pixels, bool cutout)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -779,6 +786,8 @@ namespace DonkaPhiPisa.Revive.EditorTools
         // Meshes
         // =====================================================================
 
+        /// <summary>A child object showing <paramref name="mesh"/> with <paramref name="mat"/> at a local position, rotation and
+        /// scale.</summary>
         private static void Part(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, Quaternion? rot = null,
             bool shadows = true, Vector3? scale = null)
         {
@@ -843,6 +852,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
         private static Mesh Cylinder(string name, float radius, float height, int sides) =>
             Lathe(name, new[] { new Vector2(0f, -height * 0.5f), new Vector2(radius, -height * 0.5f), new Vector2(radius, height * 0.5f), new Vector2(0f, height * 0.5f) }, sides);
 
+        /// <summary>A round mesh made by spinning a (radius, height) profile round the Y axis.</summary>
         private static Mesh Lathe(string name, Vector2[] profile, int segments)
         {
             var verts = new List<Vector3>();
@@ -893,6 +903,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return SaveMesh(mesh);
         }
 
+        /// <summary>Saves a mesh asset under its own name (a repeated name gets a number, so nothing overwrites another part).</summary>
         private static Mesh SaveMesh(Mesh mesh)
         {
             string baseName = mesh.name;

@@ -102,6 +102,7 @@ namespace DonkaPhiPisa.TitleScreen
             Show(_history.Pop(), restore: true);
         }
 
+        /// <summary>Makes a screen the current one and selects its first item, or (coming back) the item you were last on.</summary>
         private void Show(GameObject screen, bool restore)
         {
             _current = screen;
@@ -113,6 +114,10 @@ namespace DonkaPhiPisa.TitleScreen
             Select(target);
         }
 
+        /// <summary>
+        /// Hides the menu while the Settings board is up, handles Esc / B to go back (unless something else used that press),
+        /// keeps something on the current screen selected, and ticks when the selection moves.
+        /// </summary>
         private void Update()
         {
             // the team's Settings board draws over everything; step aside while it's up
@@ -196,6 +201,7 @@ namespace DonkaPhiPisa.TitleScreen
             return false;
         }
 
+        /// <summary>Esc on the keyboard, or B (east button) on a gamepad, this frame.</summary>
         private static bool BackPressed()
         {
 #if ENABLE_INPUT_SYSTEM

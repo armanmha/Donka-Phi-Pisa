@@ -24,6 +24,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const string RunPath = "Assets/SourceFiles/Characters/Animations/Run.fbx";
         private const string SilhouettePath = "Assets/SourceFiles/TitleScreen/Materials/ScareSilhouette.mat";
 
+        /// <summary>
+        /// Throws away any old "Title Scare Loop" and builds a new one, placing every marker from TitleCamera's view and the
+        /// house's size, and hooking up the lights, the camera to shake and the title music.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Title Screen/Set Up Scare Loop", priority = 44)]
         public static void SetUp()
         {
@@ -209,6 +213,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return null;
         }
 
+        // the box around everything drawn under an object (false if nothing is drawn)
         private static bool TryBounds(GameObject go, out Bounds bounds)
         {
             bounds = default;
@@ -284,6 +289,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return groups.ToArray();
         }
 
+        // a plain black unlit material for his silhouette, made once and saved as an asset
         private static Material SilhouetteMaterial()
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(SilhouettePath);

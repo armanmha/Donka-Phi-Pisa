@@ -84,6 +84,7 @@ namespace DonkaPhiPisa.Donkey
 
         // ---------------- server ----------------
 
+        /// <summary>Server, on spawn: maybe starts it lying down, and staggers its first bray so a herd doesn't bray all at once.</summary>
         [Server]
         private void ServerHerdStart()
         {
@@ -92,6 +93,10 @@ namespace DonkaPhiPisa.Donkey
             _nextBrayAt = Time.time + Random.Range(5f, brayEvery.y); // not all at once
         }
 
+        /// <summary>
+        /// Server, 4 times a second: nervous brays when the Rake is near, then (with nobody on it) flees the Rake or a sprinting
+        /// player, gets up when someone walks close, lies down / gets up on its timer, and brays now and then (which the Rake hears).
+        /// </summary>
         [Server]
         private void ServerHerdUpdate()
         {
@@ -153,6 +158,7 @@ namespace DonkaPhiPisa.Donkey
             }
         }
 
+        /// <summary>Server: stops wandering and lies down for a random while.</summary>
         [Server]
         private void LieDown()
         {
@@ -162,6 +168,7 @@ namespace DonkaPhiPisa.Donkey
             _lieChangeAt = Time.time + Random.Range(lieDownFor.x, lieDownFor.y);
         }
 
+        /// <summary>Server: gets up (it can't move or be ridden until the get-up animation finishes), then stays up for a random while.</summary>
         [Server]
         private void StandUp()
         {
@@ -188,6 +195,10 @@ namespace DonkaPhiPisa.Donkey
             StartFlee(from);
         }
 
+        /// <summary>
+        /// Server: picks a spot 15-25 m away from <paramref name="from"/>, inside the map walls and out of the water, and
+        /// gallops there. If there's nowhere to go it stays put.
+        /// </summary>
         [Server]
         private void StartFlee(Vector3 from)
         {
@@ -258,6 +269,7 @@ namespace DonkaPhiPisa.Donkey
             _rakesFoundAt = -10f;
         }
 
+        /// <summary>The closest Rake that's already out (not still starting), or null. The list of Rakes is refreshed once a second.</summary>
         private static Wendigo NearestRake(Vector3 from, out float distance)
         {
             if (Time.time - _rakesFoundAt > 1f || Time.time < _rakesFoundAt)

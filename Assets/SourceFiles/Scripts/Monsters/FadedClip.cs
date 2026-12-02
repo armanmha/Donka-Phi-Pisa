@@ -15,6 +15,10 @@ namespace DonkaPhiPisa.Monsters
 
         public bool Playing => _playing;
 
+        /// <summary>
+        /// Starts <paramref name="clip"/> on <paramref name="source"/> from <paramref name="startAt"/> seconds in, for
+        /// <paramref name="length"/> seconds, with the given fades. Stops whatever the source was playing.
+        /// </summary>
         public void Play(AudioSource source, AudioClip clip, float volume, float pitch, float startAt, float length,
             float fadeIn, float fadeOut)
         {
@@ -46,6 +50,7 @@ namespace DonkaPhiPisa.Monsters
             _fadeOut = Mathf.Max(0.01f, fade);
         }
 
+        /// <summary>Call every frame: sets the volume for the fade in / out and stops it once its stretch is over.</summary>
         public void Tick()
         {
             if (!_playing || _source == null) return;

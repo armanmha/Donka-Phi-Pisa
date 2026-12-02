@@ -39,6 +39,10 @@ namespace DonkaPhiPisa.CameraEffects
             _isLocal = root == null || root.isLocalPlayer;
         }
 
+        /// <summary>
+        /// Local player only: after Cinemachine's noise stage, adds the slow Perlin roll/tilt/drift and the breathing FOV,
+        /// all scaled by how drunk you are. Does nothing when sober.
+        /// </summary>
         protected override void PostPipelineStageCallback(
             CinemachineVirtualCameraBase vcam, CinemachineCore.Stage stage, ref CameraState state, float deltaTime)
         {

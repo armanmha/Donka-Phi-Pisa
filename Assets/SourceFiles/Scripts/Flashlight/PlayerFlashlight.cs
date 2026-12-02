@@ -234,6 +234,10 @@ namespace DonkaPhiPisa.Flashlight
 
         public override void OnStopServer() => ServerFlashlights.Remove(this);
 
+        /// <summary>
+        /// Every game: builds the held flashlight (model, spot light beam, switched off) and its audio source at the head.
+        /// Only your own beam casts shadows.
+        /// </summary>
         private void CreateRig()
         {
             // not parented to the eyes: it chases them each frame instead, which gives it a little sway
@@ -298,6 +302,7 @@ namespace DonkaPhiPisa.Flashlight
             return model;
         }
 
+        /// <summary>One coloured primitive of the built-in model, with no collider. Cylinders are laid along Z unless <paramref name="alongZ"/> is false.</summary>
         private static Renderer AddPart(Transform parent, PrimitiveType shape, Vector3 position, Vector3 scale, Color color, bool alongZ = true)
         {
             GameObject part = GameObject.CreatePrimitive(shape);
@@ -326,6 +331,10 @@ namespace DonkaPhiPisa.Flashlight
             _lastRechargeTime = Time.time;
         }
 
+        /// <summary>
+        /// Server, every frame: switches the light off if you can't use it (dead, hands full, on the charger), drains the
+        /// battery while it's on (telling everyone when it dies), and keeps isCharging up to date.
+        /// </summary>
         private void ServerUpdate()
         {
             // the light only works while the flashlight is in your hand, and you're alive
@@ -360,6 +369,7 @@ namespace DonkaPhiPisa.Flashlight
         }
         private DonkaPhiPisa.NPC.PlayerHazing _hazing;
 
+        /// <summary>Server: turns the light on or off, or tells you why not (hands full, on the charger, dead battery).</summary>
         [Command]
         private void CmdToggle()
         {
@@ -382,6 +392,7 @@ namespace DonkaPhiPisa.Flashlight
             isOn = !isOn;
         }
 
+        /// <summary>Server: uses up a Battery from your inventory for a full charge, unless it's already full or you have none.</summary>
         [Command]
         private void CmdSwapBattery()
         {
@@ -413,6 +424,10 @@ namespace DonkaPhiPisa.Flashlight
 
         // ---------------- per frame ----------------
 
+        /// <summary>
+        /// Server runs the battery; your own game reads F (toggle) and R (new battery) and sends your look pitch.
+        /// No flashlight keys while paused or being hazed.
+        /// </summary>
         private void Update()
         {
             if (isServer) ServerUpdate();
@@ -444,6 +459,10 @@ namespace DonkaPhiPisa.Flashlight
             }
         }
 
+        /// <summary>
+        /// Every game: raises or lowers the held flashlight toward where the player looks, plays the plug-in / whoosh /
+        /// click sounds, and lights the beam (dimmed by the battery) once it's nearly up.
+        /// </summary>
         private void LateUpdate()
         {
             if (_rig == null) return;
@@ -605,6 +624,7 @@ namespace DonkaPhiPisa.Flashlight
             }
         }
 
+        /// <summary>Draws a ring texture over the gauge, tinted and turned clockwise by <paramref name="angle"/> degrees around its centre.</summary>
         private static void DrawArcTexture(Rect gauge, Texture2D texture, float angle, Color color)
         {
             Vector2 centre = gauge.center;

@@ -265,6 +265,8 @@ namespace DonkaPhiPisa.TitleScreen
             CamcorderOverlay.Rewind = 0f;
         }
 
+        // finds anything not hooked up by name, remembers the camera, music and lights as they start, builds the static,
+        // message and fire, readies the figure and the sound sources, then starts calm
         private void Start()
         {
             if (music == null) music = FindNamed<AudioSource>("Title Ambience");
@@ -312,6 +314,7 @@ namespace DonkaPhiPisa.TitleScreen
             Calm();
         }
 
+        // runs the idle clock (stopped in a submenu) and everything that builds with it, until it's time for the jumpscare
         private void Update()
         {
             if (_scaring) return;
@@ -361,6 +364,7 @@ namespace DonkaPhiPisa.TitleScreen
 
         // ---------------------------------------------------------------- the figure
 
+        // where he is in his routine: first the walk behind the house, then the forest sighting
         private void UpdateFigure()
         {
             if (figure == null) return;
@@ -491,6 +495,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        // how see-through he is (0..1), on the copies made by BeginFade
         private void SetFade(float alpha)
         {
             if (_fadeMaterials == null) return;
@@ -507,6 +512,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        // throws away the see-through copies (Show / Hide put his own materials back)
         private void EndFade()
         {
             if (_fadeMaterials == null) return;
@@ -573,6 +579,8 @@ namespace DonkaPhiPisa.TitleScreen
         // the colour of the last of it: a deep ember red
         private static readonly Color EmberColor = new Color(1f, 0.32f, 0.08f);
 
+        // remembers the fire's light and its starting flame settings (the ones in FireDies it actually has), and its smoke,
+        // so it can be burned down and relit
         private void SetUpCampfire()
         {
             if (campfireFlames == null) campfireFlames = GameObject.Find("CampfireFlames");
@@ -654,6 +662,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (campfireLight != null) campfireLight.color = Color.Lerp(_fireLightColor, EmberColor, p);
         }
 
+        // the fire back to how it started: full flames, its own smoke and light colour
         private void RelightCampfire()
         {
             _fireDying = false;
@@ -738,6 +747,7 @@ namespace DonkaPhiPisa.TitleScreen
             return t >= 1f;
         }
 
+        // puts him at a marker and shows him, as an all-black silhouette or in his own materials
         private void Show(Figure state, Transform spot, bool silhouette)
         {
             _figureState = state;
@@ -764,6 +774,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (figure != null) figure.gameObject.SetActive(false);
         }
 
+        // plays an animation clip on him directly (no controller); the speed is only set when the clip changes
         private void Play(AnimationClip clip, float speed)
         {
             if (_animator == null || clip == null) return;
@@ -778,6 +789,8 @@ namespace DonkaPhiPisa.TitleScreen
 
         // ---------------------------------------------------------------- the lights
 
+        // the groups of lights that glitch together (set up ones, or found by name), each light's normal brightness,
+        // and the brightest group as the main one; the campfire and jumpscare lights are left out
         private void BuildLightGroups()
         {
             var groups = new List<FlickerGroup>();
@@ -856,6 +869,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        // picks this group's next glitch for how far along it is: small dips early, then dips and brownouts, then dropouts
         private void StartGlitch(LightGroup g, float now, float build, bool isDying, float dying)
         {
             float r = Random.value;
@@ -873,6 +887,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        // a few quick dips in brightness, no faster than the flash limit allows
         private static void StartDip(LightGroup g, float now, float depth, int count)
         {
             g.glitch = Glitch.Dip;
@@ -882,6 +897,7 @@ namespace DonkaPhiPisa.TitleScreen
             g.length = count / Mathf.Min(MaxFlashRate, 2.5f);
         }
 
+        // sags down to a level, hangs there, then sputters back
         private static void StartBrownout(LightGroup g, float now, float level, float length)
         {
             g.glitch = Glitch.Brownout;
@@ -891,6 +907,7 @@ namespace DonkaPhiPisa.TitleScreen
             g.rate = Random.Range(1.5f, MaxFlashRate);
         }
 
+        // goes out for a while, then struggles back on over another second or so
         private static void StartDropout(LightGroup g, float now, float outFor)
         {
             g.glitch = Glitch.Dropout;
@@ -956,6 +973,7 @@ namespace DonkaPhiPisa.TitleScreen
             return null;
         }
 
+        // the music sags and warbles more and more, with the odd dropout, and fades away just before the static
         private void UpdateMusic()
         {
             if (music == null) return;
@@ -980,6 +998,8 @@ namespace DonkaPhiPisa.TitleScreen
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSession() => SeenThisSession = false; // each launch (and each Play in the editor) is fresh
 
+        // the whole ending, start to finish: static, a false calm, him lunging at the lens with the sting, black (and the
+        // message), the tape rewinding, then the menu fading back in, calm for the rest of this launch
         private IEnumerator Jumpscare()
         {
             _scaring = true;
@@ -1214,6 +1234,7 @@ namespace DonkaPhiPisa.TitleScreen
             _rewindLabel.enabled = false;
         }
 
+        // a text on the blackout's canvas, drawn over it, in the same font as another text (the camcorder timestamp)
         private TMP_Text MakeText(string objectName, TMP_Text styleFrom)
         {
             var go = new GameObject(objectName, typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -1319,6 +1340,7 @@ namespace DonkaPhiPisa.TitleScreen
         private Texture2D _noise;
         private Color32[] _noisePixels;
 
+        // a hidden full-screen image just under the blackout, with a small noise texture that ShowStatic / ShowRewind draw into
         private void SetUpStatic()
         {
             if (blackout == null) return;
@@ -1365,6 +1387,7 @@ namespace DonkaPhiPisa.TitleScreen
 
         // ---------------------------------------------------------------- helpers
 
+        // everything back to normal: the clock at zero, lights, fire, music, camera and screen as they started, him hidden
         private void Calm()
         {
             _idle = 0f;
@@ -1414,6 +1437,7 @@ namespace DonkaPhiPisa.TitleScreen
         }
 
 
+        // fills in the read-only timings shown in the Inspector: when his forest walk starts, and how long the walk takes
         private void OnValidate()
         {
             forestWalkStartsAt = Mathf.Round(ForestStart * 10f) / 10f;
@@ -1425,6 +1449,7 @@ namespace DonkaPhiPisa.TitleScreen
             walkSeconds = Mathf.Round(seconds * 10f) / 10f;
         }
 
+        // in the Scene view: his markers as figure-sized boxes, with lines for his walks
         private void OnDrawGizmos()
         {
             OnValidate(); // keeps Walk Seconds current while the markers are dragged around

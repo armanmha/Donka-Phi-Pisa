@@ -80,6 +80,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private static TMP_FontAsset _brush, _vcr;
         private static Sprite _triangle, _circle, _logo;
 
+        /// <summary>
+        /// Replaces the old menu canvas with a fresh one: every screen and button wired to TitleMenu / TitleMenuActions, the
+        /// settings screens, the camcorder corners, plus the ambience and an EventSystem. Asks first if this isn't TitleScreen.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Title Screen/Build Title Menu", priority = 40)]
         public static void Build()
         {
@@ -378,6 +382,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
 
         // ---------------- items ----------------
 
+        /// <summary>A list item in the menu's style (label, hidden ▶, invisible hit area); <paramref name="wire"/> hooks up its click.</summary>
         private static Button Button(Transform screen, string text, float y, System.Action<Button> wire)
         {
             RectTransform item = NewUI(text, screen);
@@ -405,6 +410,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return back;
         }
 
+        /// <summary>A labelled text box (used for Join by IP's address): outlined box, placeholder, up to 21 characters.</summary>
         private static TMP_InputField TextBox(Transform screen, string labelText, float y, string placeholderText)
         {
             // label + ▶ in the list column, the box itself in the value column
@@ -460,6 +466,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return label;
         }
 
+        /// <summary>The red ▶ left of an item, hidden until the item is selected (TitleMenuItem shows it).</summary>
         private static Graphic Arrow(RectTransform item)
         {
             RectTransform arrow = NewUI("Arrow", item);
@@ -475,6 +482,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return image;
         }
 
+        /// <summary>Up / down (keys or gamepad) moves through the items in order, wrapping round at both ends; left / right do nothing.</summary>
         private static void LinkVertically(List<Selectable> items)
         {
             for (int i = 0; i < items.Count; i++)
@@ -528,6 +536,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
 
         private static float SettingsRow(int index, float spacing = SettingsSpacing) => FirstRowY + index * spacing;
 
+        /// <summary>
+        /// Fills the Settings screens (Audio, Voice, Controls, Key Bindings, Video, Accessibility) and each one's reset popup.
+        /// Shared by the title menu and the pause menu so both always match.
+        /// </summary>
         private static void BuildSettings(TitleMenu menu, TitleMenuActions actions, Transform settings, Transform audio,
             Transform voice, Transform controls, Transform keys, Transform video, Transform access)
         {
@@ -706,6 +718,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return (label, Arrow(row));
         }
 
+        /// <summary>Gives a settings control the menu item look (its row's label and ▶), and makes hovering the label select it.</summary>
         private static void Look(Selectable control, TMP_Text label, Graphic arrow, bool silentPress = false)
         {
             var look = control.gameObject.AddComponent<TitleMenuItem>();
@@ -715,6 +728,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             label.transform.parent.GetComponent<TitleMenuRowHover>().target = control;
         }
 
+        /// <summary>A thin full-width bar across the middle of a slider (its track, or the area the fill grows in).</summary>
         private static Image Bar(string name, Transform parent, Color color)
         {
             RectTransform bar = NewUI(name, parent);
@@ -727,6 +741,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return image;
         }
 
+        /// <summary>A settings row with a slider (red fill, round knob) and its value text, tied to a setting by TitleSettingSlider.</summary>
         private static Slider SliderRow(Transform screen, string labelText, float y, TitleSliderSetting setting)
         {
             (TMP_Text label, Graphic arrow) = RowLabel(screen, labelText, y, ItemSize);
@@ -777,6 +792,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return slider;
         }
 
+        /// <summary>
+        /// A settings row with a <see cref="TitleSettingChoice"/>: ON / OFF with an underline, or a "&lt; value &gt;" text for the
+        /// Microphone and Colorblind Mode rows.
+        /// </summary>
         private static TitleSettingChoice ChoiceRow(Transform screen, string labelText, float y, TitleChoiceSetting setting)
         {
             (TMP_Text label, Graphic arrow) = RowLabel(screen, labelText, y, ItemSize);
@@ -816,6 +835,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return choice;
         }
 
+        /// <summary>A Key Bindings row: the action's name and a boxed key that Enter or a click rebinds (<see cref="TitleKeybindRow"/>).</summary>
         private static TitleKeybindRow KeyRow(Transform content, GameAction action, float y)
         {
             (TMP_Text label, Graphic arrow) = RowLabel(content, Keybinds.Label(action), y, KeyLabelSize);
@@ -868,6 +888,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             rt.sizeDelta = new Vector2(w, h);
         }
 
+        /// <summary>Fills the parent, minus an inset on each side (insetY defaults to the same as insetX).</summary>
         private static void Stretch(RectTransform rt, float insetX = 0f, float insetY = -1f)
         {
             if (insetY < 0f) insetY = insetX;
@@ -878,6 +899,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             rt.offsetMax = new Vector2(-insetX, -insetY);
         }
 
+        /// <summary>A single-line, non-clickable TextMeshPro text placed by mockup coordinates (pivot on its left middle).</summary>
         private static TMP_Text Text(Transform parent, string name, float x, float y, float w, float h,
             TMP_FontAsset font, float size, Color color, TextAlignmentOptions alignment)
         {
@@ -893,6 +915,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return text;
         }
 
+        /// <summary>Adds an EventSystem (for the right input system) if the scene has none, so the menu gets clicks and keys.</summary>
         private static void EnsureEventSystem()
         {
             if (Object.FindAnyObjectByType<EventSystem>() != null) return;
@@ -907,6 +930,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
 
         // ---------------- assets: font assets, ▶ and ● sprites, logo import ----------------
 
+        /// <summary>Loads or makes everything the menus draw with: both font assets (with fallbacks), the ▶ and ● sprites and the logo.</summary>
         private static void PrepareAssets()
         {
             if (!AssetDatabase.IsValidFolder(GeneratedFolder))
@@ -934,6 +958,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>The TextMeshPro font asset for a font file, made the first time; TMP's default font if the file is missing.</summary>
         private static TMP_FontAsset FontAsset(string fontPath, string assetPath)
         {
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
@@ -997,6 +1022,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private static float Triangle(float x, float y) => x >= 0.1f && x <= 0.9f && Mathf.Abs(y - 0.5f) <= (0.9f - x) * 0.5f / 0.8f * 0.9f ? 1f : 0f;
         private static float Circle(float x, float y) => (x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f) <= 0.2025f ? 1f : 0f;
 
+        /// <summary>A small white sprite of a shape, drawn with smooth edges and saved as a PNG the first time, then reused.</summary>
         private static Sprite GeneratedSprite(string path, Shape shape)
         {
             if (!File.Exists(path))

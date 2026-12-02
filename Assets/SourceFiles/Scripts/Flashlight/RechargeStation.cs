@@ -37,6 +37,7 @@ namespace DonkaPhiPisa.Flashlight
             return flashlight != null && flashlight.HasFlashlight && !flashlight.IsDead;
         }
 
+        /// <summary>Server: plugs the player's flashlight in here, or takes it back if it's already plugged in here. Refuses a full one.</summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
@@ -62,6 +63,7 @@ namespace DonkaPhiPisa.Flashlight
 
         // ---------------- charging (server) ----------------
 
+        /// <summary>Server: charges every flashlight plugged in here, unplugging it when it's full or its owner walks out of range.</summary>
         private void Update()
         {
             if (!isServer) return;

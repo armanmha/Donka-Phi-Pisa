@@ -133,6 +133,10 @@ namespace DonkaPhiPisa.Donkey
             _flashlightInHand = null;
         }
 
+        /// <summary>
+        /// A new rider: finds their body, Animator, model, controller and flashlight hand, and resets everything measured
+        /// for the last rider. On other players' riders it also switches their movement capsule off until they get off.
+        /// </summary>
         private void Bind(NetworkIdentity rider)
         {
             Clear();
@@ -165,6 +169,10 @@ namespace DonkaPhiPisa.Donkey
 
         // ---------------- legs ----------------
 
+        /// <summary>
+        /// Bends one leg astride the donkey (<paramref name="side"/> -1 = left, 1 = right), using the leg shape from
+        /// <see cref="SolveLegs"/> (re-solved if Thigh Angle changes), and keeps the foot above the ground.
+        /// </summary>
         private void Leg(HumanBodyBones upperBone, HumanBodyBones lowerBone, HumanBodyBones footBone, float side,
                          RidableDonkey donkey, Vector3 spine, Vector3 forward, Vector3 right)
         {
@@ -340,6 +348,7 @@ namespace DonkaPhiPisa.Donkey
             if (t != null) t.rotation = Quaternion.AngleAxis(degrees, Vector3.up) * t.rotation;
         }
 
+        /// <summary>Reaches one hand to the rest point on the withers (offset to its side), elbow out, down and back.</summary>
         private void Arm(HumanBodyBones upperBone, HumanBodyBones lowerBone, HumanBodyBones handBone, float side,
                          Vector3 rest, Vector3 forward, Vector3 right)
         {

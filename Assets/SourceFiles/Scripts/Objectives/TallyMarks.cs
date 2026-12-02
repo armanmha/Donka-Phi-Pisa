@@ -64,6 +64,7 @@ namespace DonkaPhiPisa.Objectives
             GUI.color = old;
         }
 
+        /// <summary>Draws one carved mark into a new white texture; the seed varies its bend, scratches, nick and burrs.</summary>
         private static Texture2D Make(int seed)
         {
             var rng = new System.Random(seed);

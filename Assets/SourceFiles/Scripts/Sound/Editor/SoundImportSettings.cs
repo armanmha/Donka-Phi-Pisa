@@ -32,6 +32,7 @@ namespace DonkaPhiPisa.Sound.EditorTools
         // bigger than this on disk = a long track worth streaming (a stereo OGG is ~1.3 MB a minute)
         private const long StreamAboveBytes = 400_000;
 
+        /// <summary>Unity calls this as each sound is imported: applies the settings above to sounds in our folders only.</summary>
         private void OnPreprocessAudio()
         {
             bool ours = false;

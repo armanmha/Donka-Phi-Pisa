@@ -42,6 +42,7 @@ namespace DonkaPhiPisa.UI
         private readonly StringBuilder _sb = new StringBuilder();
         private GUIStyle _style;
 
+/// <summary>Makes the one object when the game starts (editor and development builds only).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
@@ -51,6 +52,7 @@ namespace DonkaPhiPisa.UI
             go.AddComponent<PlayerStatusDebug>();
         }
 
+/// <summary>Adds the cheat and on-screen boxes under You (greyed out until you're in a game) and the status readouts.</summary>
         private void Start()
         {
             System.Func<bool> inGame = () => NetworkClient.localPlayer != null;
@@ -108,6 +110,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- lines ----------------
 
+        /// <summary>Health (or DEAD), strikes, and which cheats are on.</summary>
         private string HealthLine()
         {
             string hp = _health == null ? "Health: ?" : _health.isDead ? "DEAD" : $"Health: {_health.health}/{_health.maxHealth}";
@@ -118,6 +121,7 @@ namespace DonkaPhiPisa.UI
             return hp + strikes + cheats;
         }
 
+        /// <summary>Whether a frat brother has you scared or in a minigame right now.</summary>
         private string HazingLine()
         {
             if (_hazing == null) return "Hazing: ?";
@@ -129,6 +133,7 @@ namespace DonkaPhiPisa.UI
             }
         }
 
+        /// <summary>How drunk you are, how long until you're sober, and drinks so far out of the deadly amount.</summary>
         private string DrunkLine()
         {
             float level = _drunk != null ? Mathf.Max(_drunk.Level, _drunk.Target) : 0f;
@@ -138,6 +143,7 @@ namespace DonkaPhiPisa.UI
             return $"Drunk: {Mathf.RoundToInt(level * 100f)}%  ({hold}sober in ~{_drunk.SecondsUntilSober:0}s)" + drinks;
         }
 
+        /// <summary>Every consequence on you right now, comma separated ("none" if there aren't any).</summary>
         private string ConsequenceLine()
         {
             if (_consequences == null) return "Consequences: ?";
@@ -159,6 +165,7 @@ namespace DonkaPhiPisa.UI
             return name.Length > 0 ? name.ToLowerInvariant() : c.Id;
         }
 
+        /// <summary>What your active consequences add up to: the speed multiplier and anything you can't do.</summary>
         private string MovementLine()
         {
             if (_consequences == null) return "";
@@ -182,6 +189,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- on screen ----------------
 
+/// <summary>With "Show my status on screen" ticked: the same lines in a dark box on the left, hidden while a menu or the map is open.</summary>
         private void OnGUI()
         {
             if (DebugMenu.IsOpen || PauseMenu.IsOpen || MapHUD.IsOpen) return; // the menu shows the same lines

@@ -29,6 +29,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             RegisterWithNetworkManager();
         }
 
+        /// <summary>Menu: sets the basketball up, then puts one on the ground 2 m in front of a spawn point (or mid scene view).</summary>
         [MenuItem(Menu + "Add Basketball To Open Scene", priority = 20)]
         public static void AddToScene()
         {
@@ -81,6 +82,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return item;
         }
 
+        /// <summary>The dropped prefab: an orange placeholder sphere, pivot at the bottom, plus WorldItem. Reuses an existing one.</summary>
         private static GameObject BuildPrefab(ItemData item)
         {
             EnsureFolder(PrefabFolder);
@@ -112,6 +114,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         private static void AddPhysics(string prefabPath) =>
             DonkaPhiPisa.Inventory.EditorTools.ItemPhysicsSetupMenu.AddPhysics(prefabPath, GetOrCreateBounce());
 
+        /// <summary>Loads (or makes) the ball's bouncy physics material and re-applies its bounce and friction every time.</summary>
         private static PhysicsMaterial GetOrCreateBounce()
         {
             EnsureFolder(MaterialsFolder);
@@ -149,6 +152,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             Debug.Log("[Basketball] Registered with the NetworkManager. Save the scene (Cmd/Ctrl+S).");
         }
 
+        /// <summary>Loads (or makes) the slightly glowing orange ball material. Null if URP Lit is missing.</summary>
         private static Material GetOrCreateMaterial()
         {
             EnsureFolder(MaterialsFolder);

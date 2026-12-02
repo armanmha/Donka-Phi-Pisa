@@ -78,6 +78,7 @@ namespace DonkaPhiPisa.Sound.EditorTools
             }
         }
 
+        /// <summary>Sets the flashlight's on/off clicks, battery insert/swap and low-battery sounds on the PlayerRobot prefab.</summary>
         [MenuItem(Menu + "1. Assign Flashlight Sounds To PlayerRobot", priority = 21)]
         public static void AssignFlashlightSounds()
         {
@@ -160,6 +161,10 @@ namespace DonkaPhiPisa.Sound.EditorTools
             return clip;
         }
 
+        /// <summary>
+        /// Adds an Ambient Soundscape with empty, labelled loop and random-sound slots to the open scene (or selects the one
+        /// already there), and makes the sound folders. Refuses during Play mode.
+        /// </summary>
         [MenuItem(Menu + "2. Add Ambient Soundscape To Open Scene", priority = 22)]
         public static void AddAmbientSoundscape()
         {
