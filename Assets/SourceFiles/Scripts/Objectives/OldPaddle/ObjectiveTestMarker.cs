@@ -6,6 +6,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
     /// TESTING: shows a label and the distance over an object on screen, through walls, pinned to the screen edge when
     /// it's off-screen. Editor and development builds only. Same switch as the paddle pieces' markers:
     /// Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Show Test Markers.
+    ///
+    /// Only the markers that matter right now show: things that belong to an objective (the TP'd trees, the lighter,
+    /// the Were-Donkey, the scarecrow, the lost frat jacket) only on maps where that objective rolled, and party junk
+    /// not at all in the demo. The van, the cooler and the Paddle Tree always show.
     /// </summary>
     public class ObjectiveTestMarker : MonoBehaviour
     {
@@ -13,6 +17,40 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public Color color = new Color(1f, 0.3f, 0.25f);
         [Tooltip("How far above the object's pivot the marker floats, in metres.")]
         public float height = 0.4f;
+        [Tooltip("Party junk (JunkTestMarkers sets this): hidden in the demo.")]
+        public bool junk;
+
+        private string _objective;
+        private bool _resolved;
+
+        /// <summary>Should markers for this objective show? (Null/empty = always.) True when the map rolled it.</summary>
+        public static bool ObjectiveShown(string objectiveId)
+        {
+            if (string.IsNullOrEmpty(objectiveId)) return true;
+            ObjectiveTracker tracker = ObjectiveTracker.Instance;
+            return tracker != null && tracker.IndexOf(objectiveId) >= 0;
+        }
+
+        /// <summary>Which objective this marked thing belongs to (worked out from what it is; null = none).</summary>
+        private string Objective
+        {
+            get
+            {
+                if (_resolved) return _objective;
+                _resolved = true;
+                if (GetComponent<DonkaPhiPisa.Objectives.TPTrees.TPTreeMark>() != null) _objective = DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ObjectiveId;
+                else if (GetComponent<WereDonkey>() != null) _objective = PaddlePieceSpawner.ObjectiveId;
+                else if (GetComponent<DonkaPhiPisa.Objectives.Scarecrow.Scarecrow>() != null) _objective = DonkaPhiPisa.Objectives.Scarecrow.ScarecrowObjective.ObjectiveId;
+                else if (TryGetComponent(out DonkaPhiPisa.Inventory.WorldItem item))
+                {
+                    string id = item.Item != null ? item.Item.itemId : null;
+                    if (id == null) _resolved = false; // not synced yet: look again next time
+                    else if (id == PaddlePieceSpawner.LighterItemId) _objective = PaddlePieceSpawner.ObjectiveId;
+                    else if (id == DonkaPhiPisa.Objectives.Scarecrow.ScarecrowObjective.JacketItemId) _objective = DonkaPhiPisa.Objectives.Scarecrow.ScarecrowObjective.ObjectiveId;
+                }
+                return _objective;
+            }
+        }
 
         private static GUIStyle _style;
 
@@ -20,6 +58,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             if (!PaddlePiece.ShowTestMarkers || !Debug.isDebugBuild) return;
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return;
+            if (junk && DonkaPhiPisa.Levels.DemoRun.Active) return; // no junk markers in the demo
+            if (!ObjectiveShown(Objective)) return;                  // not this map's objective
             Camera cam = Camera.main;
             if (cam == null) return;
 

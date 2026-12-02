@@ -59,6 +59,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         {
             if (!ShowTestMarkers || !Debug.isDebugBuild) return;
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
+            if (!ObjectiveTestMarker.ObjectiveShown(PaddlePieceSpawner.ObjectiveId)) return; // only when the paddle is the objective
             Camera cam = Camera.main;
             if (cam == null) return;
 

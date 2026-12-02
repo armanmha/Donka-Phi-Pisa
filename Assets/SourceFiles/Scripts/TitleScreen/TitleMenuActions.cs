@@ -60,6 +60,15 @@ namespace DonkaPhiPisa.TitleScreen
             Manager.StartHost();
         }
 
+        /// <summary>The demo button: hosts a demo game (Forest1 then Forest2, fixed objectives, then "Demo complete"). See DemoRun.</summary>
+        public void HostDemo()
+        {
+            if (Busy) return;
+            _hostOnlineWhenReady = false;
+            _message = "Starting demo...";
+            DonkaPhiPisa.Levels.DemoRun.HostDemo();
+        }
+
         public void HostOnline()
         {
             if (Busy) return;

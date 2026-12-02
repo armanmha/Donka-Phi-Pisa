@@ -594,6 +594,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             DrawRitualOverlay();
             if (!PaddlePiece.ShowTestMarkers || !Debug.isDebugBuild) return;
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return;
+            if (!ObjectiveTestMarker.ObjectiveShown(PaddlePieceSpawner.ObjectiveId)) return; // only when the paddle is the objective
             Camera cam = Camera.main;
             if (cam == null) return;
 
