@@ -24,6 +24,7 @@ namespace DonkaPhiPisa.Levels
         //<summary> What the host picked </summary>
         public static Mode Current = Mode.Tutorial;
 
+        /// <summary>The scene a game in <paramref name="mode"/> starts on: the frat house for the tutorial, otherwise Forest1.</summary>
         public static string FirstScene(Mode mode)
         {
             if (mode == Mode.Tutorial)

@@ -180,6 +180,7 @@ namespace StarterAssets
             }
         }
 
+        // Every game, for other players' copies only: switches off their cameras, audio listener and input
         public override void OnStartClient()
         {
             if (isLocalPlayer) return;
@@ -227,6 +228,8 @@ namespace StarterAssets
             _fallTimeoutDelta = FallTimeout;
         }
 
+        // Local player only: while riding, just stands still in the saddle; in debug fly, flies; otherwise the usual
+        // crouch, jump/gravity, ground check and walking
         private void Update()
         {
             if (!isLocalPlayer) return;
@@ -264,6 +267,7 @@ namespace StarterAssets
             Move();
         }
 
+        // Debug fly: no gravity, moves where the camera looks, Jump / Crouch go up and down, Sprint goes fast
         private void DebugFlyMove()
         {
             IsSprinting = false;
@@ -298,6 +302,7 @@ namespace StarterAssets
             CameraRotation();
         }
 
+        // Local player: makes your own body shadow-only, so your camera doesn't see it but its shadow still shows
         private void HideBodyFromOwnCamera()
         {
             NetworkIdentity root = GetComponentInParent<NetworkIdentity>();
@@ -319,6 +324,7 @@ namespace StarterAssets
             _animIDMotionSpeed = Animator.StringToHash("MotionSpeed");
         }
 
+        // A small sphere check at the feet against GroundLayers; sets Grounded and tells the Animator
         private void GroundedCheck()
         {
             Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset,
@@ -332,6 +338,8 @@ namespace StarterAssets
             }
         }
 
+        // Mouse look: up/down tilts the camera pivot, left/right turns the whole body. Right after a respawn it just
+        // levels the camera instead
         private void CameraRotation()
         {
             if (IsRespawning)
@@ -381,6 +389,8 @@ namespace StarterAssets
             CinemachineCameraTarget.transform.localPosition = _standingCameraPosition - new Vector3(0f, heightDifference, 0f);
         }
 
+        // Walking: picks crouch / walk / sprint speed (sprint needs stamina), eases toward it, and moves relative to
+        // where you face, with gravity and ExtraVelocity (drunk stumbling) in the same Move()
         private void Move()
         {
             float targetSpeed;
@@ -441,6 +451,8 @@ namespace StarterAssets
             }
         }
 
+        // Jumps when grounded (unless locked or blocked), applies gravity, and runs the jump / fall timeouts and their
+        // animation flags
         private void JumpAndGravity()
         {
             if (Grounded)
@@ -517,6 +529,7 @@ namespace StarterAssets
                 GroundedRadius);
         }
 
+        // Animation event from the walk/run clips: plays a step for the surface underfoot, or the default footsteps
         private void OnFootstep(AnimationEvent animationEvent)
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)
@@ -534,6 +547,7 @@ namespace StarterAssets
             }
         }
 
+        // Animation event on landing: a heavier step for the surface, plus the landing thud (not in water)
         private void OnLand(AnimationEvent animationEvent)
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)

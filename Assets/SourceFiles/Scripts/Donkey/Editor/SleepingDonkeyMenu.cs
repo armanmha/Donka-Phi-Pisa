@@ -21,6 +21,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
         // helper objects that came with the model from its original app (hit boxes, effect spawn points)
         private static readonly string[] HelperPrefixes = { "Collision_", "ExtraFoodColision", "CFXM3", "FeetParticle" };
 
+        /// <summary>
+        /// Builds the SleepingDonkey prefab: switches the model to Legacy animation, hides its helper objects, scales it to
+        /// about 1.6 m long standing on the root, and loops the sleep clip. Also called by DonkeySpawningSetup.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Donkey/Make Sleeping Donkey Prefab (easter egg)", priority = 30)]
         public static void Make()
         {
@@ -81,6 +85,7 @@ namespace DonkaPhiPisa.Donkey.EditorTools
             }
         }
 
+        /// <summary>The world-space box around all the visible renderers under <paramref name="go"/> (a 1 m box if it has none).</summary>
         private static Bounds Bounds(GameObject go)
         {
             Renderer[] renderers = go.GetComponentsInChildren<Renderer>(false);

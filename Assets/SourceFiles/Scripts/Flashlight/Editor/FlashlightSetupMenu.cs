@@ -25,6 +25,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
             AddRechargeStation();
         }
 
+        /// <summary>Adds PlayerFlashlight next to PlayerInventory in the PlayerRobot prefab. Needs the inventory set up first.</summary>
         [MenuItem(Menu + "1. Add Flashlight To PlayerRobot Prefab", priority = 20)]
         public static void AddFlashlightToPlayerPrefab()
         {
@@ -60,6 +61,10 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
             }
         }
 
+        /// <summary>
+        /// Builds a simple recharge station (dark pedestal, glowing amber panel, a light) about 5 m in front of the spawn.
+        /// If the scene already has stations, it only adds the NetworkIdentity older ones are missing.
+        /// </summary>
         [MenuItem(Menu + "2. Add Recharge Station To Open Scene", priority = 21)]
         public static void AddRechargeStation()
         {
@@ -225,6 +230,7 @@ namespace DonkaPhiPisa.Flashlight.EditorTools
             return false;
         }
 
+        /// <summary>A URP Lit material of that colour (glowing if <paramref name="emission"/> &gt; 0), made the first time. Null without URP.</summary>
         private static Material GetOrCreateMaterial(string name, Color color, float emission)
         {
             EnsureFolder(MaterialsFolder);

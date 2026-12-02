@@ -31,6 +31,10 @@ namespace DonkaPhiPisa.Junk
             _instance = go.AddComponent<WantedNote>();
         }
 
+        /// <summary>
+        /// Twice a second: finds the frat cooler and (re)builds the note when the wanted list changes, or removes it
+        /// when there's no cooler or nothing wanted.
+        /// </summary>
         private void Update()
         {
             if (Time.unscaledTime < _nextLook) return;
@@ -54,6 +58,10 @@ namespace DonkaPhiPisa.Junk
         // The paper on the lid
         // =====================================================================
 
+        /// <summary>
+        /// Makes the note: a slightly crooked sheet of paper lying flat on a clear spot of the cooler's lid, with the
+        /// list written on it and a trigger collider so you can look at it and press E.
+        /// </summary>
         private static GameObject Build(FratCooler cooler)
         {
             Transform ct = cooler.transform;

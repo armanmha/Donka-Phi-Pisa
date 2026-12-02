@@ -253,6 +253,10 @@ namespace DonkaPhiPisa.Monsters
             return best;
         }
 
+        /// <summary>
+        /// A spot 45-65 m from this player that's 40 m+ from everyone, away from the spawn, inside the walls, dry, walkable
+        /// and out of every player's sight. False if 40 tries find nothing.
+        /// </summary>
         private static bool TryFindSpot(PlayerHazing target, MapBoundary boundary, WaterAreas water, out Vector3 spot)
         {
             Vector3 around = target.transform.position;
@@ -292,6 +296,7 @@ namespace DonkaPhiPisa.Monsters
             return false;
         }
 
+        /// <summary>A living player picked at random (null if nobody's alive).</summary>
         private static PlayerHazing RandomLivingPlayer()
         {
             int count = 0;

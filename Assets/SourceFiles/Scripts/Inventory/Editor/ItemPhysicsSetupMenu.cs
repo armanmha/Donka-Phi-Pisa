@@ -26,6 +26,10 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             { "ping_pong_ball", 0.0027f },
         };
 
+        /// <summary>
+        /// Menu: for every item asset, fills in a starting weight if it's still the default 0.5 kg, and adds drop physics
+        /// to its world prefab (items without one are skipped).
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Items/Add Drop Physics To All Items", priority = 0)]
         public static void AddToAllItems()
         {

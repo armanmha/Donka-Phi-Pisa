@@ -87,6 +87,7 @@ namespace DonkaPhiPisa.Sound
             Say(folder, priority, volume, maxDistance);
         }
 
+        /// <summary>Makes the "Voice" source at head height the first time a line plays, with its gain boost and wall muffle filter.</summary>
         private void EnsureSource()
         {
             if (_source != null) return;
@@ -109,6 +110,7 @@ namespace DonkaPhiPisa.Sound
             _lowPass.cutoffFrequency = 22000f;
         }
 
+        /// <summary>While a line plays: checks a few times a second if a wall is in the way of the listener, and fades the muffle in or out.</summary>
         private void Update()
         {
             if (_source == null || !_source.isPlaying) return;
@@ -124,6 +126,7 @@ namespace DonkaPhiPisa.Sound
             ApplyVolume();
         }
 
+        /// <summary>Sets this line's volume (quieter through walls) and the boost times the player's Voice Lines Volume.</summary>
         private void ApplyVolume()
         {
             if (_source == null) return;

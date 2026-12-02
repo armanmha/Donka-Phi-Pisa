@@ -71,6 +71,8 @@ public class PlayerEmotes : NetworkBehaviour
         return target;
     }
 
+    /// <summary>Every game: says the emote's voice line and plays emote <paramref name="index"/> on this player's model,
+    /// cutting off any emote already playing. Logs why if the model can't emote.</summary>
     [ClientRpc]
     private void RpcPlayEmote(int index)
     {
@@ -111,6 +113,8 @@ public class PlayerEmotes : NetworkBehaviour
         catch (System.Exception e) { Debug.LogException(e); } // never let a sound break the RPC (Mirror would drop the connection)
     }
 
+    /// <summary>Hands the skeleton to the model's Animator and plays the emote until it ends, hits the time limit or the player moves,
+    /// then gives it back to the main Animator.</summary>
     private IEnumerator PlayEmote(Animator target, string state)
     {
         // hand the skeleton to the model's Animator, easing in from wherever the body is now
@@ -218,6 +222,7 @@ public class PlayerEmotes : NetworkBehaviour
         StopEmote();
     }
 
+    /// <summary>Server: a player picked an emote on the wheel; plays it for everyone if it's a real emote and the cooldown is up.</summary>
     [Command]
     private void CmdEmote(int index)
     {

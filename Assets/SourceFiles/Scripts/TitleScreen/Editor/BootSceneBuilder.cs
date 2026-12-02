@@ -22,6 +22,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const string VideoFolder = "Assets/SourceFiles/TitleScreen/Video";
         private const string TogglePath = "Tools/Donka Phi Pisa/Boot Intro/Play Intro In Editor";
 
+        /// <summary>
+        /// Makes a fresh Boot scene (asks before replacing one): a black camera with the video player and its audio, and a
+        /// BootIntro wired to them. Saves it and moves it to the top of the build's scene list.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Boot Intro/Build Boot Scene", priority = 60)]
         public static void Build()
         {
@@ -88,6 +92,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             Debug.Log($"[Boot Intro] Built {BootPath} with {clip.name} and made it the first scene in the build.");
         }
 
+        /// <summary>Flips the Play Intro In Editor tick (saved in EditorPrefs, so it's yours only).</summary>
         [MenuItem(TogglePath, priority = 61)]
         private static void TogglePlayInEditor()
         {

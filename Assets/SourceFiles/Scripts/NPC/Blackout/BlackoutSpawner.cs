@@ -121,6 +121,7 @@ namespace DonkaPhiPisa.NPC
             spot = default;
             return false; // Server will try again in the next second
         }
+        /// <summary>Would a player drunk enough to see the Blackout have this spot in front of them with nothing in the way?</summary>
         private static bool SeenbyDrunk(Vector3 spot, float buzzedLevel)
         {
             Vector3 body = spot + Vector3.up * 1.3f;
@@ -174,6 +175,7 @@ namespace DonkaPhiPisa.NPC
             return consumer != null ? consumer.drunkLevel : 0f;
         }
 
+        /// <summary>Flat distance from <paramref name="point"/> to the nearest living player (float.MaxValue if nobody's alive).</summary>
         private static float NearestPlayer(Vector3 point)
         {
             float d = float.MaxValue;

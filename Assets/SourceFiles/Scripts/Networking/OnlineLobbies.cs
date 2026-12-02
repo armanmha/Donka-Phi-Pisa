@@ -130,6 +130,9 @@ namespace DonkaPhiPisa.Networking
             _signInStarted = Time.unscaledTime;
         }
 
+        /// <summary>
+        /// Once Epic sign-in finishes: adds the EOS lobby helper, hooks up its success/failure events and marks us Ready.
+        /// </summary>
         private void OnSignedIn()
         {
             _lobby = GetComponent<EOSLobby>();
@@ -185,6 +188,7 @@ namespace DonkaPhiPisa.Networking
             _lobby.FindLobbies(50);
         }
 
+        /// <summary>Rebuilds the lobby list from a search, skipping lobbies from a different build of the game.</summary>
         private void OnLobbiesFound(List<LobbyDetails> found)
         {
             _searching = false;
@@ -219,6 +223,9 @@ namespace DonkaPhiPisa.Networking
             _lobby.JoinLobby(lobby.details);
         }
 
+        /// <summary>
+        /// Joined a lobby: reads the host's EOS id from it and connects to them over EOS (leaves again if there's no host).
+        /// </summary>
         private void OnLobbyJoined(List<LobbyAttribute> attributes)
         {
             string host = null;
@@ -241,6 +248,10 @@ namespace DonkaPhiPisa.Networking
 
         // =====================================================================
 
+        /// <summary>
+        /// Waits out the sign-in (or times it out), leaves the lobby and switches back to the Wi-Fi/IP transport once an online
+        /// game ends, and keeps the lobby list fresh while it's on screen.
+        /// </summary>
         private void Update()
         {
             if (Status == State.SigningIn)

@@ -61,6 +61,8 @@ public class EmoteWheel : MonoBehaviour
         if (_instance != null && _instance != this) Destroy(this);
     }
 
+    // Hold B to open, let go over an emote to play it (or in the middle to cancel). Closes itself when you leave the game,
+    // open a menu, start typing or die, and keeps the mouse free and the camera still while it's open.
     private void Update()
     {
         if (_instance != this) return;
@@ -117,6 +119,7 @@ public class EmoteWheel : MonoBehaviour
 #endif
     }
 
+    // Shows the wheel: frees the mouse, stops it turning the camera, and puts the cursor in the middle of the screen.
     private void Open()
     {
         IsOpen = true;
@@ -136,6 +139,7 @@ public class EmoteWheel : MonoBehaviour
 #endif
     }
 
+    // Hides the wheel and gives the mouse back to the camera (or leaves it free if a menu opened meanwhile).
     private void Close()
     {
         IsOpen = false;
@@ -163,6 +167,7 @@ public class EmoteWheel : MonoBehaviour
         if (_wedge != null) Destroy(_wedge);
     }
 
+    // Works out which slice the mouse points at (a click picks it), then draws the dimmed screen, the slices and their icons/names.
     private void OnGUI()
     {
         if (!IsOpen || emotes == null || emotes.Length == 0) return;
@@ -250,6 +255,7 @@ public class EmoteWheel : MonoBehaviour
 
     // ---------- generated wedge texture ----------
 
+    // Makes the label style once, and rebuilds the wedge texture only when the emote count or the wheel's shape changed.
     private void EnsureResources()
     {
         if (_label == null)

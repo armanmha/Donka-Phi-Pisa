@@ -49,6 +49,10 @@ namespace DonkaPhiPisa.TitleScreen
         private bool _videoDone;
         private float _nextSkipAllowed;
 
+        /// <summary>
+        /// Plays the tape (or skips it), finishes loading the title screen, swaps to it under a black cover, then fades
+        /// that out. This object survives the scene change just for the fade, then destroys itself.
+        /// </summary>
         private IEnumerator Start()
         {
             Cursor.visible = false;
@@ -94,6 +98,10 @@ namespace DonkaPhiPisa.TitleScreen
         private AsyncOperation _load;
         private RenderTexture _screen;
 
+        /// <summary>
+        /// Gets the video ready and plays it, starts loading the title screen behind it, and handles skips until it ends.
+        /// A video error or a prepare timeout just ends it early.
+        /// </summary>
         private IEnumerator PlayVideo()
         {
             ShowVideoOnScreen();
@@ -165,6 +173,7 @@ namespace DonkaPhiPisa.TitleScreen
             _videoDone = true; // the last part: on to the title screen
         }
 
+        /// <summary>False if no video is assigned, or (in the editor) the Play Intro In Editor toggle is off.</summary>
         private bool ShouldPlay()
         {
             if (video == null || video.clip == null)

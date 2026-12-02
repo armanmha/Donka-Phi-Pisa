@@ -26,6 +26,10 @@ namespace DonkaPhiPisa.Inventory
             return _items.TryGetValue(itemId, out ItemData item) ? item : null;
         }
 
+        /// <summary>
+        /// The ItemData for an id: from the loaded assets, else from a <see cref="Resolve"/> handler (e.g. paddles).
+        /// Logs a warning and returns null if nothing knows it.
+        /// </summary>
         public static ItemData Get(string itemId)
         {
             if (string.IsNullOrEmpty(itemId)) return null;
@@ -41,6 +45,7 @@ namespace DonkaPhiPisa.Inventory
             return item;
         }
 
+        /// <summary>Loads every ItemData under Resources/Items into the lookup, skipping ones with no id and warning about duplicates.</summary>
         private static void Load()
         {
             _items = new Dictionary<string, ItemData>();

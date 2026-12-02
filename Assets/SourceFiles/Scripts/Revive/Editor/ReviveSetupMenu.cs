@@ -30,6 +30,10 @@ namespace DonkaPhiPisa.Revive.EditorTools
             AddRevivePoint();
         }
 
+        /// <summary>
+        /// Builds the paddle prefab if it's missing, sets it as what PlayerRobot drops on death (and turns off auto-respawn),
+        /// then registers it with the open scene's NetworkManager so the server can spawn it.
+        /// </summary>
         [MenuItem(Menu + "1. Create Paddle Prefab + Hook Up Player and NetworkManager", priority = 20)]
         public static void CreatePaddlePrefab()
         {
@@ -85,6 +89,10 @@ namespace DonkaPhiPisa.Revive.EditorTools
                       "and registered with the NetworkManager. Save the scene (Ctrl+S).");
         }
 
+        /// <summary>
+        /// Drops a glowing green Revive Point on the ground a few metres from the player spawn (or the scene view).
+        /// Does nothing if the scene already has one.
+        /// </summary>
         [MenuItem(Menu + "2. Add Revive Point To Open Scene", priority = 21)]
         public static void AddRevivePoint()
         {
@@ -185,6 +193,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return prefab != null ? prefab.GetComponent<RevivePaddle>() : null;
         }
 
+        /// <summary>One side of the paddle: a collider-free quad the size of the paddle picture, nudged off the middle.</summary>
         private static void CreateFace(Transform parent, string name, Quaternion rotation, Material mat)
         {
             GameObject face = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -228,6 +237,7 @@ namespace DonkaPhiPisa.Revive.EditorTools
             return mat;
         }
 
+        /// <summary>A glowing (emissive) URP Lit material in the given colour, made once and reused after that.</summary>
         private static Material GetOrCreateGlowMaterial(string name, Color color)
         {
             EnsureFolder(MaterialsFolder);

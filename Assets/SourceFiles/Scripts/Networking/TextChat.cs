@@ -82,6 +82,10 @@ namespace DonkaPhiPisa.Networking
             return health != null && health.isDead;
         }
 
+        /// <summary>
+        /// Hooks up the server/client message handlers when they start, opens the box on the chat key (dead only) and closes it when you
+        /// can't chat.
+        /// </summary>
         private void Update()
         {
             // message handlers are cleared whenever the server / client shuts down, so hook them up each time one starts
@@ -103,6 +107,7 @@ namespace DonkaPhiPisa.Networking
         // Typing
         // =====================================================================
 
+        /// <summary>Opens the chat box and takes the keyboard: gameplay keys and your player's movement stop until it closes.</summary>
         private void Open()
         {
             IsTyping = true;
@@ -155,6 +160,9 @@ namespace DonkaPhiPisa.Networking
         // Network
         // =====================================================================
 
+        /// <summary>
+        /// Server: checks the sender is dead and not sending too fast, cleans the message up and forwards it to the dead players only.
+        /// </summary>
         private void OnServerChat(NetworkConnectionToClient conn, ChatRequest message)
         {
             if (!IsDead(conn.identity)) return; // the living can't use it
@@ -195,6 +203,9 @@ namespace DonkaPhiPisa.Networking
         // Drawing
         // =====================================================================
 
+        /// <summary>
+        /// Dead only: the typing box (Enter sends, Esc cancels) and the recent lines above it, fading unless the box is open.
+        /// </summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

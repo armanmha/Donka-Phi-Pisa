@@ -74,6 +74,7 @@ namespace DonkaPhiPisa.NPC
         // Server
         // =====================================================================
 
+        /// <summary>Server, from your game once you've held the key long enough: clears it and counts it as a real drink.</summary>
         [Command]
         private void CmdDrank()
         {
@@ -90,6 +91,7 @@ namespace DonkaPhiPisa.NPC
         // Local player
         // =====================================================================
 
+        /// <summary>Local player: resets the drink progress and shows the banner and the cup (or takes the cup away).</summary>
         private void OnMustDrinkChanged(bool was, bool now)
         {
             if (!isLocalPlayer) return;
@@ -102,6 +104,10 @@ namespace DonkaPhiPisa.NPC
 
         private bool Busy => _hazing != null && _hazing.state != HazeState.None;
 
+        /// <summary>
+        /// Local player: while you hold the drink key, fills the progress over the item's drink time and tells the server
+        /// when it's done. Letting go starts it over.
+        /// </summary>
         private void Update()
         {
             if (!isLocalPlayer || !mustDrink) return;
@@ -145,6 +151,7 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- the cup in your hand (placeholder: a red cup, local only) ----------------
 
+        /// <summary>Makes (or removes) the red cup held in front of your camera. Only you see it.</summary>
         private void ShowCup(bool show)
         {
             if (!show)
@@ -176,6 +183,7 @@ namespace DonkaPhiPisa.NPC
             AnimateCup();
         }
 
+        /// <summary>Moves the cup from your hand up to your mouth and tips it back as the drink progress fills.</summary>
         private void AnimateCup()
         {
             if (_cup == null) return;
@@ -186,6 +194,7 @@ namespace DonkaPhiPisa.NPC
             _cup.transform.localRotation = Quaternion.Euler(Mathf.Lerp(0f, -70f, Mathf.Clamp01(Progress01 * 1.5f)) * p, 0f, Mathf.Lerp(-8f, 0f, p));
         }
 
+        /// <summary>Local player: the brother's line, then the "Hold F" prompt or the drink's progress bar.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

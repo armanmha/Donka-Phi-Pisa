@@ -215,6 +215,8 @@ namespace DonkaPhiPisa.Objectives
             LastPicks[pool] = picked;
         }
 
+        /// <summary>Server: adds count random required (or optional) orders that are built and not on the list yet,
+        /// using last map's picks only if there aren't enough new ones.</summary>
         private void PickFrom(ObjectiveDefinition[] all, bool optional, int count, HashSet<string> last, HashSet<string> picked)
         {
             if (count <= 0) return;
@@ -378,6 +380,7 @@ namespace DonkaPhiPisa.Objectives
             ServerSetProgress(id, objectives[i].progress + amount);
         }
 
+        /// <summary>Server: set a counter order's progress outright (capped at its goal); reaching the goal completes it.</summary>
         [Server]
         public void ServerSetProgress(string id, int value)
         {

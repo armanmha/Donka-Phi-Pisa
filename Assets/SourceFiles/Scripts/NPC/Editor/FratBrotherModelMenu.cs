@@ -34,6 +34,10 @@ namespace DonkaPhiPisa.NPC.EditorTools
         // walking and running speeds (m/s) the Walk and Run clips line up with
         private const float WalkSpeed = 1.6f, RunSpeed = 5.5f;
 
+        /// <summary>
+        /// The menu item: builds the controller, swaps the prefab's placeholder (or old Looks) for the three sized models
+        /// under a new "Looks", wires up FratBrotherLook, saves, and makes sure the forest spawning settings exist.
+        /// </summary>
         [MenuItem(Menu + "Apply Frat Bro Models + Animations", priority = 40)]
         public static void Apply()
         {
@@ -131,6 +135,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
             Debug.Log($"[FratBrother] Forest spawning settings: {SpawningPath} (tweak how many, when and where there).");
         }
 
+        /// <summary>The world-space box around all of the object's renderers (an empty box at its position if it has none).</summary>
         private static Bounds Measure(GameObject go)
         {
             Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);

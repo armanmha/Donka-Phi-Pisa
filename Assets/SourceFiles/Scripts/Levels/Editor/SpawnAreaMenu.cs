@@ -44,6 +44,10 @@ namespace DonkaPhiPisa.Levels.EditorTools
             public string Notes;
         }
 
+        /// <summary>
+        /// The menu item: scores every grid spot, picks the 4 best (the map's own SpawnPoint first if it passes), and
+        /// replaces the scene's "SpawnAreas" with them facing the middle of the map (undoable), logging a report.
+        /// </summary>
         [MenuItem(Menu + "Suggest Spawn Areas For Open Scene", priority = 0)]
         public static void Suggest()
         {
@@ -164,6 +168,10 @@ namespace DonkaPhiPisa.Levels.EditorTools
             private readonly List<(string name, Bounds b)> _landmarks = new List<(string, Bounds)>();
             private readonly List<Vector3> _trees = new List<Vector3>();
 
+            /// <summary>
+            /// Gathers everything the checks need from the open scene: terrain area and trees, the ravine's kill zones,
+            /// exits, landmarks (by name), and the map's original SpawnPoint.
+            /// </summary>
             public MapData()
             {
                 bool any = false;
@@ -245,6 +253,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                 return true;
             }
 
+            /// <summary>Every spot on a 6 m grid over the map that passes all the checks (shows a progress bar while it works).</summary>
             public List<Spot> Candidates()
             {
                 var result = new List<Spot>();
@@ -263,6 +272,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                 return result;
             }
 
+            /// <summary>The quick checks, run first: far enough from walls, exits, landmarks and trees, flat, no hill right beside it.</summary>
             private bool TryCheap(Vector3 p)
             {
                 if (_boundary.HasWalls && _boundary.DistanceToWalls(p) < MinFromWall) return false;
@@ -300,6 +310,7 @@ namespace DonkaPhiPisa.Levels.EditorTools
                 return most;
             }
 
+            /// <summary>The slower checks: the hard rules, away from water, no props within 4 m, and room for the altar around it.</summary>
             private bool TryExpensive(Vector3 p)
             {
                 if (!HardOk(p, out _)) return false;

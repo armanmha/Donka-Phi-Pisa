@@ -29,6 +29,7 @@ namespace DonkaPhiPisa.Networking
         private bool _lobbyPage, _wantLobbyPage;
         private GUIStyle _button, _field, _label;
 
+        /// <summary>Adds the Wi-Fi finder and the online lobbies on this object if the scene doesn't have them already.</summary>
         private void Awake()
         {
             manager = GetComponent<NetworkManager>();
@@ -39,6 +40,7 @@ namespace DonkaPhiPisa.Networking
             _nameDraft = PlayerName.Value;
         }
 
+        /// <summary>Draws the board (start buttons or the lobby page, then the stop buttons) until you're in a game.</summary>
         private void OnGUI()
         {
             // once you're in a game (host or client), the pause menu (Esc) has Leave Game, so this board hides.
@@ -91,6 +93,10 @@ namespace DonkaPhiPisa.Networking
             GUI.matrix = oldMatrix;
         }
 
+        /// <summary>
+        /// Not connected yet: your name, Host Online Lobby, Host on Wi-Fi, View Open Lobbies, Settings and Exit Game.
+        /// While a join is in progress it's just a Cancel button; on the lobby page it draws that instead.
+        /// </summary>
         private void StartButtons()
         {
             if (NetworkClient.active)
@@ -221,6 +227,7 @@ namespace DonkaPhiPisa.Networking
             GUILayout.EndHorizontal();
         }
 
+        /// <summary>Why Host Online Lobby is greyed out, shown next to the button.</summary>
         private string OnlineStatus()
         {
             if (_online == null) return "unavailable";
@@ -238,6 +245,7 @@ namespace DonkaPhiPisa.Networking
             _nameDraft = PlayerName.Value; // cleaned up (or the old one, if the box was emptied)
         }
 
+        /// <summary>Once started: whether we're the host, a server or a client, and over which transport.</summary>
         private void StatusLabels()
         {
             if (NetworkServer.active && NetworkClient.active)
@@ -248,6 +256,7 @@ namespace DonkaPhiPisa.Networking
                 GUILayout.Label($"<b>Client</b>: connected to {manager.networkAddress} via {Transport.active}", _label);
         }
 
+        /// <summary>Stop Host / Stop Client / Stop Server, whichever fits what's running.</summary>
         private void StopButtons()
         {
             if (NetworkServer.active && NetworkClient.isConnected)

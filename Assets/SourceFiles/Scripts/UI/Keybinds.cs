@@ -65,6 +65,7 @@ namespace DonkaPhiPisa.UI
         /// <summary>Set by the text chat while you're typing: gameplay keys stop responding.</summary>
         public static bool Blocked { get; set; }
 
+/// <summary>Reads the saved keys when the game starts; anything missing or invalid falls back to its default.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Load()
         {

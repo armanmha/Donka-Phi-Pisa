@@ -129,6 +129,7 @@ namespace DonkaPhiPisa.Revive
             return false;
         }
 
+        /// <summary>Server: sets the synced rest spot flat on the floor under a point, or back where its owner died if there's no floor.</summary>
         [Server]
         private void LieDownAt(Vector3 point, float yaw)
         {
@@ -161,6 +162,7 @@ namespace DonkaPhiPisa.Revive
 
         public bool CanInteract(PlayerInteractor player) => carrier == null && CarriedByLocalPlayer == null;
 
+        /// <summary>Server: E picks it up, unless someone has it, it's your own paddle, you're dead, or you already carry one.</summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
@@ -185,6 +187,7 @@ namespace DonkaPhiPisa.Revive
             if (carrier != null && carrier.connectionToClient == sender) ServerDrop();
         }
 
+        /// <summary>Runs the server checks, keeps <see cref="CarriedByLocalPlayer"/> up to date, and sends G (drop) for the local carrier.</summary>
         private void Update()
         {
             if (isServer) ServerChecks();
@@ -196,6 +199,7 @@ namespace DonkaPhiPisa.Revive
             if (mine && !PauseMenu.IsOpen && DropPressed()) CmdDrop();
         }
 
+        /// <summary>Server, every frame: drops it if its carrier disconnected, and sends it back to the death spot if it fell off the map.</summary>
         [Server]
         private void ServerChecks()
         {
@@ -216,6 +220,7 @@ namespace DonkaPhiPisa.Revive
 
         // ---------------- following the carrier (every client and the server) ----------------
 
+        /// <summary>Sits at the carrier's side or at the synced rest spot, and turns its colliders off while carried.</summary>
         private void LateUpdate()
         {
             Transform body = carrier != null ? BodyOf(carrier) : null;
@@ -249,6 +254,7 @@ namespace DonkaPhiPisa.Revive
 
         // ---------------- carrier hint ----------------
 
+        /// <summary>Local carrier only: a board above the hotbar saying whose paddle you carry, where to take it, and the drop key.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

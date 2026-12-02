@@ -51,6 +51,9 @@ namespace DonkaPhiPisa.Items.EditorTools
             AddToOpenScene(2);
         }
 
+        /// <summary>
+        /// Builds or refreshes the rope material, the item with its coil prefab, and the rope link prefab, without touching the scene.
+        /// </summary>
         [MenuItem(Menu + "Set Up Pledge Rope (no scene changes)", priority = 1)]
         public static ItemData SetUp()
         {
@@ -67,6 +70,9 @@ namespace DonkaPhiPisa.Items.EditorTools
         // Item + world prefab
         // =====================================================================
 
+        /// <summary>
+        /// Creates or updates the Pledge Rope item asset (throwable, not consumable), rebuilds its world prefab and gives it physics.
+        /// </summary>
         private static ItemData CreateItem(Material material)
         {
             EnsureFolder(ItemsFolder);
@@ -99,6 +105,10 @@ namespace DonkaPhiPisa.Items.EditorTools
             return item;
         }
 
+        /// <summary>
+        /// Builds the dropped coil prefab: swaps in a fresh model, a flat box to rest on and a bigger grab trigger, plus the WorldItem.
+        /// An existing prefab is edited in place so its other settings survive.
+        /// </summary>
         private static GameObject BuildWorldPrefab(ItemData item, Material material)
         {
             EnsureFolder(PrefabFolder);
@@ -138,6 +148,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
         }
 
+        /// <summary>Saves the coil mesh (overwriting the old one so references keep working) and a model prefab that shows it.</summary>
         private static GameObject CreateModel(Material material)
         {
             EnsureFolder(ModelFolder);
@@ -196,6 +207,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return Tube(path, TubeRadius, 8);
         }
 
+        /// <summary>Sweeps a round tube along a path of points, with UVs that run along the rope so the twist texture tiles.</summary>
         private static Mesh Tube(List<Vector3> path, float radius, int sides)
         {
             var verts = new List<Vector3>();
@@ -248,6 +260,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         // The networked rope (link) prefab
         // =====================================================================
 
+        /// <summary>Creates or updates the networked rope prefab (NetworkIdentity, PledgeRope and a LineRenderer with the rope material).</summary>
         private static void CreateLinkPrefab(Material material)
         {
             EnsureFolder(LinkFolder);
@@ -270,6 +283,9 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
         }
 
+        /// <summary>
+        /// Adds the coil and rope prefabs to the open scene's NetworkManager spawn list, if there is one (they also register at runtime).
+        /// </summary>
         private static void RegisterWithNetworkManager(ItemData item)
         {
             NetworkManager manager = Object.FindFirstObjectByType<NetworkManager>();
@@ -294,6 +310,9 @@ namespace DonkaPhiPisa.Items.EditorTools
         [MenuItem(Menu + "Add Pledge Rope To Open Scene", priority = 20)]
         public static void AddOne() => AddToOpenScene(1);
 
+        /// <summary>
+        /// Puts <paramref name="count"/> coils side by side a few metres in front of the spawn point (or the scene view), on the ground.
+        /// </summary>
         private static void AddToOpenScene(int count)
         {
             if (Application.isPlaying) { Debug.LogWarning("[PledgeRope] Leave Play mode first."); return; }
@@ -332,6 +351,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         // Look
         // =====================================================================
 
+        /// <summary>The rope material: matte, using the twisted-rope texture (regenerated every run).</summary>
         private static Material GetOrCreateMaterial()
         {
             EnsureFolder(MaterialsFolder);
@@ -381,6 +401,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath);
         }
 
+        /// <summary>A grippy, non-bouncy physics material so a dropped coil flops and stays put.</summary>
         private static PhysicsMaterial GetOrCreateFriction()
         {
             EnsureFolder(MaterialsFolder);

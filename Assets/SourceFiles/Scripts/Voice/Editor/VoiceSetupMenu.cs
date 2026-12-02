@@ -9,6 +9,7 @@ namespace DonkaPhiPisa.Voice.EditorTools
     {
         private const string PlayerPrefabPath = "Assets/Prefabs/PlayerRobot.prefab";
 
+/// <summary>Adds PlayerVoice next to the FirstPersonController in the PlayerRobot prefab and saves it (does nothing if it's there).</summary>
         [MenuItem("Tools/Donka Phi Pisa/Voice Chat/Add Voice Chat To PlayerRobot Prefab", priority = 0)]
         public static void AddVoiceToPlayer()
         {

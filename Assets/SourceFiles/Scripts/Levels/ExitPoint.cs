@@ -56,6 +56,7 @@ namespace DonkaPhiPisa.Levels
             return true;
         }
 
+        /// <summary>The terrain's height under <paramref name="p"/>, or NaN when no terrain covers that spot.</summary>
         private static float TerrainHeight(Vector3 p)
         {
             foreach (Terrain t in Terrain.activeTerrains)

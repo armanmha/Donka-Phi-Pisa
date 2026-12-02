@@ -28,6 +28,10 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const float ViewMargin = 5f;  // metres outside the camera's edges that are still kept
         private const float FogVisible = 0.1f; // keep things the fog still lets at least this much of through (10%)
 
+        /// <summary>
+        /// Works out what TitleCamera can't see (widened view, cut off where the fog hides things), lists it in the Console,
+        /// and removes it if you say yes. Out of Play mode only.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Title Screen/Trim Scene To Camera View", priority = 42)]
         public static void Trim()
         {
@@ -171,6 +175,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             return Blocked(terrain, eye, treeBase + Vector3.up * height) && Blocked(terrain, eye, treeBase + Vector3.up * height * 0.5f);
         }
 
+        /// <summary>Whether a straight line dips well under the terrain anywhere along the way (checked every couple of metres).</summary>
         private static bool Blocked(Terrain terrain, Vector3 from, Vector3 to)
         {
             const float step = 2f;          // metres between ground checks along the line

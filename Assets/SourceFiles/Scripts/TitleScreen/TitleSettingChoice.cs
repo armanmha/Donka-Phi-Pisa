@@ -35,6 +35,7 @@ namespace DonkaPhiPisa.TitleScreen
             Show();
         }
 
+        /// <summary>Left / right changes the value (with the move sound); up / down moves through the menu as usual.</summary>
         public override void OnMove(AxisEventData eventData)
         {
             if (eventData.moveDir == MoveDirection.Left || eventData.moveDir == MoveDirection.Right)
@@ -54,6 +55,10 @@ namespace DonkaPhiPisa.TitleScreen
             if (eventData.button == PointerEventData.InputButton.Left) Step(1);
         }
 
+        /// <summary>
+        /// Moves the setting one step (+1 / -1): cycles the colorblind modes or the microphones (Automatic first),
+        /// or flips an ON / OFF setting. Applies it straight away.
+        /// </summary>
         private void Step(int direction)
         {
             if (!IsInteractable()) return;
@@ -84,6 +89,7 @@ namespace DonkaPhiPisa.TitleScreen
             Show();
         }
 
+        /// <summary>The current value of an ON / OFF setting (anything not listed is Push to Talk).</summary>
         private bool GetBool()
         {
             switch (setting)
@@ -96,6 +102,7 @@ namespace DonkaPhiPisa.TitleScreen
             }
         }
 
+        /// <summary>Sets an ON / OFF setting (anything not listed is Push to Talk). Doesn't apply or save it.</summary>
         private void SetBool(bool value)
         {
             switch (setting)

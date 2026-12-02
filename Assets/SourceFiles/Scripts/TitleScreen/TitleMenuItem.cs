@@ -68,6 +68,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (eventData.button == PointerEventData.InputButton.Left) PlayPressSound();
         }
 
+        /// <summary>Clicked or submitted: marks the menu as used and plays the press (or back) sound, unless this item is silent.</summary>
         private void PlayPressSound()
         {
             if (!GetComponent<Selectable>().IsInteractable()) return;
@@ -86,6 +87,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (arrow != null) arrow.enabled = selected;
         }
 
+        /// <summary>While selected, pulses the ▶ arrow's opacity (unscaled time, so it keeps going while paused).</summary>
         private void Update()
         {
             if (!_selected || arrow == null || arrowBlinkSpeed <= 0f) return;

@@ -55,6 +55,10 @@ namespace DonkaPhiPisa.Inventory
 
         public bool CanInteract(PlayerInteractor player) => Item != null && pickable;
 
+        /// <summary>
+        /// Server: puts as much as fits into the player's inventory and reports the pickup to the objectives. Says "Inventory full"
+        /// if some or all of it didn't fit (the rest stays on the ground); destroys the item once it's all taken.
+        /// </summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {

@@ -39,6 +39,7 @@ namespace DonkaPhiPisa.Props
             }
         }
 
+        /// <summary>Now and then dims each lantern for a moment with a flicker (steady with Reduce Flashing on).</summary>
         private void Update()
         {
             foreach (Lamp lamp in _lamps)
@@ -58,6 +59,7 @@ namespace DonkaPhiPisa.Props
             }
         }
 
+        /// <summary>Moves a lantern or can up or down onto the ground under it.</summary>
         private void SettleOnGround(Transform t)
         {
             // keep how high it sits above the cooler's own ground level (a can lying down vs standing)
@@ -68,6 +70,8 @@ namespace DonkaPhiPisa.Props
             t.position = new Vector3(p.x, g + lift, p.z);
         }
 
+        /// <summary>The ground's height under p: the terrain, or else the first thing below that isn't part of the cooler. NaN if
+        /// nothing.</summary>
         private float GroundAt(Vector3 p)
         {
             foreach (Terrain t in Terrain.activeTerrains)

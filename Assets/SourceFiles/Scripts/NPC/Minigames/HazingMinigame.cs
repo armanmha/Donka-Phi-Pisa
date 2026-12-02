@@ -55,6 +55,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         private Action<bool> _onDone;
         private float _startTime, _finishTime;
 
+        /// <summary>Starts the intro countdown. Called by PlayerHazing right after adding the minigame; onDone gets the result.</summary>
         public void Begin(PlayerHazing player, Action<bool> onDone)
         {
             Player = player;
@@ -72,6 +73,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         protected virtual float PanelHeight => 260f;
         protected virtual void OnFinished(bool success) { }
 
+        /// <summary>Ends the game once (later calls do nothing): plays the pass/fail sound and shows the PASSED / FAILED screen.</summary>
         protected void Finish(bool success)
         {
             if (Finished) return;
@@ -96,6 +98,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             if (Player != null) Player.PlayLocal(clip);
         }
 
+        // runs the game while playing, then hands the result back once the PASSED / FAILED screen has been up long enough
         private void Update()
         {
             if (Playing) Tick(Time.deltaTime);
@@ -111,6 +114,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         // ---------------- input ----------------
 
+        /// <summary>SPACE went down this frame (false while chat or another menu has the keys).</summary>
         protected static bool SpacePressed()
         {
 #if ENABLE_INPUT_SYSTEM
@@ -120,6 +124,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 #endif
         }
 
+        /// <summary>SPACE is held right now (false while chat or another menu has the keys).</summary>
         protected static bool SpaceHeld()
         {
 #if ENABLE_INPUT_SYSTEM
@@ -134,6 +139,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         /// <summary>Screen scale (1 at 1080p): multiply sizes by this in DrawGame.</summary>
         protected static float S => HudTheme.Scale;
 
+        // the brother's command and line up top, then the panel: instructions + countdown, the game, or PASSED / FAILED
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

@@ -26,6 +26,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
         private const string Extra = "▶◀●°…ΔΦΠ←↑→↓" +
                                      "–—‘’“”•×​";
 
+        /// <summary>Rebuilds each menu font with exactly the character set above, then switches it to static and saves it.</summary>
         [MenuItem("Tools/Donka Phi Pisa/Title Screen/Lock Menu Fonts (Static)", priority = 45)]
         public static void Lock()
         {

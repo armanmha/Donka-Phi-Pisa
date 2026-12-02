@@ -43,6 +43,7 @@ namespace DonkaPhiPisa.Flashlight
             if (beamHeight > 0f) MakeBeam();
         }
 
+        /// <summary>Adds the glowing beam into the sky: an additive, see-through tube on top of the lamp, <see cref="beamHeight"/> tall.</summary>
         private void MakeBeam()
         {
             Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");

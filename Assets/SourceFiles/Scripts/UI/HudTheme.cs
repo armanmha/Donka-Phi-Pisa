@@ -101,6 +101,7 @@ namespace DonkaPhiPisa.UI
         /// <summary>Worn typewriter Special Elite: prompts, names, hints. size = pixels at 1080p.</summary>
         public static GUIStyle Body(float size, TextAnchor anchor = TextAnchor.MiddleCenter) => Get(BodyFont, size * 0.85f, anchor); // it runs large
 
+        /// <summary>A cached label style for this font, scaled size and alignment, made the first time it's asked for.</summary>
         private static GUIStyle Get(Font font, float size, TextAnchor anchor)
         {
             int px = Mathf.Max(8, Mathf.RoundToInt(size * Scale));
@@ -202,6 +203,8 @@ namespace DonkaPhiPisa.UI
         public static float SlotAlpha = 0.1f;
         public static float SlotSelectedAlpha = 0.2f;
 
+        /// <summary>Draws one inventory slot (see above): see-through wood with a carved centre; the selected one is raised and
+        /// framed in <see cref="Green"/>.</summary>
         public static void Slot(Rect r, bool selected)
         {
             float s = Scale;

@@ -129,6 +129,7 @@ namespace DonkaPhiPisa.Items
         /// <summary>Where paper dropped at <paramref name="p"/> ends up: on the first solid thing below, off walls.</summary>
         private Vector3 RestPoint(Vector3 p) => RestPoint(p, out _);
 
+        /// <summary>Same, and also says whether it came to rest on a tree's branches or leaves (where it's left as is, not pushed off walls).</summary>
         private Vector3 RestPoint(Vector3 p, out bool onTree)
         {
             bool landed = CastStatic(p + Vector3.up * 0.05f, Vector3.down, 12f, out RaycastHit hit);
@@ -261,6 +262,10 @@ namespace DonkaPhiPisa.Items
             return t < tMax ? 0.5f * g * t * t : 0.5f * g * tMax * tMax + vMax * (t - tMax);
         }
 
+        /// <summary>
+        /// Client: works out where each bit of paper is right now (falling from the roll to where it rests, plus the bit
+        /// still coming off the roll) and rebuilds the ribbon, until the trail is settled and everything has landed.
+        /// </summary>
         private void UpdateRibbon()
         {
             if (_done) return;
@@ -284,6 +289,10 @@ namespace DonkaPhiPisa.Items
             if (settled && roll == null && !falling) _done = true; // final shape: stop rebuilding
         }
 
+        /// <summary>
+        /// Builds the flat paper ribbon mesh through <paramref name="pts"/> (making its child object the first time). It lies
+        /// flat on surfaces and twists a little where it hangs, the same way every rebuild so it doesn't flicker.
+        /// </summary>
         private void BuildMesh(List<Vector3> pts)
         {
             if (pts.Count < 2) return;
@@ -346,6 +355,9 @@ namespace DonkaPhiPisa.Items
         // Raycasts against solid things only (not players, NPCs, items or rolls, which move)
         // =====================================================================
 
+        /// <summary>
+        /// The nearest hit along a ray that paper can rest on, seeing both faces; skips anything that moves and trees' trunk capsules.
+        /// </summary>
         private bool CastStatic(Vector3 from, Vector3 dir, float distance, out RaycastHit best)
         {
             best = default;

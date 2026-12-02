@@ -32,6 +32,9 @@ namespace DonkaPhiPisa.Junk.EditorTools
             public bool clatters, firework;
         }
 
+        /// <summary>
+        /// Builds (or rebuilds) every party junk item and its prefab, then upgrades the older items' models and the firework visuals.
+        /// </summary>
         [MenuItem(Menu + "Build Party Junk", priority = 0)]
         public static void Build()
         {
@@ -80,6 +83,9 @@ namespace DonkaPhiPisa.Junk.EditorTools
         [InitializeOnLoadMethod]
         private static void ApplyShopToggle() => DonkaPhiPisa.Props.PledgeVan.ShopEnabled = EditorPrefs.GetBool(ShopPref, true);
 
+        /// <summary>
+        /// Play mode, hosting: opens the van's shop right away and puts your player a few metres behind the van, facing its back doors.
+        /// </summary>
         [MenuItem(Menu + "Play Mode: Open The Van Shop And Take Me There", priority = 40)]
         public static void OpenShop()
         {
@@ -110,6 +116,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             Debug.Log($"[Junk] The team has {TeamRep.ServerRep} rep.");
         }
 
+        /// <summary>Play mode, hosting: puts everything on this map's wanted list into your inventory (as much as fits).</summary>
         [MenuItem(Menu + "Play Mode: Give Me The Wanted List", priority = 41)]
         public static void GiveWanted()
         {
@@ -137,6 +144,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             return false;
         }
 
+        /// <summary>Every item this menu builds: the party junk, then the van shop's own goods, with their weights, models and settings.</summary>
         private static IEnumerable<Spec> Specs()
         {
             yield return new Spec
@@ -198,6 +206,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             };
         }
 
+        /// <summary>Makes the item something you use up (drink by default), with no intoxication, showing <paramref name="message"/>.</summary>
         private static void Drink(ItemData i, string message)
         {
             i.consumable = true;
@@ -212,6 +221,10 @@ namespace DonkaPhiPisa.Junk.EditorTools
         // Item + prefab
         // =====================================================================
 
+        /// <summary>
+        /// Creates or updates one item asset and rebuilds its dropped prefab from scratch: the pack model (or the shapes),
+        /// a physics box and a bigger grab trigger, Rigidbody, WorldItem, and the clatter/fuse scripts if it needs them.
+        /// </summary>
         private static void BuildOne(Spec spec)
         {
             string assetPath = $"{ItemsFolder}/{spec.name}.asset";
@@ -264,6 +277,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             EditorUtility.SetDirty(item);
         }
 
+        /// <summary>The box around everything drawn under <paramref name="model"/> (a small default box if nothing is).</summary>
         private static Bounds ModelBounds(Transform model)
         {
             Renderer[] rs = model.GetComponentsInChildren<Renderer>();
@@ -455,6 +469,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             return go.transform;
         }
 
+        /// <summary>A box <paramref name="size"/> big, centred at <paramref name="centre"/>.</summary>
         private static Transform Box(Transform parent, string name, Vector3 size, Vector3 centre, Material mat)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -466,6 +481,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             return go.transform;
         }
 
+        /// <summary>Loads or creates a plain lit junk material by name and sets its colour, shine and (optionally) glow.</summary>
         private static Material Mat(string name, Color color, float smoothness, float metallic = 0f, float emission = 0f)
         {
             string path = $"{MaterialsFolder}/{name}.mat";

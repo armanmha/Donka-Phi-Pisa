@@ -78,6 +78,7 @@ namespace DonkaPhiPisa.Flashlight
             if (_cam != null) _cam.enabled = false;
         }
 
+        /// <summary>The test keys: F3 / F4 toggles, and held keys orbit, tilt, raise and zoom the view (see the class summary).</summary>
         private void Update()
         {
             Keyboard kb = Keyboard.current;
@@ -105,6 +106,7 @@ namespace DonkaPhiPisa.Flashlight
             }
         }
 
+        /// <summary>Places the corner camera around your player (hand or chest), turning with the way your model faces.</summary>
         private void LateUpdate()
         {
             FindPlayer();
@@ -125,6 +127,7 @@ namespace DonkaPhiPisa.Flashlight
             _cam.transform.LookAt(target);
         }
 
+        /// <summary>Finds your local player and the humanoid Animator of the model you're wearing right now.</summary>
         private void FindPlayer()
         {
             if (_player == null && NetworkClient.localPlayer != null)
@@ -144,6 +147,10 @@ namespace DonkaPhiPisa.Flashlight
             }
         }
 
+        /// <summary>
+        /// What the camera looks at: the right hand (between it and the held flashlight, if it's up) or the chest.
+        /// Falls back to a point 1.2 m above the player if there's no humanoid model.
+        /// </summary>
         private Vector3 Target()
         {
             if (_animator != null)
@@ -195,6 +202,7 @@ namespace DonkaPhiPisa.Flashlight
             if (cam == _cam) RestoreRenderers();
         }
 
+        /// <summary>Puts back what <see cref="BeforeRender"/> changed: the body's shadow-only modes and the first-person flashlight.</summary>
         private void RestoreRenderers()
         {
             for (int i = 0; i < _renderers.Count && i < _savedModes.Count; i++)

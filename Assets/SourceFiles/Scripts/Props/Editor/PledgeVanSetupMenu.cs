@@ -72,6 +72,8 @@ namespace DonkaPhiPisa.Props.EditorTools
 
         private static readonly HashSet<string> UsedMeshNames = new HashSet<string>();
 
+        /// <summary>The menu item: makes the materials, builds every part of the van and its colliders, widens it and saves the prefab.
+        /// Returns it (null in Play mode).</summary>
         [MenuItem(Menu + "Build Pledge Van", priority = 1)]
         public static GameObject Build()
         {
@@ -234,6 +236,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             }
         }
 
+        /// <summary>Where along the van (z) the body shell's rings go: every 2 cm, and every 6 mm near the front and back ends.</summary>
         private static List<float> RingZs(float z0, float z1)
         {
             var zs = new List<float>();
@@ -476,6 +479,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         // Body
         // =====================================================================
 
+        /// <summary>The outside of the body: the shell, stripes, molding, handles, marker lights, mirrors, spray paint, roof rails
+        /// and wipers.</summary>
         private static void BuildBody(Transform root, Mats m)
         {
             var body = new GameObject("Body").transform;
@@ -555,6 +560,8 @@ namespace DonkaPhiPisa.Props.EditorTools
                     new Vector3(side * 0.3f, TopAt(ShieldBotZ - 0.08f) + 0.03f, ShieldBotZ - 0.08f), Quaternion.Euler(52f, 0f, side * 6f)); // lying on the glass
         }
 
+        /// <summary>The sliding door (with its window, stripes, letters, handle and a collider while shut). Returns it so
+        /// PledgeVan can slide it.</summary>
         private static Transform BuildSlidingDoor(Transform root, Mats m)
         {
             var origin = new Vector3(HalfW, (DoorY0 + DoorY1) * 0.5f, (DoorZ0 + DoorZ1) * 0.5f);
@@ -583,6 +590,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return door;
         }
 
+        /// <summary>Bumper, plate, grille and headlights; the lit lenses and beams are added to <paramref name="onWhenArrived"/>.</summary>
         private static void BuildFront(Transform root, Mats m, List<GameObject> onWhenArrived)
         {
             var front = new GameObject("Front").transform;
@@ -642,6 +650,8 @@ namespace DonkaPhiPisa.Props.EditorTools
             }
         }
 
+        /// <summary>Bumper, plate, the shop's doorway frame, the two hinged back doors (handed back for PledgeVan) and the tail
+        /// lights.</summary>
         private static void BuildRear(Transform root, Mats m, List<GameObject> onWhenArrived, out Transform doorLeft, out Transform doorRight)
         {
             var rear = new GameObject("Rear").transform;
@@ -718,6 +728,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             }
         }
 
+        /// <summary>The four wheels (plain steel rims with a cap and lug nuts) and the mud flaps behind the back ones.</summary>
         private static void BuildWheels(Transform root, Mats m)
         {
             Mesh tire = Lathe("Van_Tire", new[]
@@ -755,6 +766,7 @@ namespace DonkaPhiPisa.Props.EditorTools
                     new Vector3(side * WheelX, 0.33f, RearAxle - ArchR - 0.03f));
         }
 
+        /// <summary>What's under the van: frame rails, axles, the differential, fuel tank, exhaust and tailpipe.</summary>
         private static void BuildUnderside(Transform root, Mats m)
         {
             var under = new GameObject("Underside").transform;
@@ -969,6 +981,8 @@ namespace DonkaPhiPisa.Props.EditorTools
             l.shadows = LightShadows.Soft;
         }
 
+        /// <summary>The van's box colliders: a hollow passenger area you can walk into, a solid cab and front, the shop counter,
+        /// nothing to crawl under, and an invisible ramp up to the sliding doorway.</summary>
         private static void BuildColliders(Transform root)
         {
             void Box(string name, Vector3 centre, Vector3 size, Quaternion? rot = null)
@@ -1015,6 +1029,7 @@ namespace DonkaPhiPisa.Props.EditorTools
         // Materials
         // =====================================================================
 
+        /// <summary>Makes (or updates) every material the van uses.</summary>
         private static Mats MakeMaterials()
         {
             var m = new Mats
@@ -1221,6 +1236,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return mat;
         }
 
+        /// <summary>A glossy Lit material that glows with <paramref name="emission"/> (lights that are on).</summary>
         private static Material Emissive(string name, Color color, Color emission)
         {
             Material mat = Lit(name, color, 0f, 0.9f);
@@ -1231,6 +1247,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return mat;
         }
 
+        /// <summary>Switches a URP Lit material to see-through (alpha blended, no depth writes).</summary>
         private static void MakeTransparent(Material mat)
         {
             mat.SetFloat("_Surface", 1f);
@@ -1244,6 +1261,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             EditorUtility.SetDirty(mat);
         }
 
+        /// <summary>Loads or makes a URP Lit material in the materials folder and sets its colour, metallic and smoothness.</summary>
         private static Material Lit(string name, Color color, float metallic, float smoothness)
         {
             string path = $"{MaterialFolder}/{name}.mat";
@@ -1264,6 +1282,7 @@ namespace DonkaPhiPisa.Props.EditorTools
         // Textures
         // =====================================================================
 
+        /// <summary>Layered Perlin noise (0..1) that tiles seamlessly (any u, v: it wraps every 1).</summary>
         private static float TileNoise(float u, float v, float freq, int octaves, int seed)
         {
             float Sample(float x, float y)
@@ -1288,6 +1307,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return ((h ^ (h >> 16)) & 0xffffff) / (float)0xffffff;
         }
 
+        /// <summary>Turns a tiling height map into normal map pixels (steeper with a higher strength).</summary>
         private static Color32[] HeightToNormal(float[] height, int size, float strength)
         {
             var result = new Color32[size * size];
@@ -1301,6 +1321,8 @@ namespace DonkaPhiPisa.Props.EditorTools
             return result;
         }
 
+        /// <summary>Saves the pixels as a PNG in the textures folder, sets its import settings (normal map, clamped, linear) and
+        /// returns it.</summary>
         private static Texture2D SaveTexture(string name, int w, int h, Color32[] pixels, bool isNormal, bool clamp, bool linear = false)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -1398,6 +1420,7 @@ namespace DonkaPhiPisa.Props.EditorTools
         private static Mesh Cylinder(string name, float radius, float height, int sides) =>
             Lathe(name, new[] { new Vector2(0f, -height * 0.5f), new Vector2(radius, -height * 0.5f), new Vector2(radius, height * 0.5f), new Vector2(0f, height * 0.5f) }, sides);
 
+        /// <summary>A round mesh made by spinning a (radius, height) profile round the Y axis.</summary>
         private static Mesh Lathe(string name, Vector2[] profile, int segments)
         {
             var verts = new List<Vector3>();
@@ -1430,6 +1453,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         private static void Part(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, Quaternion? rot = null, bool shadows = true) =>
             Part(parent, name, mesh, new[] { mat }, pos, rot, shadows);
 
+        /// <summary>A child object showing <paramref name="mesh"/> with one material per sub-mesh, at a local position and
+        /// rotation.</summary>
         private static void Part(Transform parent, string name, Mesh mesh, Material[] mats, Vector3 pos, Quaternion? rot = null, bool shadows = true)
         {
             var go = new GameObject(name);

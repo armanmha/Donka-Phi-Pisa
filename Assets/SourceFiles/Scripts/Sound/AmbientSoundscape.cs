@@ -69,6 +69,7 @@ namespace DonkaPhiPisa.Sound
         private float _nextRandomAt;
         private AudioListener _listener;
 
+        /// <summary>Starts every loop silently at a random point in its clip (Update fades them in). Off on a dedicated server.</summary>
         private void Start()
         {
             // a dedicated server has nobody listening
@@ -90,6 +91,7 @@ namespace DonkaPhiPisa.Sound
             ScheduleNextRandom();
         }
 
+        /// <summary>Fades the loops in and keeps them at the right volume, and plays a random sound when it's time.</summary>
         private void Update()
         {
             _fade = fadeInTime > 0f ? Mathf.MoveTowards(_fade, 1f, Time.deltaTime / fadeInTime) : 1f;
@@ -113,6 +115,7 @@ namespace DonkaPhiPisa.Sound
             _nextRandomAt = Time.time + Random.Range(Mathf.Min(interval.x, interval.y), Mathf.Max(interval.x, interval.y));
         }
 
+        /// <summary>Plays one random sound out in the dark at a random direction and distance from the local player.</summary>
         private void PlayRandomSound()
         {
             RandomSound pick = PickWeighted();
@@ -135,6 +138,7 @@ namespace DonkaPhiPisa.Sound
             source.Play();
         }
 
+        /// <summary>A random sound, picked by weight (ones without a clip never are). Null if there's nothing to pick.</summary>
         private RandomSound PickWeighted()
         {
             float total = 0f;
@@ -164,6 +168,7 @@ namespace DonkaPhiPisa.Sound
             return _listener != null ? _listener.transform : null;
         }
 
+        /// <summary>A 3D source that isn't playing right now, reused from the pool or made new.</summary>
         private AudioSource GetPooledSource()
         {
             foreach (AudioSource source in _oneShotPool)
@@ -174,6 +179,7 @@ namespace DonkaPhiPisa.Sound
             return created;
         }
 
+        /// <summary>A new child AudioSource: 2D for loops, 3D with linear fall-off and no Doppler for random sounds.</summary>
         private AudioSource CreateSource(string name, bool spatial)
         {
             GameObject go = new GameObject(name);

@@ -40,6 +40,7 @@ namespace DonkaPhiPisa.FratHouse
             return inventory != null && inventory.Has(keyItemId);
         }
 
+        /// <summary>Server: unlocks the door if the player has the key (using it up if consumeKey), and reports it to the objectives.</summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {

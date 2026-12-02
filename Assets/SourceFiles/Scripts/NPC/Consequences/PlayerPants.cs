@@ -105,6 +105,10 @@ namespace DonkaPhiPisa.NPC
 
         private bool Busy => _hazing != null && _hazing.state != HazeState.None;
 
+        /// <summary>
+        /// Local player: holding the key fills the pull-up and asks the server to clear it when full (letting go drains
+        /// it), and works out the waddle from how fast you're really walking for PantsWaddleCamera.
+        /// </summary>
         private void Update()
         {
             if (!isLocalPlayer) return;
@@ -171,6 +175,7 @@ namespace DonkaPhiPisa.NPC
 #endif
         }
 
+        /// <summary>Local player, pants down: the "Hold Space" prompt, or the pull-up progress bar while you hold it.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

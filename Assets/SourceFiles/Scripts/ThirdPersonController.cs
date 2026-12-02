@@ -135,6 +135,7 @@ public bool IsRespawning { get; set; } = false;
         }
 
 
+        // finds this player's own camera (every player prefab has one)
         private void Awake()
         {
             // get a reference to the camera inside this player's prefab, not whichever player's camera has the MainCamera tag
@@ -145,6 +146,7 @@ public bool IsRespawning { get; set; } = false;
             }
         }
 
+        // runs on every client for every player: switches off the cameras, listener and input of everyone but our own player
         public override void OnStartClient()
         {
             if (isLocalPlayer) return;
@@ -186,6 +188,7 @@ public bool IsRespawning { get; set; } = false;
     _fallTimeoutDelta = FallTimeout;
 }
 
+        // only our own player: jump and gravity, ground check, then walking (others are moved by the network)
         private void Update()
         {
             if (!isLocalPlayer) return;
@@ -213,6 +216,7 @@ public bool IsRespawning { get; set; } = false;
             _animIDMotionSpeed = Animator.StringToHash("MotionSpeed");
         }
 
+        // sets Grounded from a small sphere check at the feet, and tells the animator
         private void GroundedCheck()
         {
             // set sphere position, with offset
@@ -228,6 +232,7 @@ public bool IsRespawning { get; set; } = false;
             }
         }
 
+        // turns the camera target with mouse/stick look input (pitch clamped); after a respawn, snaps it back to where it started
         private void CameraRotation()
 {
     // if respawning, reset to starting position and rotation
@@ -263,6 +268,8 @@ public bool IsRespawning { get; set; } = false;
     );
 }
 
+        // walks or sprints relative to the camera, easing the speed up and down, turns the body to face the way it moves,
+        // and applies the vertical velocity from JumpAndGravity
         private void Move()
         {
             // set target speed based on move speed, sprint speed and if sprint is pressed
@@ -331,6 +338,7 @@ public bool IsRespawning { get; set; } = false;
             }
         }
 
+        // jumps when grounded (after the jump cooldown), otherwise falls under gravity; drives the Jump and FreeFall animations
         private void JumpAndGravity()
         {
             if (Grounded)
@@ -421,6 +429,7 @@ public bool IsRespawning { get; set; } = false;
                 GroundedRadius);
         }
 
+        // called by the walk/run animations when a foot lands: plays a random footstep clip (only from the main blended animation)
         private void OnFootstep(AnimationEvent animationEvent)
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)
@@ -440,6 +449,7 @@ public bool IsRespawning { get; set; } = false;
                 AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
             }
         }
+        // points the camera straight ahead at this yaw (level pitch), used after a respawn or revive (RespawnPlayer, PlayerHealth)
         public void ResetCameraRotation(float targetYaw)
 {
     // Reset the yaw and pitch to default values (targetYaw for Y rotation, and 0 for pitch)

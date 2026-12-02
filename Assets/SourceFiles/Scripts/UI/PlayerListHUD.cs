@@ -53,6 +53,7 @@ namespace DonkaPhiPisa.UI
         private float _nextRefresh;
         private bool _dirty = true;
 
+/// <summary>Makes the one Player List HUD object when the game starts; it lives across scene loads.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
@@ -62,6 +63,7 @@ namespace DonkaPhiPisa.UI
             go.AddComponent<PlayerListHUD>();
         }
 
+        /// <summary>Builds the canvas, panel, heading and hint in code, and listens for roster and rep changes. Starts hidden.</summary>
         protected virtual void Awake()
         {
             MenuStyle style = MenuStyle.Instance;
@@ -105,6 +107,8 @@ namespace DonkaPhiPisa.UI
 
         private void MarkDirty() => _dirty = true;
 
+        /// <summary>Shows the list while Tab is held, frees the mouse on right-click (when there's someone to mute), and
+        /// refreshes the rows a few times a second or as soon as something changes.</summary>
         protected virtual void Update()
         {
             bool show = WantShow();
@@ -166,6 +170,7 @@ namespace DonkaPhiPisa.UI
             Cursor.visible = true;
         }
 
+        /// <summary>Locks the mouse again when the list closes, unless the pause menu has taken it over.</summary>
         private void RestoreCursor()
         {
             _cursorFree = false;
@@ -179,6 +184,8 @@ namespace DonkaPhiPisa.UI
             Cursor.visible = false;
         }
 
+        /// <summary>Fills in the heading (player count, team rep) and one row per player: name, alive / dead, ping and Mute.
+        /// Grows the panel to fit.</summary>
         private void Refresh()
         {
             IReadOnlyList<RosterEntry> entries = PlayerRoster.Entries;
@@ -235,6 +242,7 @@ namespace DonkaPhiPisa.UI
             row.mute.interactable = _cursorFree;
         }
 
+        /// <summary>A player's status text and colour: Loading until their player has spawned here, then Alive or Dead.</summary>
         private static (string, Color) StatusOf(RosterEntry e)
         {
             if (e.netId == 0 || !NetworkClient.spawned.TryGetValue(e.netId, out NetworkIdentity identity) || identity == null)
@@ -247,6 +255,7 @@ namespace DonkaPhiPisa.UI
         /// <summary>Good under 80 ms, noticeable under 150 ms, laggy above (colorblind-aware HUD colours).</summary>
         public static Color PingColor(int ms) => ms < 80 ? HudTheme.Green : ms < 150 ? HudTheme.Yellow : HudTheme.Red;
 
+        /// <summary>Builds one row: name, status, ping and an invisible Mute button that toggles VoiceMutes for that player.</summary>
         protected virtual Row NewRow()
         {
             var row = new Row { root = NewUI("Row", Panel) };
@@ -304,6 +313,7 @@ namespace DonkaPhiPisa.UI
             rect.sizeDelta = new Vector2(w, h);
         }
 
+        /// <summary>A non-wrapping, non-clickable TextMeshPro label under parent.</summary>
         protected static TMP_Text Text(string name, Transform parent, TMP_FontAsset font, float size, Color color,
             TextAlignmentOptions alignment)
         {

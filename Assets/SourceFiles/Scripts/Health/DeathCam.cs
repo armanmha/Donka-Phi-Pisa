@@ -90,6 +90,7 @@ namespace DonkaPhiPisa.Health
             if (_me == null || !_me.isLocalPlayer) enabled = false; // only your own screen
         }
 
+        /// <summary>Starts the cam the frame you die; stops it once you're revived or spectating takes over.</summary>
         private void Update()
         {
             bool dead = _health.isDead;
@@ -100,6 +101,10 @@ namespace DonkaPhiPisa.Health
             if (_cam != null && (!dead || (_spectator != null && _spectator.IsSpectating))) StopCam();
         }
 
+        /// <summary>
+        /// Moves the camera from your eyes out to the eagle-eye or orbit shot around the body, keeping it out of walls,
+        /// and keeps the spotlight bright enough to reach the body from however far away it is.
+        /// </summary>
         private void LateUpdate()
         {
             if (_cam == null) return;
@@ -137,6 +142,7 @@ namespace DonkaPhiPisa.Health
             }
         }
 
+        /// <summary>Spawns the local death camera at your eyes (plus its spotlight) and thins the fog on your screen.</summary>
         private void StartCam()
         {
             if (_cam != null) return;
@@ -175,6 +181,7 @@ namespace DonkaPhiPisa.Health
             }
         }
 
+        /// <summary>Drops the camera's priority so Cinemachine blends away, kills the light, puts the fog back, then deletes it.</summary>
         private void StopCam()
         {
             if (_cam == null) return;

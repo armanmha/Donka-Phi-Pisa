@@ -38,6 +38,7 @@ namespace DonkaPhiPisa.Lighting.EditorTools
         private const float PostExposure = 0.2f;
         private const float VignetteIntensity = 0.3f;
 
+        /// <summary>The menu item: applies the environment, moonlight and post-processing as one undo step.</summary>
         [MenuItem(Menu + "Apply Horror Lighting", priority = 0)]
         public static void ApplyHorrorLighting()
         {
@@ -63,6 +64,7 @@ namespace DonkaPhiPisa.Lighting.EditorTools
 
         // ---------------- sky, ambient, fog, reflections ----------------
 
+        /// <summary>Sets the scene's night sky, dark three-colour ambient light, blue-black fog and dimmer reflections.</summary>
         private static void ApplyEnvironment()
         {
             Object settings = RenderSettingsObject();
@@ -85,6 +87,10 @@ namespace DonkaPhiPisa.Lighting.EditorTools
             RenderSettings.reflectionIntensity = ReflectionIntensity;
         }
 
+        /// <summary>
+        /// Loads (or creates) the "Night Sky" procedural skybox and sets it up dark, with a crisp moon disc.
+        /// Null if the procedural sky shader can't be found.
+        /// </summary>
         private static Material GetOrCreateNightSky()
         {
             Material sky = AssetDatabase.LoadAssetAtPath<Material>(SkyboxPath);
@@ -123,6 +129,7 @@ namespace DonkaPhiPisa.Lighting.EditorTools
 
         // ---------------- the sun becomes the moon ----------------
 
+        /// <summary>Turns the scene's sun (or first directional light) into dim, blue, soft-shadowed moonlight called "Moonlight".</summary>
         private static void ApplyMoonlight()
         {
             Light moon = RenderSettings.sun;
@@ -149,6 +156,7 @@ namespace DonkaPhiPisa.Lighting.EditorTools
 
         // ---------------- post-processing ----------------
 
+        /// <summary>Points the scene's global Volume (made if there isn't one) at the Horror Profile.</summary>
         private static void ApplyPostProcessing()
         {
             VolumeProfile profile = GetOrCreateHorrorProfile();
@@ -169,6 +177,10 @@ namespace DonkaPhiPisa.Lighting.EditorTools
             volume.sharedProfile = profile;
         }
 
+        /// <summary>
+        /// Loads (or creates) the Horror Profile asset and sets its tonemapping, cold washed-out colour, vignette,
+        /// film grain and bloom, then saves it.
+        /// </summary>
         private static VolumeProfile GetOrCreateHorrorProfile()
         {
             VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);

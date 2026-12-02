@@ -192,6 +192,10 @@ namespace DonkaPhiPisa.Characters
         [Server]
         public void ServerStandUp() => ServerReleaseAll();
 
+        /// <summary>
+        /// Server: syncs <see cref="ragdolled"/> from the open requests (limp while any is active). Stand-where-landed is
+        /// only true if every request agrees, and it's set first so the hook sees it.
+        /// </summary>
         [Server]
         private void ServerRefresh()
         {
@@ -201,6 +205,7 @@ namespace DonkaPhiPisa.Characters
             ragdolled = _requests.Count > 0;
         }
 
+        /// <summary>Ragdolled player's own game: applies a shove (their game runs the physics). Held for half a second if it beats the ragdoll on.</summary>
         [TargetRpc]
         private void TargetPush(Vector3 push)
         {
@@ -227,6 +232,10 @@ namespace DonkaPhiPisa.Characters
             if (ragdolled) SetActive(true); // joined while someone was lying on the floor
         }
 
+        /// <summary>
+        /// Every client: goes limp or gets up on this screen, then fires <see cref="Changed"/> and <see cref="AnyChanged"/>.
+        /// Fires nothing if the ragdoll couldn't be built (not a humanoid).
+        /// </summary>
         private void SetActive(bool on)
         {
             if (on == _active) return;
@@ -236,6 +245,10 @@ namespace DonkaPhiPisa.Characters
             AnyChanged?.Invoke(this, on);
         }
 
+        /// <summary>
+        /// Switches the Animator off and the bone physics on, keeping your momentum. Other players' copies pin the hips so
+        /// they can follow what the owner sends; on your own player it also locks input, shows your body and pulls the camera out.
+        /// </summary>
         private void Begin()
         {
             _rig = GetRig();
@@ -268,6 +281,10 @@ namespace DonkaPhiPisa.Characters
             }
         }
 
+        /// <summary>
+        /// Switches the bone physics off and the Animator back on. On your own player it first moves you to the floor under
+        /// the hips (when <see cref="standWhereLanded"/>), then restores the camera, hides your body and unlocks input.
+        /// </summary>
         private void End()
         {
             if (_rig == null) { _active = false; return; }
@@ -333,6 +350,7 @@ namespace DonkaPhiPisa.Characters
             }
         }
 
+        /// <summary>Server: releases any timed requests whose time is up.</summary>
         private void ServerTick()
         {
             if (_requests.Count == 0) return;
@@ -345,6 +363,7 @@ namespace DonkaPhiPisa.Characters
         [Command(channel = Channels.Unreliable)]
         private void CmdHips(Vector3 pos, Quaternion rot, Vector3 vel) => RpcHips(pos, rot, vel);
 
+        /// <summary>Everyone but the owner: stores the latest hips position for <see cref="FixedUpdate"/> to ease toward.</summary>
         [ClientRpc(includeOwner = false, channel = Channels.Unreliable)]
         private void RpcHips(Vector3 pos, Quaternion rot, Vector3 vel)
         {
@@ -355,6 +374,7 @@ namespace DonkaPhiPisa.Characters
             _hasTarget = true;
         }
 
+        /// <summary>Other players' copies only: moves the pinned hips toward the owner's last sent position; the limbs flop along.</summary>
         private void FixedUpdate()
         {
             if (!_active || isLocalPlayer || !_hasTarget || _rig == null) return;
@@ -366,6 +386,10 @@ namespace DonkaPhiPisa.Characters
             h.MoveRotation(Quaternion.Slerp(h.rotation, _targetRot, 0.35f));
         }
 
+        /// <summary>
+        /// Your own ragdoll: keeps the pulled-out camera behind and above your body, stopping short of walls.
+        /// Hands the camera back once you're dead and spectating.
+        /// </summary>
         private void LateUpdate()
         {
             if (_cam == null || _rig == null) return;
@@ -385,6 +409,7 @@ namespace DonkaPhiPisa.Characters
         // Building the ragdoll from the model's skeleton
         // =====================================================================
 
+        /// <summary>The ragdoll for the model you're wearing now, built the first time it's needed and reused after. Null if it can't be built.</summary>
         private Rig GetRig()
         {
             GameObject model = _models != null ? _models.CurrentModel : gameObject;
@@ -395,6 +420,10 @@ namespace DonkaPhiPisa.Characters
             return rig;
         }
 
+        /// <summary>
+        /// Adds bodies, colliders and limited joints to the 11 humanoid bones of the current skeleton, all switched off.
+        /// Returns null (with a warning) if the Animator isn't humanoid or the spine bones are missing.
+        /// </summary>
         private Rig Build()
         {
             if (_animator == null || !_animator.isHuman) { Debug.LogWarning("[Ragdoll] Needs a humanoid Animator."); return null; }
@@ -453,6 +482,7 @@ namespace DonkaPhiPisa.Characters
             return rig;
         }
 
+        /// <summary>Gives a bone a Rigidbody (reusing one if it's there) with the given mass and damping from <see cref="stiffness"/>, and adds it to the rig.</summary>
         private Bone AddBone(Rig rig, Transform t, Bone parent, Collider collider, float mass)
         {
             Rigidbody body = t.GetComponent<Rigidbody>();
@@ -467,6 +497,10 @@ namespace DonkaPhiPisa.Characters
             return bone;
         }
 
+        /// <summary>
+        /// Connects a bone to its parent with a CharacterJoint: twist limits around <paramref name="worldAxis"/> (so knees
+        /// and elbows bend one way) and an equal swing limit both ways. Axes are given in world space.
+        /// </summary>
         private static void Joint(Bone bone, Bone parent, Vector3 worldAxis, Vector3 worldSwingAxis, float lowTwist, float highTwist, float swing)
         {
             CharacterJoint j = bone.t.GetComponent<CharacterJoint>();
@@ -517,6 +551,10 @@ namespace DonkaPhiPisa.Characters
         // Local player: camera and showing your own body
         // =====================================================================
 
+        /// <summary>
+        /// Your own player: makes a high-priority Cinemachine camera at your eyes, facing where you were facing, that
+        /// <see cref="LateUpdate"/> then pulls out behind the body.
+        /// </summary>
         private void StartCamera()
         {
             var go = new GameObject("RagdollCam (local)");
@@ -540,6 +578,7 @@ namespace DonkaPhiPisa.Characters
             _cam = null;
         }
 
+        /// <summary>Your own player: shows your body to your camera while ragdolled, back to shadow-only after.</summary>
         private void ShowOwnBody(bool show)
         {
             if (_fpc == null || !_fpc.HideOwnBody) return;

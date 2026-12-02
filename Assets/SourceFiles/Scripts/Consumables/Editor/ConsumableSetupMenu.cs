@@ -37,6 +37,10 @@ namespace DonkaPhiPisa.Consumables.EditorTools
 
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// Makes the Fermented Donkey Juice item asset and its dropped-cup prefab if they don't exist yet, and returns the item.
+        /// The other steps call this too, so they always have it.
+        /// </summary>
         [MenuItem(Menu + "1. Create Fermented Donkey Juice Item + Prefab", priority = 20)]
         public static ItemData CreateItemAndPrefab()
         {
@@ -69,6 +73,10 @@ namespace DonkaPhiPisa.Consumables.EditorTools
             return item;
         }
 
+        /// <summary>
+        /// Adds DrunkEffects and PlayerConsumer to Robot and DrunkCameraSway to PlayerFollowCamera in the PlayerRobot prefab.
+        /// Stops with an error if the inventory isn't set up on the player yet.
+        /// </summary>
         [MenuItem(Menu + "2. Add Drinking + Drunk Effects To PlayerRobot Prefab", priority = 21)]
         public static void AddComponentsToPlayerPrefab()
         {
@@ -120,6 +128,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
             }
         }
 
+        /// <summary>Adds the dropped-cup prefab to the open scene's NetworkManager spawn list so Mirror can spawn it. Needs a NetworkManager in the scene.</summary>
         [MenuItem(Menu + "3. Register Prefab With NetworkManager (open scene)", priority = 22)]
         public static void RegisterWithNetworkManager()
         {
@@ -143,6 +152,10 @@ namespace DonkaPhiPisa.Consumables.EditorTools
             Debug.Log("[Consumables] Registered with the NetworkManager. Save the scene (Ctrl/Cmd+S).");
         }
 
+        /// <summary>
+        /// Puts a row of 3 cups on the ground about 5 m in front of SpawnPoint_1 (or the Scene view's centre), under a
+        /// "Consumables" object. Skips it if that object already has cups.
+        /// </summary>
         [MenuItem(Menu + "4. Add 3 Cups To Open Scene", priority = 23)]
         public static void AddCupsToScene()
         {
@@ -215,6 +228,7 @@ namespace DonkaPhiPisa.Consumables.EditorTools
             return prefab;
         }
 
+        /// <summary>The cup's red, slightly glowing URP material, made the first time. Null if the URP Lit shader isn't found.</summary>
         private static Material GetOrCreateMaterial()
         {
             EnsureFolder(MaterialsFolder);

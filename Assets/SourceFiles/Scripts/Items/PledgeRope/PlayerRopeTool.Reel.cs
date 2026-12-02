@@ -28,6 +28,10 @@ namespace DonkaPhiPisa.Items
         private int _reelDirection;       // 1 in, -1 out, 0 not
         private float _nextReelKick;
 
+        /// <summary>
+        /// Every frame: finds our rope under the crosshair and, while left-click is held, asks the server to haul it in
+        /// (and to stop when we let go), with a little view tug for each pull.
+        /// </summary>
         private void UpdateReel()
         {
             _reelTarget = InputAllowed ? FindOwnRope() : null;

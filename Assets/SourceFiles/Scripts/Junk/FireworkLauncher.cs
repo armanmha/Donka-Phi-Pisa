@@ -62,6 +62,10 @@ namespace DonkaPhiPisa.Junk
             _instance = go.AddComponent<FireworkLauncher>();
         }
 
+        /// <summary>
+        /// Hooks up the message handlers once the server / client start, then, while this game's player holds the launcher,
+        /// handles aiming (right-click) and asks the host to fire (left-click or F), with a short cooldown.
+        /// </summary>
         private void Update()
         {
             if (NetworkServer.active && !_serverHooked)
@@ -95,6 +99,7 @@ namespace DonkaPhiPisa.Junk
 
         private bool _zoomed; // we changed the camera's zoom and must put it back
 
+        /// <summary>Eases <see cref="AimAmount"/> toward aiming or not, slowing the mouse and zooming the player's camera to match.</summary>
         private void UpdateAim(bool aiming)
         {
             AimAmount = Mathf.MoveTowards(AimAmount, aiming ? 1f : 0f, Time.unscaledDeltaTime / AimSeconds);
@@ -156,6 +161,10 @@ namespace DonkaPhiPisa.Junk
             catch (System.Exception e) { Debug.LogException(e); }
         }
 
+        /// <summary>
+        /// Server: checks the player is alive and holding the launcher, takes a rocket, and tells every game to fly it
+        /// (from near their real head, not wherever the client claims). Then waits for it to burst on the server too.
+        /// </summary>
         private static void ServerFire(NetworkConnectionToClient conn, FireLauncherMessage msg)
         {
             PlayerInventory inventory = conn.identity != null ? conn.identity.GetComponentInChildren<PlayerInventory>() : null;
@@ -247,6 +256,7 @@ namespace DonkaPhiPisa.Junk
             catch (System.Exception e) { Debug.LogException(e); }
         }
 
+        /// <summary>Every game: moves a rocket along the shared flight path, then leaves its trail hanging and bursts it.</summary>
         private IEnumerator FlyRocket(FireworkShotMessage msg)
         {
             List<Vector3> path = Fly(msg.from, msg.velocity, out Vector3 at, out float time);
@@ -272,6 +282,7 @@ namespace DonkaPhiPisa.Junk
             Burst(at, msg.burst);
         }
 
+        /// <summary>A looks-only rocket (the built one, or a plain stick) with a trail of sparks, its shriek and a small orange glow.</summary>
         private static GameObject MakeRocket(Vector3 at, Vector3 velocity)
         {
             GameObject prefab = Resources.Load<GameObject>("Items/Visuals/Firework Rocket");
@@ -351,6 +362,7 @@ namespace DonkaPhiPisa.Junk
 
         // ---------------- the hint while holding it, and the sight while aiming ----------------
 
+        /// <summary>The aiming sight: a ring with a dot in the middle of the screen, fading in as you aim.</summary>
         private static void Reticle(float s)
         {
             // a ring with a dot: where the rocket starts off (it drops a little over distance)
@@ -367,6 +379,7 @@ namespace DonkaPhiPisa.Junk
         }
 
 
+        /// <summary>While holding the launcher: the fire / aim hint with rockets left, and the sight while aiming.</summary>
         private void OnGUI()
         {
             if (!NetworkClient.active || PauseMenu.IsOpen) return;

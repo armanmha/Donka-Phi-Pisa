@@ -60,6 +60,10 @@ namespace DonkaPhiPisa.Monsters
             return s;
         }
 
+        /// <summary>
+        /// Starts the screech sound after its delay, runs the fades, plays the auto lurk and the repeat, ends a screech
+        /// (cutting to running for a flinch), feeds the animator the panel's settings and moves the camera.
+        /// </summary>
         private void Update()
         {
             if (_soundAt >= 0f && Time.time >= _soundAt)
@@ -119,6 +123,7 @@ namespace DonkaPhiPisa.Monsters
             if (!animation && breakOff) _endAt = Time.time + seconds;
         }
 
+        /// <summary>Plays a random piece of the lurk file; <paramref name="auto"/> also schedules the next one 8-16 s after.</summary>
         private void PlayLurk(bool auto)
         {
             if (lurkClip == null) return;
@@ -137,6 +142,7 @@ namespace DonkaPhiPisa.Monsters
             animator.CrossFadeInFixedTime(Animator.StringToHash("Base Layer." + state), 0.12f, 0);
         }
 
+        /// <summary>The test panel on the left: buttons, sliders, camera controls, and the numbers to copy into the game.</summary>
         private void OnGUI()
         {
             GUILayout.BeginArea(new Rect(10, 10, 380, Screen.height - 20), GUI.skin.box);

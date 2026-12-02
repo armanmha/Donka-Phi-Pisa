@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Sound
             Step(Mathf.Clamp01(_speed / runSpeed));
         }
 
+        /// <summary>Every game: works out its speed from how far it moved, and steps once per stride (unless the animation is marking steps).</summary>
         private void Update()
         {
             Vector3 p = transform.position;
@@ -68,6 +69,7 @@ namespace DonkaPhiPisa.Sound
             Step(run);
         }
 
+        /// <summary>One step on whatever's underfoot, louder and further-reaching the closer to running (0-1); a monster adds creeps or stomps.</summary>
         private void Step(float run)
         {
             Vector3 feet = transform.position;

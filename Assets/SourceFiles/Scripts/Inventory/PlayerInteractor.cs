@@ -57,6 +57,10 @@ namespace DonkaPhiPisa.Inventory
         /// <summary>The camera throws are aimed with (local player).</summary>
         public Camera AimCamera => GetCamera();
 
+        /// <summary>
+        /// Local player: finds what you're looking at and handles E, drop/throw and hotbar keys.
+        /// Nothing is interactable while input is locked, the game is paused or you're riding a donkey.
+        /// </summary>
         private void Update()
         {
             if (!isLocalPlayer) return;
@@ -72,6 +76,10 @@ namespace DonkaPhiPisa.Inventory
 
         // ---------------- looking ----------------
 
+        /// <summary>
+        /// Rays out from the camera and sets the current target and prompt to the closest thing hit (not your own body),
+        /// but only if it's interactable right now and networked. Anything closer blocks it.
+        /// </summary>
         private void FindTarget()
         {
             CurrentTarget = null;
@@ -105,6 +113,7 @@ namespace DonkaPhiPisa.Inventory
             CurrentPrompt = interactable.GetPrompt(this);
         }
 
+        /// <summary>This player's own active camera (cached), falling back to Camera.main.</summary>
         private Camera GetCamera()
         {
             // our own camera (remote players' cameras are switched off by FirstPersonController)
@@ -125,6 +134,10 @@ namespace DonkaPhiPisa.Inventory
             else CmdInteract(_currentTargetIdentity);
         }
 
+        /// <summary>
+        /// Drop and throw input: throwables charge while the throw key is held and are thrown where you look on release;
+        /// anything else drops on G. Does nothing while you're carrying a teammate's paddle (that drops first).
+        /// </summary>
         private void HandleDropKey()
         {
             // G drops a carried teammate's paddle first (RevivePaddle handles that itself)
@@ -175,6 +188,7 @@ namespace DonkaPhiPisa.Inventory
         public static GameAction ThrowKey(ItemData item) =>
             item != null && item.consumable ? GameAction.Drop : GameAction.Flashlight;
 
+        /// <summary>The item's throw key (see <see cref="ThrowKey"/>) went down this frame.</summary>
         private static bool ThrowPressed(ItemData item)
         {
 #if ENABLE_INPUT_SYSTEM
@@ -184,6 +198,7 @@ namespace DonkaPhiPisa.Inventory
 #endif
         }
 
+        /// <summary>The item's throw key was let go this frame.</summary>
         private static bool ThrowReleased(ItemData item)
         {
 #if ENABLE_INPUT_SYSTEM
@@ -193,6 +208,7 @@ namespace DonkaPhiPisa.Inventory
 #endif
         }
 
+        /// <summary>Local player holding a throwable: the charge bar while charging, else the "Hold [key] Throw" prompt.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
@@ -223,6 +239,7 @@ namespace DonkaPhiPisa.Inventory
             }
         }
 
+        /// <summary>Number keys pick a slot (the same one again empties your hands); the scroll wheel steps through them.</summary>
         private void HandleHotbarKeys()
         {
             int slotCount = _inventory.slots.Count;
@@ -311,6 +328,7 @@ namespace DonkaPhiPisa.Inventory
         [Command]
         public void CmdRopeUntie() => DonkaPhiPisa.Items.PledgeRope.ServerUntieNearest(GetComponentInParent<NetworkIdentity>());
 
+        /// <summary>Server: uses the target (E) if it still exists and the player is really within reach.</summary>
         [Command]
         private void CmdInteract(NetworkIdentity target)
         {

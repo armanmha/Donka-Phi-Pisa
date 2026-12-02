@@ -48,6 +48,10 @@ namespace DonkaPhiPisa.FratHouse
         public bool CanInteract(PlayerInteractor player) =>
             occupant == null && !_leaving && player != null && SeatOf(player.netIdentity) == null;
 
+        /// <summary>
+        /// Server: sits the player down if the chair's free and they've put new batteries in (otherwise tells them to),
+        /// reports the seat to the objectives, then checks whether everyone's seated.
+        /// </summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
@@ -87,6 +91,7 @@ namespace DonkaPhiPisa.FratHouse
 
         // ---------------- everyone seated -> the forest ----------------
 
+        /// <summary>Server: once every living pledge is in a chair, starts the fade out and the load into the next level (only once).</summary>
         [Server]
         private void ServerCheckEveryoneSeated()
         {
@@ -118,6 +123,10 @@ namespace DonkaPhiPisa.FratHouse
 
         private bool _snappedFacing;
 
+        /// <summary>
+        /// On the seated player's own game: pins them to the seat every frame (turning them to face forward once),
+        /// and Jump asks the server to stand them up.
+        /// </summary>
         private void LateUpdate()
         {
             NetworkIdentity me = NetworkClient.localPlayer;

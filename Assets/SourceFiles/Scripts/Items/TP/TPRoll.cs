@@ -62,6 +62,10 @@ namespace DonkaPhiPisa.Items
 
         private Vector3 Center => _body != null ? _body.worldCenterOfMass : transform.position;
 
+        /// <summary>
+        /// Server: the roll just left the thrower's hand. Makes it unpickable for good, switches trees to their real shapes
+        /// for it, and starts a new paper trail.
+        /// </summary>
         [Server]
         public void ServerOnThrown(GameObject thrower)
         {
@@ -82,6 +86,10 @@ namespace DonkaPhiPisa.Items
             if (streamerPrefab != null) _streamer = TPStreamer.ServerBegin(streamerPrefab, _lastPoint, gameObject);
         }
 
+        /// <summary>
+        /// Server, while a thrown roll is moving: pays out trail points, checks for targets, slows it while it rolls on the
+        /// floor, and finishes once it has been still for a moment (or after Max Lifetime).
+        /// </summary>
         private void FixedUpdate()
         {
             if (isServer && _thrownOnce) IgnoreTerrainWhileHigh();
@@ -119,6 +127,7 @@ namespace DonkaPhiPisa.Items
             if (_stillFor > 0.4f || Time.time - _thrownAt > maxLifetime) Finish();
         }
 
+        /// <summary>Server: catches paper over a TP target it hits; the first hit of the throw also makes a noise and checks for targets.</summary>
         private void OnCollisionEnter(Collision collision)
         {
             if (!isServer || !_armed || _done || IsThrower(collision)) return;
@@ -178,6 +187,9 @@ namespace DonkaPhiPisa.Items
                 if (c != null && other != null) Physics.IgnoreCollision(c, other, ignore);
         }
 
+        /// <summary>
+        /// Server: counts a hit on a TP target near <paramref name="point"/> (once per target per throw) and shows the thrower its message.
+        /// </summary>
         [Server]
         private void CheckTargets(Vector3 point)
         {
@@ -188,6 +200,9 @@ namespace DonkaPhiPisa.Items
                 inventory.TargetShowMessage(message);
         }
 
+        /// <summary>
+        /// Server: the throw is over. Lets the paper trail settle, reports the TP thrown objective, and leaves the roll where it stopped.
+        /// </summary>
         [Server]
         private void Finish()
         {

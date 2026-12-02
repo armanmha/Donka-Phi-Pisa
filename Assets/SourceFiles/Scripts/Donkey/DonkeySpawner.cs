@@ -51,6 +51,10 @@ namespace DonkaPhiPisa.Donkey
             _settings = null;
         }
 
+        /// <summary>
+        /// Server: clears the last map's donkeys and any hand-placed riderless ones, then puts out this map's herds (one per ring,
+        /// away from landmarks and each other) and the sleeping donkey. Also run by the "Respawn Donkeys" test menu.
+        /// </summary>
         [Server]
         public static void ServerSpawn()
         {

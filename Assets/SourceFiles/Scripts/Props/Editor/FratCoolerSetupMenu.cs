@@ -38,6 +38,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         private static readonly Color Red = new Color(0.72f, 0.12f, 0.09f);
         private static readonly Color White = new Color(0.9f, 0.88f, 0.83f);
 
+        /// <summary>The menu item: makes the materials, builds the cooler, two lanterns and the cans, and saves the prefab.
+        /// Returns it (null in Play mode).</summary>
         [MenuItem(Menu + "Build Frat Cooler", priority = 0)]
         public static GameObject Build()
         {
@@ -94,6 +96,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         // =====================================================================
         // The cooler
         // =====================================================================
+
+        /// <summary>The cooler itself: body, ribs, handles, drain plug, lid, Sharpie and tape, and the four item slots on top.</summary>
 
         private static void BuildCooler(Transform root, Material red, Material white, Material grey, Material dark,
             Material marker, Material tape, FratCooler cooler)
@@ -207,6 +211,8 @@ namespace DonkaPhiPisa.Props.EditorTools
         // The lantern and the cans
         // =====================================================================
 
+        /// <summary>A camping lantern on the ground at <paramref name="at"/>: base, glowing globe in a cage, cap, tipped wire
+        /// handle and a warm light.</summary>
         private static void BuildLantern(Transform root, string name, Vector3 at, float yaw, float handleTilt,
             Material grey, Material dark, Material metal)
         {
@@ -271,6 +277,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             light.shadows = LightShadows.None;
         }
 
+        /// <summary>A few beer cans round the cooler, one standing and the rest crushed, in three label colours.</summary>
         private static void BuildCans(Transform root, Material metal)
         {
             (string name, Color label)[] brands = { ("Blue", new Color(0.16f, 0.32f, 0.62f)), ("Gold", new Color(0.78f, 0.62f, 0.16f)), ("Red", new Color(0.72f, 0.15f, 0.12f)) };
@@ -509,6 +516,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return mat;
         }
 
+        /// <summary>Loads or makes a URP Lit material in the materials folder and sets its colour, metallic and smoothness.</summary>
         private static Material Lit(string name, Color color, float metallic, float smoothness)
         {
             string path = $"{MaterialFolder}/{name}.mat";
@@ -525,6 +533,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return mat;
         }
 
+        /// <summary>Layered Perlin noise (0..1) that tiles seamlessly across the 0..1 UV square.</summary>
         private static float TileNoise(float u, float v, float freq, int octaves, int seed)
         {
             float Sample(float x, float y)
@@ -548,6 +557,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return ((h ^ (h >> 16)) & 0xffffff) / (float)0xffffff;
         }
 
+        /// <summary>Turns a tiling height map into normal map pixels (steeper with a higher strength).</summary>
         private static Color32[] HeightToNormal(float[] height, int size, float strength)
         {
             var result = new Color32[size * size];
@@ -561,6 +571,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return result;
         }
 
+        /// <summary>Saves the pixels as a PNG in the textures folder, imports it (as a normal map if asked) and returns it.</summary>
         private static Texture2D SaveTexture(string name, int size, Color32[] pixels, bool isNormal)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -648,6 +659,7 @@ namespace DonkaPhiPisa.Props.EditorTools
                 new Vector2(0f, -height * 0.5f), new Vector2(radius, -height * 0.5f), new Vector2(radius, height * 0.5f), new Vector2(0f, height * 0.5f),
             }, sides, null);
 
+        /// <summary>A round mesh made by spinning a (radius, height) profile round the Y axis; radiusAt can squash it by angle.</summary>
         private static Mesh Lathe(string name, Vector2[] profile, int segments, Func<float, float> radiusAt)
         {
             var verts = new List<Vector3>();
@@ -723,6 +735,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             return SaveMesh(mesh);
         }
 
+        /// <summary>A child object showing <paramref name="mesh"/> with <paramref name="mat"/> at a local position and rotation.</summary>
         private static void Part(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, Quaternion? rot = null, bool shadows = true)
         {
             var go = new GameObject(name);
@@ -735,6 +748,7 @@ namespace DonkaPhiPisa.Props.EditorTools
             r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
         }
 
+        /// <summary>Saves the mesh as an asset, or copies it over the existing one so prefabs keep pointing at it.</summary>
         private static Mesh SaveMesh(Mesh mesh)
         {
             string path = $"{MeshFolder}/{mesh.name}.asset";

@@ -122,6 +122,10 @@ namespace DonkaPhiPisa.NPC
         // Where
         // =====================================================================
 
+        /// <summary>
+        /// Looks for a hidden spot 30-45 m from a player that passes every rule (inside the walls, dry, walkable, unseen) and
+        /// keeps the one closest to a tree. Returns false when none of the tries worked out.
+        /// </summary>
         private static bool TryFindSpot(FratBrotherSpawning s, List<PlayerHazing> players, MapBoundary boundary, WaterAreas water,
             List<Vector3> trees, out Vector3 best)
         {
@@ -226,6 +230,7 @@ namespace DonkaPhiPisa.NPC
             return list;
         }
 
+        /// <summary>World positions of every terrain tree on the map (used to hide brothers by trees).</summary>
         private static List<Vector3> TreePositions()
         {
             var list = new List<Vector3>();

@@ -31,6 +31,7 @@ namespace DonkaPhiPisa.UI
         /// <summary>0 = clear, 1 = black.</summary>
         public static float Alpha => _instance != null ? _instance._alpha : 0f;
 
+        /// <summary>The fader, made the first time it's needed (kept across scene loads and listening for new scenes).</summary>
         private static ScreenFader Get()
         {
             if (_instance != null) return _instance;
@@ -59,6 +60,7 @@ namespace DonkaPhiPisa.UI
             f._speed = 1f / Mathf.Max(0.01f, seconds);
         }
 
+        /// <summary>After a FadeOut that asked for it: holds black while the new scene settles, then fades back in.</summary>
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (!_fadeInOnLoad || mode != LoadSceneMode.Single) return;
