@@ -89,6 +89,9 @@ namespace DonkaPhiPisa.Networking
             {
                 if (mode == Mode.Advertising) _discovery.AdvertiseServer();
                 else if (mode == Mode.Searching) _discovery.StartDiscovery();
+                if (mode != Mode.Off)
+                    Debug.Log($"[LanLobbyFinder] {(mode == Mode.Advertising ? "Advertising this game" : "Searching for games")} on the Wi-Fi " +
+                              $"(UDP port 47777, this computer {RejoinInfo.LocalIp() ?? "has no network address"}).");
             }
             catch (System.Exception e)
             {
@@ -107,6 +110,8 @@ namespace DonkaPhiPisa.Networking
         private void OnServerFound(ServerResponse response)
         {
             if (_mode != Mode.Searching) return;
+            if (!_games.ContainsKey(response.serverId))
+                Debug.Log($"[LanLobbyFinder] Found a game on the Wi-Fi at {response.EndPoint?.Address}.");
             _games[response.serverId] = new LanGame { response = response, lastSeen = Time.unscaledTime };
             RebuildList();
         }

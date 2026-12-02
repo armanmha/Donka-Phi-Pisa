@@ -72,6 +72,27 @@ namespace DonkaPhiPisa.Levels
             _instance.StartCoroutine(_instance.HostAfterFade(manager));
         }
 
+        /// <summary>
+        /// Marks the next game hosted as a demo (it starts on Forest1) without hosting it: the title screen then hosts
+        /// online or on Wi-Fi, through the lobby. <see cref="Cancel"/> if hosting didn't start.
+        /// </summary>
+        public static void Prepare()
+        {
+            NetworkManager manager = NetworkManager.singleton;
+            if (manager == null || NetworkServer.active || NetworkClient.active || Active) return;
+            Active = true;
+            _serverStarted = _finishing = false;
+            _savedOnlineScene = manager.onlineScene;
+            manager.onlineScene = FirstMapPath;
+            if (_instance == null) Create();
+        }
+
+        /// <summary>Undoes <see cref="Prepare"/> when hosting didn't start.</summary>
+        public static void Cancel()
+        {
+            if (Active && !NetworkServer.active) EndDemo();
+        }
+
         private IEnumerator HostAfterFade(NetworkManager manager)
         {
             yield return new WaitForSecondsRealtime(0.7f);

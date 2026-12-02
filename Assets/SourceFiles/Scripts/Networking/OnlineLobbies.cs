@@ -70,6 +70,7 @@ namespace DonkaPhiPisa.Networking
         private float _signInStarted, _nextRefresh;
         private bool _searching, _inOnlineGame;
         private string _joining;
+        private string _lastSearchLog;
 
         /// <summary>The online lobby you're playing in ("Sam's lobby"), or null in a Wi-Fi / IP game. Shown in the pause menu (RejoinInfo).</summary>
         public static string CurrentLobbyName { get; private set; }
@@ -142,9 +143,9 @@ namespace DonkaPhiPisa.Networking
             _lobby = GetComponent<EOSLobby>();
             if (_lobby == null) _lobby = gameObject.AddComponent<EOSLobby>();
             _lobby.CreateLobbySucceeded += OnLobbyCreated;
-            _lobby.CreateLobbyFailed += error => Ready($"Couldn't create a lobby. ({error})");
+            _lobby.CreateLobbyFailed += error => { Debug.LogWarning($"[OnlineLobbies] Creating the lobby failed: {error}"); Ready($"Couldn't create a lobby. ({error})"); };
             _lobby.FindLobbiesSucceeded += OnLobbiesFound;
-            _lobby.FindLobbiesFailed += error => { _searching = false; Message = $"Couldn't load lobbies. ({error})"; };
+            _lobby.FindLobbiesFailed += error => { _searching = false; Message = $"Couldn't load lobbies. ({error})"; Debug.LogWarning($"[OnlineLobbies] Searching for lobbies failed: {error}"); };
             _lobby.JoinLobbySucceeded += OnLobbyJoined;
             _lobby.JoinLobbyFailed += error => Ready($"Couldn't join that lobby. ({error})");
             Ready("");
@@ -177,10 +178,12 @@ namespace DonkaPhiPisa.Networking
 
         private void OnLobbyCreated(List<LobbyAttribute> attributes)
         {
+            Debug.Log($"[OnlineLobbies] Created \"{PlayerName.Value}'s lobby\" (game version {Application.version}); hosting it over Epic.");
             Ready("");
             UseTransport(_eosTransport);
             _inOnlineGame = true;
             CurrentLobbyName = $"{PlayerName.Value}'s lobby";
+            ReadyLobby.PrepareHost(_manager); // wait in a lobby on the title screen first (#288)
             _manager.StartHost();
         }
 
@@ -198,10 +201,13 @@ namespace DonkaPhiPisa.Networking
         {
             _searching = false;
             _lobbies.Clear();
+            int otherVersions = 0;
+            string seen = null;
             foreach (LobbyDetails details in found)
             {
                 if (details == null) continue;
-                if (ReadString(details, VersionKey) != Application.version) continue; // a different build of the game
+                string version = ReadString(details, VersionKey);
+                if (version != Application.version) { otherVersions++; seen = version; continue; } // a different build of the game
 
                 var getCount = new LobbyDetailsGetMemberCountOptions();
                 var copyInfo = new LobbyDetailsCopyInfoOptions();
@@ -215,6 +221,9 @@ namespace DonkaPhiPisa.Networking
                 });
             }
             _lobbies.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            string summary = $"Epic lists {found.Count} lobby(s): {_lobbies.Count} on this version ({Application.version})" +
+                             (otherVersions > 0 ? $", {otherVersions} hidden from other versions (e.g. {seen ?? "none"})" : "");
+            if (summary != _lastSearchLog) { _lastSearchLog = summary; Debug.Log($"[OnlineLobbies] {summary}."); }
             if (Status == State.Ready) Message = _lobbies.Count == 0 ? "No online lobbies right now." : "";
         }
 

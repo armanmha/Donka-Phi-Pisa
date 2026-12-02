@@ -55,7 +55,7 @@ namespace DonkaPhiPisa.UI
 /// <summary>Adds the cheat and on-screen boxes under You (greyed out until you're in a game) and the status readouts.</summary>
         private void Start()
         {
-            System.Func<bool> inGame = () => NetworkClient.localPlayer != null;
+            System.Func<bool> inGame = () => DonkaPhiPisa.Networking.LobbyMember.HasGameBody;
             DebugOptions.SetAvailability(FlyKey, FlyLabel, false, Group, inGame, "not in a game", ignoreMaster: true);
             DebugOptions.SetAvailability(InvincibleKey, InvincibleLabel, false, Group, inGame, "not in a game", ignoreMaster: true);
             DebugOptions.SetAvailability(InvisibleKey, InvisibleLabel, false, Group, inGame, "not in a game", ignoreMaster: true);

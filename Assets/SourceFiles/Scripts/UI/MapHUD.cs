@@ -146,7 +146,7 @@ namespace DonkaPhiPisa.UI
             _hasAltarCircle = false;
         }
 
-        private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
+        private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && DonkaPhiPisa.Networking.LobbyMember.HasGameBody;
 
 /// <summary>Opens / closes the map on M (Esc closes it too), closes it when it can't be used, refreshes the markers
 /// a few times a second while it's open, and runs the fade.</summary>

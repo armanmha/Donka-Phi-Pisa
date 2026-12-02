@@ -231,7 +231,7 @@ namespace DonkaPhiPisa.UI
 /// free and the character still while it's open (other scripts try to lock the cursor again).</summary>
         private void Update()
         {
-            bool inGame = NetworkClient.localPlayer != null;
+            bool inGame = DonkaPhiPisa.Networking.LobbyMember.HasGameBody;
             if (IsOpen && (!inGame || PauseMenu.IsOpen)) { Close(); return; } // left the game, or Esc menu took over
 
             if (IsOpen)

@@ -76,7 +76,7 @@ public class EmoteWheel : MonoBehaviour
     private void Update()
     {
         if (_instance != this) return;
-        bool inGame = NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
+        bool inGame = NetworkClient.isConnected && NetworkClient.ready && LobbyMember.HasGameBody;
         if (!inGame || SettingsMenu.IsOpen || PauseMenu.IsOpen || Keybinds.Blocked || Dead())
         {
             if (IsOpen) Close();
