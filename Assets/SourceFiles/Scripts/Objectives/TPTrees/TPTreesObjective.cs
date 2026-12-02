@@ -7,7 +7,7 @@ namespace DonkaPhiPisa.Objectives.TPTrees
     /// TP the Trees: one of the forest's objectives (a map rolls either this or The Old Paddle), the classic frat prank.
     ///
     /// When it rolls, Tab lists it under its own heading:
-    ///   1. Grab TP rolls from the cooler   (the cooler at spawn has 4 piles of 3 on this objective: one on the lid, three beside it)
+    ///   1. Grab TP rolls from the cooler   (the cooler at spawn has 10 piles of 3 on this objective: one on the lid, the rest on the ground around it)
     ///   2. TP the marked trees  0/5         (the brothers marked 5 trees around the map)
     ///   3. Find the exit                    (shared by every objective, always last)
     /// A tree counts every time a thrown TP roll hits a TPTarget whose Target Id is <see cref="TreeTargetId"/>
@@ -29,8 +29,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees
         /// <summary>How many trees are marked (and need TPing).</summary>
         public const int TreeCount = 5;
         /// <summary>The cooler has this many separate piles of TP on this objective (one on the lid, the rest beside it)...</summary>
-        public const int PilesAtCooler = 4;
-        /// <summary>...with this many rolls in each pile (12 in all: everyone can grab some, with plenty for misses).</summary>
+        public const int PilesAtCooler = 10;
+        /// <summary>...with this many rolls in each pile (30 in all: plenty for everyone, and for misses).</summary>
         public const int RollsPerPile = 3;
 
         public static ObjectiveDefinition Definition() => new ObjectiveDefinition

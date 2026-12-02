@@ -33,6 +33,10 @@ namespace DonkaPhiPisa.Props
         {
             new Vector3(0.58f, 0.45f, -0.12f), new Vector3(-0.6f, 0.45f, 0.08f), new Vector3(0.32f, 0.45f, -0.58f),
             new Vector3(-0.38f, 0.45f, -0.6f), new Vector3(0.62f, 0.45f, 0.32f), new Vector3(-0.64f, 0.45f, -0.3f),
+            // a wider ring for lots of piles (TP the Trees: 10 piles of TP)
+            new Vector3(0.95f, 0.45f, 0.05f), new Vector3(-0.98f, 0.45f, -0.05f), new Vector3(0.75f, 0.45f, -0.75f),
+            new Vector3(-0.8f, 0.45f, -0.78f), new Vector3(0.85f, 0.45f, 0.65f), new Vector3(-0.88f, 0.45f, 0.55f),
+            new Vector3(0.05f, 0.45f, -0.98f), new Vector3(0.3f, 0.45f, 0.9f), new Vector3(-0.3f, 0.45f, 0.9f),
         };
 
         [Server]
