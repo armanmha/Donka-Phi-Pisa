@@ -172,6 +172,7 @@ namespace DonkaPhiPisa.Items
             }
         }
 
+        /// <summary>The baked collision shape for a tree model (cached), or null with a one-time warning if it hasn't been baked.</summary>
         private static Mesh MeshFor(string prototype)
         {
             if (Meshes.TryGetValue(prototype, out Mesh m)) return m;
@@ -183,6 +184,9 @@ namespace DonkaPhiPisa.Items
             return m;
         }
 
+        /// <summary>
+        /// Makes the real-shape collider for one terrain tree (placed, turned and scaled like it, players ignore it). Null if there's no shape.
+        /// </summary>
         private static Proxy Make(TreeRef t)
         {
             Mesh mesh = MeshFor(t.prototype);
@@ -207,6 +211,10 @@ namespace DonkaPhiPisa.Items
                 if (cc != null) Physics.IgnoreCollision(cc, col, true);
         }
 
+        /// <summary>
+        /// Every couple of seconds makes newly joined players walk through the shapes too; every second removes shapes
+        /// nothing has needed for <see cref="DropAfter"/> seconds (unless a roll touched them).
+        /// </summary>
         private static void Cleanup(float now)
         {
             // players who joined since: they walk through the kept shapes too
@@ -231,6 +239,7 @@ namespace DonkaPhiPisa.Items
             ProxyColliders.RemoveWhere(c => c == null);
         }
 
+        /// <summary>Clears all the cached trees and shapes when Play starts (they'd survive between runs with domain reload off).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {

@@ -82,6 +82,9 @@ namespace DonkaPhiPisa.NPC
 
         private static bool HasAny() => NavMesh.CalculateTriangulation().vertices.Length > 0;
 
+        /// <summary>
+        /// Colliders left out of the NavMesh: triggers, anything marked NavMeshIgnore, and networked objects (they move or get picked up).
+        /// </summary>
         private static bool IsDynamic(NavMeshBuildSource source)
         {
             Component c = source.component;
@@ -91,6 +94,9 @@ namespace DonkaPhiPisa.NPC
             return c.GetComponentInParent<NetworkIdentity>() != null;
         }
 
+        /// <summary>
+        /// A box around all the level's solid, non-networked colliders (capped at 800 x 200 x 800 m) to build the NavMesh in.
+        /// </summary>
         private static Bounds LevelBounds()
         {
             bool any = false;

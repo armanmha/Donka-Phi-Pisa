@@ -86,6 +86,7 @@ namespace DonkaPhiPisa.Revive
             StartCoroutine(Knocking());
         }
 
+        /// <summary>Every game, forever: every few seconds a paddle knock or a creak from the tree, if the local camera is close enough to hear.</summary>
         private IEnumerator Knocking()
         {
             while (true)
@@ -161,6 +162,7 @@ namespace DonkaPhiPisa.Revive
         // E: hang a paddle
         // =====================================================================
 
+        /// <summary>The E prompt: "Hang X's paddle on the tree" with the dead teammate's name, or that no hooks are left.</summary>
         public string GetPrompt(PlayerInteractor player)
         {
             if (FreeHooks == 0) return "No hooks left on the tree";
@@ -178,6 +180,10 @@ namespace DonkaPhiPisa.Revive
             RevivePaddle.CarriedByLocalPlayer != null ||
             (player.TryGetComponent(out PlayerInventory inventory) && RevivePaddleItem.SlotWithPaddle(inventory) >= 0);
 
+        /// <summary>
+        /// Server: takes the player's dead teammate's paddle (inventory item or old carried kind), hangs it on the nearest free hook,
+        /// flares the candles and revives its owner after <see cref="reviveDelay"/>. Tells the player why if there's no hook or nobody to revive.
+        /// </summary>
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
@@ -217,6 +223,7 @@ namespace DonkaPhiPisa.Revive
             Debug.Log($"[PaddleTree] {ownerName}'s paddle is on hook {hook + 1} ({FreeHooks} hooks left).");
         }
 
+        /// <summary>Server: the empty hook closest to a point, or -1 if every hook holds a paddle.</summary>
         [Server]
         private int FreeHookNearest(Vector3 from)
         {
@@ -231,6 +238,7 @@ namespace DonkaPhiPisa.Revive
             return best;
         }
 
+        /// <summary>Server: after a short wait, brings the player back on the ground below the hook, facing away from the tree.</summary>
         [Server]
         private IEnumerator ServerReviveSoon(PlayerHealth owner, int hook)
         {
@@ -253,6 +261,7 @@ namespace DonkaPhiPisa.Revive
 
         private void OnHooksChanged(byte before, byte after) => ApplyHooks();
 
+        /// <summary>Every game: hangs a copy of the paddle model (no lights or colliders) on each used hook that doesn't show one yet.</summary>
         private void ApplyHooks()
         {
             for (int i = 0; i < HookCount; i++)

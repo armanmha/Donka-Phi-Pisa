@@ -183,6 +183,7 @@ namespace DonkaPhiPisa.Voice
             ServerVoices.Remove(this);
         }
 
+        /// <summary>Your own player: becomes <see cref="Local"/>, keeps running in the background and starts the mic.</summary>
         public override void OnStartLocalPlayer()
         {
             // keep capturing/playing voice even if this window loses focus (otherwise Unity throttles or pauses)
@@ -200,6 +201,7 @@ namespace DonkaPhiPisa.Voice
             if (_micClip != null) Microphone.End(_device);
         }
 
+/// <summary>Server: fades the loudness. Your own player: F8 / test keys / N, and reads the mic. Everyone: wall muffle.</summary>
         private void Update()
         {
             if (isServer) ServerLoudness = Mathf.MoveTowards(ServerLoudness, 0f, Time.deltaTime * 2f);
@@ -221,6 +223,8 @@ namespace DonkaPhiPisa.Voice
 
         private void StartMicrophone() => StartMicrophone(null);
 
+        /// <summary>Opens forcedDevice (or the best mic, see <see cref="PickMicrophone"/>) at 48 kHz if it can, and makes the
+        /// Opus encoder the first time. Marks the mic as failed if there's none or it won't start.</summary>
         private void StartMicrophone(string forcedDevice)
         {
             if (Microphone.devices.Length == 0)
@@ -335,6 +339,8 @@ namespace DonkaPhiPisa.Voice
         /// <summary>Whether a mic's name suggests a Bluetooth headset (for a warning in Settings).</summary>
         public static bool IsBluetoothMic(string name) => !string.IsNullOrEmpty(name) && LooksBluetooth(name);
 
+        /// <summary>Local player, every frame: reads whatever the mic recorded since last time (skipping a big backlog) and
+        /// feeds it on. Switches to another mic if this one stays completely silent.</summary>
         private void CaptureMicrophone()
         {
             if (_micFailed || _micClip == null) return;
@@ -383,6 +389,7 @@ namespace DonkaPhiPisa.Voice
 
         private float[] _readTemp = new float[1];
 
+        /// <summary>Copies count mic samples from the looping clip into _micChunk at into, averaging stereo mics to mono.</summary>
         private void ReadMic(int offset, int count, int into)
         {
             if (count <= 0) return;
@@ -427,6 +434,8 @@ namespace DonkaPhiPisa.Voice
             _prevMicSample = src[count - 1];
         }
 
+        /// <summary>One 20 ms frame: decides if you're talking (push-to-talk or voice activation), applies auto gain, Mic Volume
+        /// and the drunk warble, then Opus-encodes it and sends it to the server.</summary>
         private void ProcessFrame()
         {
             float sum = 0f;
@@ -548,6 +557,8 @@ namespace DonkaPhiPisa.Voice
         // Network
         // =====================================================================
 
+/// <summary>Server: notes how loud you are (for the frat brother's hearing) and forwards the packet to every player in
+/// hearing range, or linked by walkie-talkie. Logs who it reaches every 10 s.</summary>
         [Command(channel = Channels.Unreliable)]
         private void CmdVoice(byte[] data, ushort seq, byte loudness)
         {
@@ -588,6 +599,8 @@ namespace DonkaPhiPisa.Voice
         // Packets -> speaker (everyone who hears this player)
         // =====================================================================
 
+        /// <summary>Every listener: decodes a packet into the jitter buffer. Drops late ones, and lets Opus fill in a few
+        /// lost ones.</summary>
         private void ReceivePacket(byte[] data, ushort seq)
         {
             if (_packetsReceived == 0 && !isLocalPlayer)
@@ -610,6 +623,7 @@ namespace DonkaPhiPisa.Voice
             PushDecoded(_decoder.Decode(data, _pcmIn.AsSpan(), _pcmIn.Length));
         }
 
+        /// <summary>Turns decoded samples into floats at the listener's voice volume (silent if muted) and buffers them.</summary>
         private void PushDecoded(int samples)
         {
             if (samples <= 0) return;
@@ -619,6 +633,8 @@ namespace DonkaPhiPisa.Voice
             _buffer.Write(_floatIn, samples);
         }
 
+        /// <summary>Makes the decoder and the "Voice" object at head height the first time something plays: a looping carrier
+        /// AudioSource, then VoiceOutput, then the wall low-pass, in that order.</summary>
         private void EnsurePlayback()
         {
             if (_decoder == null) _decoder = OpusCodecFactory.CreateDecoder(SampleRate, 1);
@@ -811,6 +827,8 @@ namespace DonkaPhiPisa.Voice
         private enum VoiceKey { Mode, Debug, TestRaw, TestCodec }
         private const VoiceKey KeyMode = VoiceKey.Mode, KeyDebug = VoiceKey.Debug;
 
+        /// <summary>The fixed voice keys: N (push-to-talk / open mic), F8 (debug), F9 / F10 (self tests).
+        /// False while typing in chat.</summary>
         private static bool KeyPressed(VoiceKey key)
         {
 #if ENABLE_INPUT_SYSTEM
@@ -840,6 +858,7 @@ namespace DonkaPhiPisa.Voice
             _toastUntil = Time.time + seconds;
         }
 
+/// <summary>Draws this voice's F8 debug line, and for your own player the current toast message at the top of the screen.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
@@ -858,6 +877,7 @@ namespace DonkaPhiPisa.Voice
         private static GUIStyle _debugStyle;
         private static int _debugFrame = -1, _debugRow;
 
+        /// <summary>One yellow line per voice in the F8 overlay, stacked down the screen: your mic state, or packets received.</summary>
         private void DrawDebugLine()
         {
             if (Event.current.type != EventType.Repaint) return;

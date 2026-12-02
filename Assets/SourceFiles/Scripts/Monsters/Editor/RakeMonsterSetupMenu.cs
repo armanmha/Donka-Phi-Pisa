@@ -46,6 +46,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             return null;
         }
 
+        /// <summary>Play mode, as host: starts the Rake's first encounter on you right now (it comes out behind you).</summary>
         [MenuItem(Menu + "Play Mode: Rake First Encounter On Me", priority = 21)]
         public static void DebutOnMe()
         {
@@ -134,6 +135,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
         private const float AttackSeconds = 1.0f;   // = the AI's hitRecovery (it stands still after a hit)
         private const float MaxGetUpSeconds = 3.5f;
 
+        /// <summary>The Build Rake Monster menu item: caps the textures, remakes the animator controller, then builds the prefab.</summary>
         [MenuItem(Menu + "Build Rake Monster", priority = 1)]
         public static void Build()
         {
@@ -152,6 +154,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
                       "the van has driven off (or use Tools > Donka Phi Pisa > Monsters > Play Mode: Spawn Rake Near Me).");
         }
 
+        /// <summary>Play mode, as host: brings the Rake out 20-30 m from you now (replacing any that's already out).</summary>
         [MenuItem(Menu + "Play Mode: Spawn Rake Near Me", priority = 20)]
         public static void SpawnNearMe()
         {
@@ -165,6 +168,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
 
         // ---------------- textures ----------------
 
+        /// <summary>Lowers any texture under the Rake folder that's bigger than 2048 to 2048 and reimports it.</summary>
         private static void CapTextures()
         {
             foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { RakeFolder }))
@@ -181,6 +185,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
 
         // ---------------- animations ----------------
 
+        /// <summary>The Rake FBX's animation clips by name (Unity's hidden preview clips left out).</summary>
         private static Dictionary<string, AnimationClip> LoadClips()
         {
             var clips = new Dictionary<string, AnimationClip>();
@@ -197,6 +202,10 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             return null;
         }
 
+        /// <summary>
+        /// Deletes and remakes RakeMonster.controller: the speed-driven Locomotion blend tree, Search and Stare states
+        /// toggled by bools, and the one-shots. <paramref name="getUpSeconds"/> is how long the get-up animation plays.
+        /// </summary>
         private static AnimatorController BuildController(Dictionary<string, AnimationClip> clips, out float getUpSeconds)
         {
             if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null) AssetDatabase.DeleteAsset(ControllerPath);
@@ -266,6 +275,10 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             return ctrl;
         }
 
+        /// <summary>
+        /// Adds a state that plays <paramref name="clip"/> once, sped up or slowed to last <paramref name="seconds"/>, then
+        /// goes back to <paramref name="back"/>. Does nothing if the clip is missing.
+        /// </summary>
         private static void OneShot(AnimatorStateMachine sm, AnimatorState back, string name, AnimationClip clip, float seconds,
             float exitTime = 0.85f)
         {
@@ -281,6 +294,10 @@ namespace DonkaPhiPisa.Monsters.EditorTools
 
         // ---------------- the prefab ----------------
 
+        /// <summary>
+        /// Makes or updates Resources/Monsters/Rake.prefab: a fresh "Model" child, networking, NavMeshAgent, body collider,
+        /// the Wendigo brain (tuning kept on rebuilds) and RakeAnimation with its sounds, sized to the measured model.
+        /// </summary>
         private static void BuildPrefab(GameObject modelPrefab, AnimatorController controller, float getUpSeconds)
         {
             EnsureFolder(ResourcesFolder);

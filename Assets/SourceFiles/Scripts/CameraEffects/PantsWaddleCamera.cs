@@ -30,6 +30,10 @@ namespace DonkaPhiPisa.CameraEffects
             _isLocal = root == null || root.isLocalPlayer;
         }
 
+        /// <summary>
+        /// Local player only: after Cinemachine's noise stage, rocks the view side to side in time with the waddle steps.
+        /// Does nothing while your pants are up (<see cref="PlayerPants.LocalWaddle"/> is 0).
+        /// </summary>
         protected override void PostPipelineStageCallback(
             CinemachineVirtualCameraBase vcam, CinemachineCore.Stage stage, ref CameraState state, float deltaTime)
         {

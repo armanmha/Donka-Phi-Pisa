@@ -55,6 +55,7 @@ namespace DonkaPhiPisa.NPC
             if (cam != null && cam.GetComponent<CameraKick>() == null) cam.gameObject.AddComponent<CameraKick>();
         }
 
+        /// <summary>Server: after the delay, takes the health (never the last point unless canKill), then everyone plays the slap.</summary>
         private IEnumerator SlapAfterDelay()
         {
             yield return new WaitForSeconds(delay);
@@ -67,6 +68,7 @@ namespace DonkaPhiPisa.NPC
             RpcSlap(Random.value < 0.5f ? (sbyte)-1 : (sbyte)1);
         }
 
+        /// <summary>Every game: the smack sound. The slapped player's own game also whips the camera aside and shows the banner.</summary>
         [ClientRpc]
         private void RpcSlap(sbyte side)
         {
@@ -77,6 +79,7 @@ namespace DonkaPhiPisa.NPC
             ShowBanner();
         }
 
+        /// <summary>Plays the smack from this player: in 3D for everyone else, straight in your ears if it's you.</summary>
         private void PlaySmack()
         {
             if (_audio == null)

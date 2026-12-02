@@ -194,6 +194,7 @@ namespace DonkaPhiPisa.NPC
         private Vector3 Head => transform.position + Vector3.up * 1.7f;
         private Vector3 Chest => transform.position + Vector3.up * 1.1f;
 
+        /// <summary>Every game: switches the NavMeshAgent off (the server turns it on) and adds his footsteps.</summary>
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
@@ -204,6 +205,10 @@ namespace DonkaPhiPisa.NPC
             steps.runSpeed = runSpeed;
         }
 
+        /// <summary>
+        /// Server: makes sure there's a NavMesh, puts him on the nearest walkable ground, remembers that as home, and
+        /// sends him off to hide (or to stand at home in scripted mode). No NavMesh or ground: he never becomes ready.
+        /// </summary>
         public override void OnStartServer()
         {
             if (!RuntimeNavMesh.Ensure())
@@ -241,6 +246,10 @@ namespace DonkaPhiPisa.NPC
         // Server brain
         // =====================================================================
 
+        /// <summary>
+        /// Every game: shows the dazed stars. Server: handles the debug Freeze and being dazed (then fleeing), runs Think
+        /// a few times a second, and turns him to face whoever he's busy with.
+        /// </summary>
         private void Update()
         {
             if (_stars == null) _stars = DazedStars.On(transform, 2.05f);
@@ -274,6 +283,10 @@ namespace DonkaPhiPisa.NPC
             if (info != debugInfo) debugInfo = info;
         }
 
+        /// <summary>
+        /// Server, every ThinkInterval: updates his senses and target, then runs the current state (hide, lurk, ambush,
+        /// jump scare, haze, flee, watch). In scripted mode he only walks to his spot until a trigger calls him.
+        /// </summary>
         private void Think()
         {
             UpdateSenses();
@@ -341,6 +354,10 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- senses ----------------
 
+        /// <summary>
+        /// Server: remembers where he saw or heard (footsteps, voice chat, right up close) each living player, and finds
+        /// the nearest free player looking at him, counting up how long he's been spotted.
+        /// </summary>
         private void UpdateSenses()
         {
             _spotter = null;
@@ -439,6 +456,10 @@ namespace DonkaPhiPisa.NPC
             _known[pick] = new Knowledge { position = pick.transform.position + new Vector3(off.x, 0f, off.y), time = Time.time - 3f };
         }
 
+        /// <summary>
+        /// Server: maybe gives him a tracking hint, forgets players he hasn't sensed for memoryTime (giving them a breather),
+        /// then targets whoever he sensed most recently, favouring his current target. Kept as is while he's busy or ambushing.
+        /// </summary>
         private void RefreshTarget()
         {
             MaybeGiveTrackingHint();
@@ -474,6 +495,10 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- hiding / fleeing ----------------
 
+        /// <summary>
+        /// Heads for a hiding spot: closer to his target each time once his cooldown's over, keeping his distance before that,
+        /// or anywhere nearby if he knows of nobody. Sneaks behind the target or stays put if there's no cover.
+        /// </summary>
         private void GoHide()
         {
             Vector3 center;
@@ -594,6 +619,10 @@ namespace DonkaPhiPisa.NPC
             }
         }
 
+        /// <summary>
+        /// Runs off to a hiding spot away from <paramref name="threat"/> (or straight away from it) and starts a cooldown.
+        /// In scripted mode he walks back to his rest spot instead.
+        /// </summary>
         private void Flee(Vector3 threat)
         {
             if (scriptedOnly) { WalkToRest(); return; } // done with this pledge: off to his corner
@@ -628,6 +657,7 @@ namespace DonkaPhiPisa.NPC
 
         private float _nextWhisper;
 
+        /// <summary>Stops where he is and waits a random lurkTime, sometimes whispering a line (not in scripted mode).</summary>
         private void StartLurking()
         {
             // now and then, a whisper from wherever he's hiding (quiet, and only carries a short way)
@@ -666,6 +696,10 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- ambush + jump scare ----------------
 
+        /// <summary>
+        /// Starts running at his target if he's off cooldown, sensed them just now, is close enough and they aren't looking.
+        /// Otherwise false, with the reason in _lastWhyNot for the debug label.
+        /// </summary>
         private bool TryStartAmbush()
         {
             if (_target == null) { _lastWhyNot = "doesn't know where anyone is"; return false; }
@@ -684,6 +718,10 @@ namespace DonkaPhiPisa.NPC
             return true;
         }
 
+        /// <summary>
+        /// Ambushing: chases the target and jump scares them once close. If they turn and see him before he's committed he
+        /// runs; after 6 s, or if they can't be hazed, he goes back to hiding.
+        /// </summary>
         private void TickAmbush()
         {
             if (_target == null || !_target.ServerCanBeHazed) { GoHide(); return; }
@@ -696,6 +734,7 @@ namespace DonkaPhiPisa.NPC
             _agent.SetDestination(_target.transform.position);
         }
 
+        /// <summary>Server: yells the line, pops up right in front of the target's face if there's room, and starts their jump scare.</summary>
         private void StartJumpScare(Line line = Line.JumpScare)
         {
             ServerSay(line, priority: 3, range: 40f); // loud, and it carries
@@ -715,6 +754,10 @@ namespace DonkaPhiPisa.NPC
             _target.ServerStartScare(this, jumpScareDuration);
         }
 
+        /// <summary>
+        /// The jump scare's over: either hazes the player (steps back, says GOTCHA and the minigame's line, starts the
+        /// minigame) or lets them go and runs off. A forced outcome (debug, scripted) always wins over the coin flip.
+        /// </summary>
         private void FinishJumpScare()
         {
             int minigame = _forcedOutcome >= 0 ? _forcedOutcome : PickMinigame();
@@ -790,6 +833,7 @@ namespace DonkaPhiPisa.NPC
             if (NetworkServer.active) RpcSay((byte)line, (byte)priority, volume, range, delay);
         }
 
+        /// <summary>Every game: plays a take of the line from his head (the Voice/FratBro clips), after the delay.</summary>
         [ClientRpc]
         private void RpcSay(byte line, byte priority, float volume, float range, float delay)
         {
@@ -845,6 +889,7 @@ namespace DonkaPhiPisa.NPC
         private bool Arrived() =>
             _agent.isOnNavMesh && !_agent.pathPending && _agent.remainingDistance <= _agent.stoppingDistance + 0.2f;
 
+        /// <summary>Turns him to face the player he's busy with (fast), or slowly to peek at his target while lurking.</summary>
         private void Face(float dt)
         {
             Vector3 look;
@@ -906,6 +951,7 @@ namespace DonkaPhiPisa.NPC
         [ContextMenu("Debug: Haze Nearest Player (Rock Paper Scissors)")]
         private void DebugHazeRps() => DebugForce(2);
 
+        /// <summary>The debug context menu items: jump scare the nearest free player now, then do <paramref name="outcome"/>.</summary>
         private void DebugForce(int outcome)
         {
             if (!isServer || !_ready) { Debug.LogWarning("[FratBrother] Enter Play mode as host first."); return; }

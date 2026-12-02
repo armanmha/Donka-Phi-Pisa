@@ -32,6 +32,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (scaryModels.Length > 0) model = (byte)Random.Range(0, scaryModels.Length);
         }
 
+        /// <summary>Every game: spawns the scary model the host picked and strips it of anything player-like (network scripts,
+        /// camera, listener).</summary>
         private void Start()
         {
             if (scaryModels.Length == 0) return;
@@ -69,6 +71,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Debug.Log("[OldPaddle] The Were-Donkey would start hunting now (hunting AI not built yet).");
         }
 
+        /// <summary>The closest living player (null if none), with how far away they are. Uses the server's player list.</summary>
         public Transform NearestPlayer(out float distance)
         {
             distance = float.MaxValue;

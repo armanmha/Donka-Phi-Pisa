@@ -31,6 +31,7 @@ namespace DonkaPhiPisa.Items.EditorTools
         /// <summary>Where it hides, house-local: upstairs, on the floor in the bartender lane behind the bar counter.</summary>
         private static readonly Vector3 HidingSpot = new Vector3(0.9f, 3.2f, 8.4f);
 
+        /// <summary>Menu: makes the key item and prefab, and adds the prefab to the open scene's NetworkManager spawn list.</summary>
         [MenuItem(Menu + "Set Up Basement Key", priority = 0)]
         public static void SetUp()
         {
@@ -48,6 +49,10 @@ namespace DonkaPhiPisa.Items.EditorTools
             EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);
         }
 
+        /// <summary>
+        /// Menu: in the open frat house, hides the key behind the upstairs bar, moves the batteries to basement storage,
+        /// puts a KeyLock on the stairwell door and refreshes the tutorial objectives.
+        /// </summary>
         [MenuItem(Menu + "Add Basement Key To Open Frat House", priority = 1)]
         public static void AddToOpenFratHouse()
         {
@@ -142,6 +147,10 @@ namespace DonkaPhiPisa.Items.EditorTools
 
         // ---------------- item + prefab ----------------
 
+        /// <summary>
+        /// Makes (or updates) the Basement Key item asset and its dropped prefab, with drop physics, and returns the item.
+        /// Also called by the frat house Rebuild.
+        /// </summary>
         public static ItemData CreateItemAndPrefab()
         {
             EnsureFolder(ItemsFolder);
@@ -201,6 +210,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return prefab;
         }
 
+        /// <summary>A primitive model part with its collider removed (the prefab root has the colliders).</summary>
         private static void Prim(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat)
         {
             GameObject go = GameObject.CreatePrimitive(type);
@@ -212,6 +222,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
+        /// <summary>Loads (or makes) a key material and re-applies its color, smoothness and metallic every time.</summary>
         private static Material GetMaterial(string name, Color color, float smoothness, float metallic)
         {
             EnsureFolder(MaterialsFolder);

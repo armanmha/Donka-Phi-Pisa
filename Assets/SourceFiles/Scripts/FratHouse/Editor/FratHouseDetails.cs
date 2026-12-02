@@ -9,6 +9,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
     /// </summary>
     public static partial class FratHouseBuilder
     {
+        /// <summary>
+        /// Clutter for the upstairs bedrooms (nightstands, clothes, trash, posters), bottles on the bar and the kitchen counter.
+        /// (Its call in Build() is commented out right now.)
+        /// </summary>
         private static void FurnishDetails(Transform p)
         {
             Transform g = Group(p, "Extra details", Vector3.zero);

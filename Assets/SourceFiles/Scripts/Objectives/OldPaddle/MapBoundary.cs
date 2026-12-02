@@ -21,6 +21,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public bool HasWalls => _walls.Count > 0;
         public HashSet<Collider> WallColliders { get; } = new HashSet<Collider>();
 
+        /// <summary>Scans the open scene(s) for the solid colliders under "InvisibleWalls" and turns each into a flat wall line.</summary>
         public static MapBoundary Find()
         {
             var result = new MapBoundary();
@@ -37,6 +38,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return result;
         }
 
+        /// <summary>Adds one wall as a top-down line: along a box's longer side, or corner to corner of any other collider's
+        /// bounds.</summary>
         private void AddWall(Collider c)
         {
             if (c is BoxCollider box)
@@ -116,6 +119,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return false;
         }
 
+        /// <summary>True if line p-q crosses line a-b (parallel lines never count as crossing).</summary>
         private static bool SegmentsCross(Vector2 p, Vector2 q, Vector2 a, Vector2 b)
         {
             Vector2 r = q - p, s = b - a;

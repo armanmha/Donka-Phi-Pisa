@@ -93,6 +93,7 @@ namespace DonkaPhiPisa.Revive
             return true;
         }
 
+        /// <summary>Server: spawns the paddle item lying flat on the ground at a spot, as one networked pickup.</summary>
         [Server]
         private static void ServerSpawnWorld(ItemData item, Vector3 at, float yaw)
         {

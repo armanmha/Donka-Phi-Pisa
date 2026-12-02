@@ -112,6 +112,7 @@ namespace DonkaPhiPisa.Items
         // Input
         // =====================================================================
 
+        /// <summary>Local player's rope input each frame: climbing, hauling in, tying with left-click, climbing with E, and hold E to untie.</summary>
         private void Update()
         {
             if (_interactor == null || !_interactor.isLocalPlayer) return;
@@ -151,6 +152,10 @@ namespace DonkaPhiPisa.Items
             }
         }
 
+        /// <summary>
+        /// While holding a rope: works out what left-click would tie it to (a teammate, a networked object, or a spot on any
+        /// surface) and sets the matching prompt. Clears both when there's nothing in reach.
+        /// </summary>
         private void FindTieTarget()
         {
             _tieTarget = null;
@@ -202,6 +207,10 @@ namespace DonkaPhiPisa.Items
         // The pull
         // =====================================================================
 
+        /// <summary>
+        /// The rope's pull on the local player's body (not while climbing or ragdolled): for each rope we're on, moves us
+        /// toward the other end by how stretched it is, handling pulling, being dragged, falling and hauling in differently.
+        /// </summary>
         private void LateUpdate()
         {
             if (_interactor == null || !_interactor.isLocalPlayer || _me == null) return;
@@ -297,6 +306,7 @@ namespace DonkaPhiPisa.Items
             }
         }
 
+        /// <summary>While our ragdoll is out (dead or knocked down), a stretched rope drags it by the hips.</summary>
         private void FixedUpdate()
         {
             if (_interactor == null || !_interactor.isLocalPlayer || _me == null) return;
@@ -374,6 +384,7 @@ namespace DonkaPhiPisa.Items
         // Prompts
         // =====================================================================
 
+        /// <summary>Draws one set of rope hints: climbing, then hauling, then tying, then the untie hint (first one that applies wins).</summary>
         private void OnGUI()
         {
             if (_interactor == null || !_interactor.isLocalPlayer || PauseMenu.IsOpen) return;

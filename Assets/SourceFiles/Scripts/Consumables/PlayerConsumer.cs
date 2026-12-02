@@ -85,6 +85,10 @@ namespace DonkaPhiPisa.Consumables
             if (_effects != null) _effects.SoberedUp -= OnSoberedUp;
         }
 
+        /// <summary>
+        /// Every game watches for your death; your own game also sends your drunk level and runs the hold-F timer,
+        /// asking the server to consume the item once it fills. You have to let go of F before the next one.
+        /// </summary>
         private void Update()
         {
             TrackDeath();
@@ -132,6 +136,7 @@ namespace DonkaPhiPisa.Consumables
             }
         }
 
+        /// <summary>Local player: tells the server your drunk level when it changes noticeably, at most 5 times a second.</summary>
         private void ReportDrunkLevel()
         {
             if (_effects == null) {
@@ -173,6 +178,10 @@ namespace DonkaPhiPisa.Consumables
 
         // ---------------- server ----------------
 
+        /// <summary>
+        /// Server: checks the slot really holds a consumable that can be used right now, removes one, then starts the effect on
+        /// the drinker's screen, reports it to objectives and counts it toward alcohol poisoning if it's a drink.
+        /// </summary>
         [Command]
         private void CmdConsume(int slotIndex)
         {
@@ -248,6 +257,7 @@ namespace DonkaPhiPisa.Consumables
 
         // ---------------- server -> drinker only ----------------
 
+        /// <summary>Drinker's game only: starts the drunk effect for a drink, plus any party-junk effect on your side.</summary>
         [TargetRpc]
         public void TargetConsumed(string itemId)
         {

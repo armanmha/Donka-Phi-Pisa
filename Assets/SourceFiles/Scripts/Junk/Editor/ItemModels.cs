@@ -101,6 +101,10 @@ namespace DonkaPhiPisa.Junk.EditorTools
             }
         }
 
+        /// <summary>
+        /// Copies the pack model (or just its <c>child</c> part) under <paramref name="model"/> as looks only, with URP materials,
+        /// scaled to the item's real size and stood on the ground. False (with a warning) if the model or part is missing.
+        /// </summary>
         private static bool Place(Look look, Transform model)
         {
             GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(look.path);
@@ -216,6 +220,7 @@ namespace DonkaPhiPisa.Junk.EditorTools
             return existing;
         }
 
+        /// <summary>The energy drink label's material: redraws and saves the label texture, on glossy, slightly metallic URP Lit.</summary>
         private static Material LabelMaterial()
         {
             EnsureFolder(Converted);
@@ -484,6 +489,10 @@ namespace DonkaPhiPisa.Junk.EditorTools
             return m;
         }
 
+        /// <summary>
+        /// Turns an old built-in Standard material's settings into URP Lit ones on <paramref name="m"/>: colour, shine (metallic
+        /// or specular), bumps, creases, glow, and see-through modes.
+        /// </summary>
         private static void CopyStandard(Material s, Material m)
         {
             Texture Tex(string n) => s.HasProperty(n) ? s.GetTexture(n) : null;

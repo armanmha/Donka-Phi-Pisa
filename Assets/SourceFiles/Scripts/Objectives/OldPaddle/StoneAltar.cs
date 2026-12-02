@@ -50,6 +50,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public bool IsPiecePlaced(int part) => (piecesPlaced & (1 << part)) != 0;
         public int PlacedCount { get { int n = 0; for (int i = 0; i < PaddlePiece.PieceCount; i++) if (IsPiecePlaced(i)) n++; return n; } }
 
+        /// <summary>True if the player has a paddle piece selected; <paramref name="part"/> is which one (-1 if not).</summary>
+
         public static bool HoldingPiece(PlayerInteractor player, out int part)
         {
             part = -1;
@@ -113,6 +115,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (best >= 0) ServerLightCandle(best);
         }
 
+        /// <summary>Server: lights candle <paramref name="i"/>, updates the objective's candle count and starts the ritual once
+        /// all are lit.</summary>
         [Server]
         public void ServerLightCandle(int i)
         {
@@ -167,6 +171,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (_paddleLight != null) _paddleLight.enabled = PlacedCount > 0;
         }
 
+        /// <summary>Every player: a copy of the piece's model set in its slot, with no colliders and glowing copies of its materials.
+        /// Null if the slot or the item's model is missing.</summary>
         private GameObject MakePlacedPiece(int part)
         {
             Transform socket = transform.Find("Altar/Sockets/Socket_" + (PaddlePiece.Part)part);
@@ -200,6 +206,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return visual;
         }
 
+        /// <summary>Makes the (off at first) point light over the paddle slot that glows as pieces are placed.</summary>
         private void SetUpPaddleGlow()
         {
             Transform slab = transform.Find("Altar");
@@ -225,6 +232,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return glow * level;
         }
 
+        /// <summary>Plays the piece-placed thud and hum at a spot (making the sound the first time).</summary>
         private static void PlayPlace(Vector3 at)
         {
             if (_placeSound == null) _placeSound = MakePlaceSound(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
@@ -273,6 +281,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             foreach (Material m in _placedMaterials) if (m != null) Destroy(m);
         }
 
+        /// <summary>Finds the altar's candles, gives each its click target, flame wobble and flicker, and shows which are lit.</summary>
         private void SetUpCandles()
         {
             _candles.Clear();
@@ -303,6 +312,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private void OnCandlesChanged(byte before, byte after) => ApplyCandles(before, after, playSound: true);
 
+        /// <summary>Every player: shows or hides each candle's flame, with the ignite sound for ones that just caught.</summary>
         private void ApplyCandles(byte before, byte after, bool playSound)
         {
             for (int i = 0; i < _candles.Count; i++)
@@ -316,6 +326,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
         }
 
+        /// <summary>Plays the candle-catching sound at a spot (making the sound the first time).</summary>
         private static void PlayIgnite(Vector3 at)
         {
             if (_igniteSound == null) _igniteSound = MakeIgniteSound(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
@@ -416,6 +427,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (pillars.Count == 0) ServerLayoutPillars();
         }
 
+        /// <summary>Every player: starts the altar's drone, sets up candles, glow and placed pieces, fits it to the ground and
+        /// builds the pillars.</summary>
         private void Start()
         {
             // a demonic drone hangs over the altar the whole night (Resources/Sounds/Altar/AltarDrone), heard close by
@@ -545,6 +558,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
         }
 
+        /// <summary>Runs the ritual, then breathes all the altar's glows (light, carved letters, placed pieces) together.</summary>
         private void Update()
         {
             // a slow breath with a little unsteady flicker on top
@@ -589,6 +603,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
         }
 
+        /// <summary>Draws the ritual's smoke overlay, plus (debug builds with test markers on) a "Stone Altar" marker on screen.</summary>
         private void OnGUI()
         {
             DrawRitualOverlay();

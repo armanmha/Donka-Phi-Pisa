@@ -67,6 +67,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         private static readonly Color MossColor = new Color(0.25f, 0.36f, 0.17f);
         private static readonly Color Paint = new Color(0.43f, 0.10f, 0.12f);
 
+        /// <summary>
+        /// Menu: generates the textures and materials, builds the whole altar (and the fire pillar prefabs) and saves it to
+        /// Resources/OldPaddle. Moves an old prefab from Assets/Prefabs/Altar first so placed altars stay linked. Null in Play mode.
+        /// </summary>
         [MenuItem(Menu + "Build Stone Altar", priority = 60)]
         public static GameObject Build()
         {
@@ -140,6 +144,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         [MenuItem(Menu + "Add Stone Altar Where The Scene View Looks", priority = 62)]
         public static void AddWhereLooking() => Add(automatic: false);
 
+        /// <summary>Menu: fits the selected altar (or the scene's only one) to the ground: base, candles, stone ring and moss.</summary>
         [MenuItem(Menu + "Fit Selected Stone Altar To The Ground", priority = 63)]
         public static void FitSelected()
         {
@@ -154,6 +159,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             Debug.Log("[Altar] Fitted the Stone Altar, its candles and stone ring to the ground. Save the scene to keep it.");
         }
 
+        /// <summary>
+        /// Puts an altar in the open scene, in a clearing it finds (automatic) or where the Scene view looks, fitted to the
+        /// ground. Rebuilds the prefab first if it's missing or out of date.
+        /// </summary>
         private static void Add(bool automatic)
         {
             if (Application.isPlaying) { Debug.LogWarning("[Altar] Leave Play mode first."); return; }
@@ -228,6 +237,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // The altar itself
         // =====================================================================
 
+        /// <summary>
+        /// The altar under "Altar": plinth, block and slab (with the paddle slot), the carved letters and their red light,
+        /// wax puddles and drips, moss, the four piece sockets, and box colliders.
+        /// </summary>
         private static void BuildAltar(Transform root, Picture paddle, Material stone, Material stoneDark,
             Material carving, Material wax, Material moss)
         {
@@ -360,6 +373,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return big * Fbm(p * 5f, 4, seed) + fine * Fbm(p * 28f, 3, seed + 7);
         }
 
+        /// <summary>
+        /// Shapes the middle block: a little wider at the bottom and rough, but calmer on the front where the letters go.
+        /// </summary>
         private static Vector3 BlockSurface(Vector3 p, Vector3 n, int face)
         {
             // wider at the bottom
@@ -372,6 +388,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return p + n * Stone(p, 0.02f * calm, 0.004f * calm, 23);
         }
 
+        /// <summary>Shapes the slab: rough sides, and a fairly flat top with the paddle slot, its letters and ridges carved in.</summary>
         private static Vector3 SlabSurface(Vector3 p, Vector3 n, int face, Picture paddle)
         {
             if (face != FacePosY || paddle == null) return p + n * Stone(p, 0.014f, 0.003f, 37);
@@ -544,6 +561,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             AddPart(altar, "SlotGlyphs", SaveMesh(mesh), mat, Vector3.zero, shadows: false);
         }
 
+        /// <summary>A wax drip hanging over the slab's edge at <paramref name="edge"/>, with a short run of wax over the lip.</summary>
         private static void AddDrip(Transform parent, string name, Material wax, Vector3 edge, Vector3 outward, float length, int seed)
         {
             float r = 0.007f + length * 0.04f;
@@ -570,6 +588,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // Candles
         // =====================================================================
 
+        /// <summary>
+        /// The four candles at the corners: a stone stub, a melted wax pillar with drips, a wick, a collider, and a "Flame"
+        /// child (flame mesh + light) that stays switched off until the candle is lit.
+        /// </summary>
         private static void BuildCandles(Transform root, Material stone, Material wax, Material wick, Material flame)
         {
             var candles = new GameObject("Candles").transform;
@@ -665,6 +687,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             SetUpEmbers(embers, mat);
         }
 
+        /// <summary>The fire's main flames: soft orange puffs rising from a small circle, shrinking and fading as they go.</summary>
         private static void SetUpFlames(ParticleSystem ps, Material mat)
         {
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -718,6 +741,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             r.receiveShadows = false;
         }
 
+        /// <summary>A few tiny embers drifting up and away from the fire (in world space, so they trail behind if it moves).</summary>
         private static void SetUpEmbers(ParticleSystem ps, Material mat)
         {
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -804,6 +828,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return mat;
         }
 
+        /// <summary>
+        /// Saves the fire pillar prefabs (a few heights) next to the altar: stone base, shaft and cap, a fire bowl with
+        /// glowing coals, particle fire, a flickering light, moss and a collider.
+        /// </summary>
         private static void BuildPillarPrefabs(Material stone, Material stoneDark, Material moss)
         {
             Material coal = LitMaterial("Altar_Coal", new Color(0.07f, 0.05f, 0.04f), null, null, 0.05f);
@@ -893,6 +921,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // The ring of flat stones
         // =====================================================================
 
+        /// <summary>The ring of flat, half-sunk stones around the altar marking the ritual space (moss on every fourth one).</summary>
         private static void BuildRing(Transform root, Material stone, Material moss)
         {
             var ring = new GameObject("StoneRing").transform;
@@ -1042,6 +1071,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return SaveMesh(mesh);
         }
 
+        /// <summary>A low, lumpy dome (moss, and reused for the pillars' coals).</summary>
         private static Mesh MossClump(string name, float r, int seed)
         {
             float h = r * 0.45f;
@@ -1052,6 +1082,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             }, 16, 0.45f, seed);
         }
 
+        /// <summary>One static piece of the altar: a child with this mesh and material, casting shadows unless told not to.</summary>
         private static Transform AddPart(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos,
             Quaternion? rot = null, bool shadows = true)
         {
@@ -1076,6 +1107,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             go.AddComponent<BoxCollider>().size = size;
         }
 
+        /// <summary>Saves a mesh under Meshes by its name, updating the existing asset in place so the prefab keeps its link.</summary>
         private static Mesh SaveMesh(Mesh mesh)
         {
             string path = $"{MeshFolder}/{mesh.name}.asset";
@@ -1106,6 +1138,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return (xy + yz + zx) / 3f * 2f - 1f;
         }
 
+        /// <summary>Layered noise (big shapes plus finer and finer detail), about -1..1.</summary>
         private static float Fbm(Vector3 p, int octaves, int seed)
         {
             float sum = 0f, amp = 1f, norm = 0f;
@@ -1148,6 +1181,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // Textures
         // =====================================================================
 
+        /// <summary>Paints the tiling granite texture (speckles, lichen, hairline cracks) and a normal map from the same height.</summary>
         private static void MakeStoneTextures(out Texture2D albedo, out Texture2D normal)
         {
             const int size = 1024;
@@ -1302,6 +1336,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return runs;
         }
 
+        /// <summary>Turns a height map into normal map colours; wrap makes the edges tile.</summary>
         private static Color32[] HeightToNormal(float[] height, int w, int h, float strength, bool wrap)
         {
             var result = new Color32[w * h];
@@ -1322,6 +1357,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return result;
         }
 
+        /// <summary>Writes the pixels to a PNG under Textures and sets up its import (normal map or colour, tiling or clamped).</summary>
         private static Texture2D SaveTexture(string name, int w, int h, Color32[] pixels, bool isNormal, bool clamp = false)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -1347,6 +1383,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         // Materials
         // =====================================================================
 
+        /// <summary>A URP Lit material saved under Materials (made if missing), with an optional texture, normal map and cutout.</summary>
         private static Material LitMaterial(string name, Color color, Texture2D albedo, Texture2D normal, float smoothness,
             bool cutout = false)
         {
@@ -1383,6 +1420,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             return mat;
         }
 
+        /// <summary>The candle flames' plain warm unlit material.</summary>
         private static Material FlameMaterial()
         {
             string path = $"{MaterialFolder}/Altar_Flame.mat";
@@ -1407,6 +1445,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             public int Width, Height, HandleTop, HandleBottom;
             private Color32[] _pixels;
 
+            /// <summary>
+            /// Reads the paddle PNG's pixels from the file and finds the rows the handle is drawn on. Null if it's missing or unreadable.
+            /// </summary>
             public static Picture Load(string path)
             {
                 if (!File.Exists(path)) return null;

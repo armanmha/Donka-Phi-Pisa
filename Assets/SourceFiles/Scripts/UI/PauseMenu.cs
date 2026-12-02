@@ -70,6 +70,7 @@ namespace DonkaPhiPisa.UI
 
         private void Awake() => _instance = this;
 
+/// <summary>Makes the one Pause Menu object when the game starts; it lives across scene loads.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
@@ -87,6 +88,8 @@ namespace DonkaPhiPisa.UI
 
         private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
 
+/// <summary>Esc opens / closes the menu, unless it belongs to something else this frame (Settings, the chat, the map,
+/// or the themed menu going back a screen). Closes the menu if you leave the game.</summary>
         private void Update()
         {
             if (!InGame)
@@ -145,6 +148,8 @@ namespace DonkaPhiPisa.UI
             if (Skin != null) Skin.Show();
         }
 
+        /// <summary>Hides the menu and gives the character back its input. lockCursor is false when leaving the game,
+        /// so the cursor stays free for the menus.</summary>
         private void Close(bool lockCursor)
         {
             IsOpen = false;
@@ -165,6 +170,7 @@ namespace DonkaPhiPisa.UI
             Cursor.visible = !lockCursor;
         }
 
+        /// <summary>Closes the menu and disconnects: the host stops hosting (ending it for everyone), a client just leaves.</summary>
         private void LeaveGame()
         {
             Close(lockCursor: false);
@@ -186,6 +192,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- drawing ----------------
 
+/// <summary>Draws the wooden board (or the controls list behind the "?"). Skipped when the themed menu is in use.</summary>
         private void OnGUI()
         {
             if (!IsOpen || SettingsMenu.IsOpen || _skin != null) return; // the themed menu draws itself
@@ -289,6 +296,7 @@ namespace DonkaPhiPisa.UI
             new[] { "1 2 3", "Rock, paper, scissors" },
         };
 
+        /// <summary>The "?" page: every key on foot, on a donkey and in the minigames, with a Back button.</summary>
         private void DrawControls(float menuScale)
         {
             // a bit smaller than the pause board, so the whole list fits on screen
@@ -316,6 +324,7 @@ namespace DonkaPhiPisa.UI
             GUILayout.EndArea();
         }
 
+        /// <summary>A small faded heading in the controls list.</summary>
         private static void Section(string title)
         {
             GUILayout.Space(8);

@@ -47,6 +47,7 @@ namespace DonkaPhiPisa.Networking
         private readonly List<LanGame> _list = new List<LanGame>();
         private readonly List<long> _stale = new List<long>();
 
+        /// <summary>Adds Mirror's NetworkDiscovery if it's missing, with our handshake so only Donka Phi Pisa games answer.</summary>
         private void Awake()
         {
             _manager = GetComponent<NetworkManager>();
@@ -75,6 +76,9 @@ namespace DonkaPhiPisa.Networking
             if (_mode == Mode.Searching) Prune();
         }
 
+        /// <summary>
+        /// Switches between searching, advertising and quiet, clearing the list. Logs a warning if the discovery port is taken.
+        /// </summary>
         private void SetMode(Mode mode)
         {
             _discovery.StopDiscovery(); // also stops advertising
@@ -107,6 +111,7 @@ namespace DonkaPhiPisa.Networking
             RebuildList();
         }
 
+        /// <summary>Drops games that haven't answered for forgetAfter seconds.</summary>
         private void Prune()
         {
             _stale.Clear();

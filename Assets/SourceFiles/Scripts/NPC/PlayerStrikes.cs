@@ -66,6 +66,9 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- hold Tab to look at your card ----------------
 
+        /// <summary>
+        /// Server: drops a full card if the client never reported the card finished. Local: runs the strike card and the Tab peek.
+        /// </summary>
         private void Update()
         {
             if (isServer && _dropPending && Time.time >= _dropDeadline) ServerDrop(); // client never said it finished
@@ -130,6 +133,9 @@ namespace DonkaPhiPisa.NPC
 
         public override void OnStopServer() => PlayerHazing.ServerMinigameFinished -= OnMinigameFinished;
 
+        /// <summary>
+        /// Server: a failed minigame by this player adds a strike and shows the card; a full card drops them once it's been seen.
+        /// </summary>
         [Server]
         private void OnMinigameFinished(PlayerHazing player, int minigame, bool success)
         {
@@ -176,6 +182,10 @@ namespace DonkaPhiPisa.NPC
             _cardStart = -1f;
         }
 
+        /// <summary>
+        /// Local: holds the strike card until the minigame and the consequence banner are done, plays the pencil scratch,
+        /// then tells the server the card finished (that's when a full card drops you).
+        /// </summary>
         private void UpdateStrikeCard()
         {
             if (!_cardPending) return;
@@ -205,6 +215,9 @@ namespace DonkaPhiPisa.NPC
             }
         }
 
+        /// <summary>
+        /// The strike card animation at t seconds in: slides up, the new X is drawn, LAST STRIKE / DROPPED, then back down.
+        /// </summary>
         private void DrawStrikeCard(float t)
         {
             float s = HudTheme.Scale;
@@ -263,6 +276,9 @@ namespace DonkaPhiPisa.NPC
         /// <summary>Largest a strike box gets on the card (card units, card is 520 wide).</summary>
         private const float MaxBoxSize = 150f;
 
+        /// <summary>
+        /// Draws the pledge card (Tab peek and the strike animation); what each argument does is in the notes above MaxBoxSize.
+        /// </summary>
         public static void DrawCard(Vector2 centre, float width, float tilt, int boxes, int crossed, float newX,
             int pledgeNumber, bool lastStrike, float stamp)
         {

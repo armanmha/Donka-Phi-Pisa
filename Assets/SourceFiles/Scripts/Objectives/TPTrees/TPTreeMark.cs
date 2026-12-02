@@ -182,6 +182,8 @@ namespace DonkaPhiPisa.Objectives.TPTrees
         // Fitting everything to the tree
         // =====================================================================
 
+        /// <summary>Every game: fits the paint, ribbon, bow, cans, puddle and hit area to this tree's measured trunk.
+        /// Runs on spawn and again whenever the synced tree model, size or objective flag changes.</summary>
         public void Layout()
         {
             _shape = FindShape(prototype);

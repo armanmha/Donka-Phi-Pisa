@@ -38,6 +38,7 @@ namespace DonkaPhiPisa.Levels
             return poses;
         }
 
+        /// <summary>The ground height at <paramref name="p"/>: the terrain's, else whatever a raycast down hits, else p's own height.</summary>
         private static float GroundAt(Vector3 p)
         {
             foreach (Terrain t in Terrain.activeTerrains)
@@ -97,6 +98,10 @@ namespace DonkaPhiPisa.Levels
             OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
         }
 
+        /// <summary>
+        /// Every game, as a map loads: picks one of its SpawnAreas (not the same as last time), hides the map's own start
+        /// positions and makes one per player at the chosen area, handed out in turn.
+        /// </summary>
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             // done as soon as the map loads, even before Host is pressed (starting Play straight in a map loads it

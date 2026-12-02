@@ -66,6 +66,10 @@ namespace DonkaPhiPisa.NPC
             return free[Random.Range(0, free.Count)];
         }
 
+        /// <summary>
+        /// Every game: shows model <paramref name="index"/> (the first one if it's out of range), hides the rest, and moves
+        /// the jump scare Face marker onto that model's head.
+        /// </summary>
         private void Apply(int index)
         {
             if (looks == null || looks.Length == 0) return;
@@ -88,6 +92,7 @@ namespace DonkaPhiPisa.NPC
             }
         }
 
+        /// <summary>Every game: feeds the animator his real speed and act (1 = Cheer: jump scare, 2 = Laugh: hazing/watching).</summary>
         private void Update()
         {
             // how fast he's moving, from his position (works the same on the server and on every client)

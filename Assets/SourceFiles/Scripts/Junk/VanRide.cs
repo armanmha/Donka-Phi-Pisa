@@ -89,6 +89,9 @@ namespace DonkaPhiPisa.Junk
             UpdateClient();
         }
 
+        /// <summary>
+        /// Server, once the tally is done: ends the demo on its last map, otherwise packs up what carries over and loads the next map.
+        /// </summary>
         private IEnumerator ServerEnd()
         {
             if (!_serverRiding) yield break;
@@ -104,6 +107,7 @@ namespace DonkaPhiPisa.Junk
         // Client
         // =====================================================================
 
+        /// <summary>Client: listens for the ride starting, and keeps the local player still while it's on.</summary>
         private void UpdateClient()
         {
             if (!NetworkClient.active)
@@ -120,6 +124,7 @@ namespace DonkaPhiPisa.Junk
             if (_open) HoldStill();
         }
 
+        /// <summary>Client: the ride's begun. Keeps tonight's lines for the tally and holds the screen black until the next map.</summary>
         private void OnRideStart(RideStartMessage msg)
         {
             _lines = msg.lines ?? new HaulLine[0];
@@ -143,6 +148,7 @@ namespace DonkaPhiPisa.Junk
             }
         }
 
+        /// <summary>The tally over the black screen: tonight's lines one at a time, then the new rep total with a ding.</summary>
         private void OnGUI()
         {
             if (!_open) return;

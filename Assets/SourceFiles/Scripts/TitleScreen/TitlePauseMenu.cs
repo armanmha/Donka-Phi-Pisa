@@ -27,6 +27,7 @@ namespace DonkaPhiPisa.TitleScreen
         public bool ConsumesEsc =>
             (menu != null && (!menu.AtRoot || menu.BackFrame == Time.frameCount)) || TitleKeybindRow.BusyThisFrame;
 
+        /// <summary>Called by PauseMenu on Esc: words Leave as End Game for the host, then opens on the first screen.</summary>
         public void Show()
         {
             EnsureEventSystem();

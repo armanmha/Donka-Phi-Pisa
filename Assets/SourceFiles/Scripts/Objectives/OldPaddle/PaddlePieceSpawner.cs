@@ -149,6 +149,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
 
+        /// <summary>Every game: registers the network prefabs again; on a new map, forgets the last map's pieces and starts
+        /// waiting to spawn.</summary>
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             RegisterPrefabs();
@@ -189,6 +191,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             }
         }
 
+        /// <summary>Adds one prefab to the NetworkManager's spawn list and, on a running client, registers it with Mirror (skips
+        /// nulls and repeats).</summary>
         private static void Register(NetworkManager manager, GameObject prefab)
         {
             if (prefab == null) return;
@@ -382,6 +386,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             private readonly List<Vector3> _exits = new List<Vector3>();
             private readonly List<Vector3> _spawns = new List<Vector3>();
 
+            /// <summary>Surveys the current map: its playable area, spawn points, exits and altar, death zones and water. Valid
+            /// stays false on a map with no terrain or walls.</summary>
             public MapInfo()
             {
                 // the area to pick from: the terrain(s), or else the invisible walls
@@ -431,6 +437,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 Valid = true;
             }
 
+            /// <summary>A spot for one paddle piece in the ring around the spawn, far enough from spawns, exits and the other pieces;
+            /// relaxes those distances step by step when the map is too tight. False if nothing works.</summary>
             public bool FindSpot(List<Vector3> placed, out Vector3 spot)
             {
                 // try with the full distances, then relax them if the map is too tight (closer together, then a bit
@@ -513,6 +521,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 return true;
             }
 
+            /// <summary>Checks one candidate piece spot: like <see cref="Usable"/>, plus the distances from spawns, exits and
+            /// other pieces (scaled by k).</summary>
             private bool TryPoint(Vector3 p, List<Vector3> placed, float k, out Vector3 spot)
             {
                 spot = default;
@@ -582,6 +592,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 return Ground(p, out RaycastHit hit) ? hit.point.y : float.MaxValue;
             }
 
+            /// <summary>The terrain under p (top-down), or null if it's off every terrain.</summary>
             private static Terrain TerrainAt(Vector3 p)
             {
                 foreach (Terrain t in Terrain.activeTerrains)

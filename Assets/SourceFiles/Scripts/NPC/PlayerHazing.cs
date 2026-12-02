@@ -141,6 +141,9 @@ namespace DonkaPhiPisa.NPC
             TaperScareSound();
         }
 
+        /// <summary>
+        /// Server: works out ServerSpeed from how far we moved this frame, smoothed (a respawn teleport counts as standing still).
+        /// </summary>
         private void TrackSpeed()
         {
             float dt = Time.deltaTime;
@@ -181,6 +184,10 @@ namespace DonkaPhiPisa.NPC
             TargetRelease();
         }
 
+        /// <summary>
+        /// Victim -> server: the minigame's result. Lets the player go, gives team rep for a pass or a punishment for a fail,
+        /// and tells the brother how it went. Ignored if we're not in a minigame anymore.
+        /// </summary>
         [Command]
         private void CmdMinigameFinished(int index, bool success)
         {
@@ -201,6 +208,7 @@ namespace DonkaPhiPisa.NPC
         // Victim's client
         // =====================================================================
 
+        /// <summary>Victim's client: freezes your controls and cuts the camera to his face with a flash and the scare sound.</summary>
         [TargetRpc]
         private void TargetJumpScare(NetworkIdentity npc, float duration)
         {
@@ -219,6 +227,10 @@ namespace DonkaPhiPisa.NPC
             PlayScareSound(Brother != null && Brother.jumpScareSound != null ? Brother.jumpScareSound : GetSting());
         }
 
+        /// <summary>
+        /// Victim's client: swings to the third-person cutscene camera and adds the minigame to this object; its result goes
+        /// back with CmdMinigameFinished. An unknown index just counts as passed.
+        /// </summary>
         [TargetRpc]
         private void TargetStartMinigame(NetworkIdentity npc, int index)
         {
@@ -252,6 +264,10 @@ namespace DonkaPhiPisa.NPC
 
         private void LocalRelease() => LocalRelease(false);
 
+        /// <summary>
+        /// Victim's client: ends the minigame, blends back to first person and gives you your controls back.
+        /// When destroying, the camera blend is put back right away instead of after the blend.
+        /// </summary>
         private void LocalRelease(bool destroying)
         {
             if (_minigame != null) { Destroy(_minigame); _minigame = null; }
@@ -279,6 +295,7 @@ namespace DonkaPhiPisa.NPC
             _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * 3f);
         }
 
+        /// <summary>Keeps the jump scare camera at your eyes staring at his face, shaking hard at first and then settling.</summary>
         private void UpdateScareCamera()
         {
             if (_scareCam == null) return;
@@ -294,6 +311,7 @@ namespace DonkaPhiPisa.NPC
             _scareCam.transform.SetPositionAndRotation(eye + look * jitter, look * Quaternion.Euler(jitter.y * 40f, jitter.x * 40f, jitter.x * 25f));
         }
 
+        /// <summary>Keeps the cutscene camera off to the side of you and him, looking at the middle with a slow drift.</summary>
         private void UpdateCutsceneCamera()
         {
             if (_cutsceneCam == null || _npcTransform == null) return;
@@ -323,6 +341,7 @@ namespace DonkaPhiPisa.NPC
             return right >= left ? side : -side;
         }
 
+        /// <summary>A local-only Cinemachine camera at your head; the high priority makes it take over from the first-person one.</summary>
         private CinemachineCamera CreateCamera(string camName, float fov, int priority)
         {
             GameObject go = new GameObject(camName);
@@ -343,6 +362,7 @@ namespace DonkaPhiPisa.NPC
             cam = null;
         }
 
+        /// <summary>Changes how the main camera blends between cameras, saving the original the first time so it can be put back.</summary>
         private void SetBlend(CinemachineBlendDefinition blend)
         {
             if (_brain == null)
@@ -371,6 +391,7 @@ namespace DonkaPhiPisa.NPC
 
         // ---------------- helpers ----------------
 
+        /// <summary>Remembers which brother is hazing us (his body, his face, his sounds). False if he's gone.</summary>
         private bool FindNpc(NetworkIdentity npc)
         {
             if (npc == null) return false;
@@ -467,6 +488,7 @@ namespace DonkaPhiPisa.NPC
             return _sting;
         }
 
+        // the white flash at the start of the jump scare (off with Reduce Flashing)
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD

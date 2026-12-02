@@ -21,6 +21,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
         private const string SoundsFolder = "Assets/SourceFiles/SoundFX/FratSounds";
         private const string Menu = "Tools/Donka Phi Pisa/Frat Brother NPC/";
 
+        /// <summary>Runs every step below in order: player prefab, prefab and sounds, NetworkManager, then the open scene.</summary>
         [MenuItem(Menu + "Set Up Everything", priority = 0)]
         public static void SetUpEverything()
         {
@@ -33,6 +34,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
 
         // ------------------------------------------------------------------
 
+        /// <summary>Adds PlayerHazing next to the FirstPersonController ("Robot") in PlayerRobot.prefab, unless it's already there.</summary>
         [MenuItem(Menu + "1. Add PlayerHazing To PlayerRobot Prefab", priority = 20)]
         public static void AddHazingToPlayerPrefab()
         {
@@ -58,6 +60,10 @@ namespace DonkaPhiPisa.NPC.EditorTools
             }
         }
 
+        /// <summary>
+        /// Adds whatever's missing to PlayerRobot.prefab: PlayerConsequences and each consequence on "Robot" (with the pants
+        /// pull-up sound), and the waddle and kick camera effects on the follow camera. Saves only if something changed.
+        /// </summary>
         [MenuItem(Menu + "5. Add Consequences To PlayerRobot Prefab", priority = 24)]
         public static void AddConsequencesToPlayerPrefab()
         {
@@ -105,6 +111,10 @@ namespace DonkaPhiPisa.NPC.EditorTools
             }
         }
 
+        /// <summary>
+        /// Makes FratBrother.prefab: networking, a NavMeshAgent (off), a body capsule, a placeholder capsule-and-spheres look,
+        /// the Face marker and FratBrotherNPC with its sounds. If it already exists, just fills in its sounds and returns it.
+        /// </summary>
         [MenuItem(Menu + "2. Create Placeholder Frat Brother Prefab", priority = 21)]
         public static GameObject CreatePrefab()
         {
@@ -156,6 +166,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
             return prefab;
         }
 
+        /// <summary>Fills any empty hazing sound slots on the frat brother prefab and saves it (if the prefab exists).</summary>
         [MenuItem(Menu + "6. Assign Hazing Sounds To Frat Brother Prefab", priority = 25)]
         public static void AssignHazingSounds()
         {
@@ -202,6 +213,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
             return changed;
         }
 
+        /// <summary>Adds the frat brother prefab (made if needed) to the open scene's NetworkManager spawnable prefabs, undoable.</summary>
         [MenuItem(Menu + "3. Register With NetworkManager (open scene)", priority = 22)]
         public static void RegisterWithNetworkManager()
         {
@@ -217,6 +229,10 @@ namespace DonkaPhiPisa.NPC.EditorTools
             Debug.Log("[FratBrother] Registered with the NetworkManager.");
         }
 
+        /// <summary>
+        /// Puts a frat brother in the open scene (unless it has one) on solid ground a few metres from SpawnPoint_1, facing
+        /// it (or at the Scene view's pivot if there's no spawn point).
+        /// </summary>
         [MenuItem(Menu + "4. Add Frat Brother To Open Scene", priority = 23)]
         public static void AddToScene()
         {
@@ -264,6 +280,7 @@ namespace DonkaPhiPisa.NPC.EditorTools
 
         // ------------------------------------------------------------------
 
+        /// <summary>One placeholder body part: a primitive without a collider, placed and scaled under <paramref name="parent"/>.</summary>
         private static void Part(Transform parent, string partName, PrimitiveType shape, Vector3 pos, Vector3 scale, Material mat)
         {
             GameObject go = GameObject.CreatePrimitive(shape);
@@ -275,6 +292,10 @@ namespace DonkaPhiPisa.NPC.EditorTools
             if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
+        /// <summary>
+        /// Loads the placeholder material with this name, or creates it (URP Lit, glowing if <paramref name="emission"/> &gt; 0).
+        /// Null if URP's Lit shader isn't found.
+        /// </summary>
         private static Material Mat(string matName, Color color, float emission)
         {
             EnsureFolder(MaterialsFolder);

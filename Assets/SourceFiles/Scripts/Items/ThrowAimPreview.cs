@@ -36,6 +36,9 @@ namespace DonkaPhiPisa.Items
             _playerRoot = id != null ? id.transform : transform.root;
         }
 
+        /// <summary>
+        /// While charging a throw of an item with a landing marker: draws the predicted arc and landing ring, green over a TP target.
+        /// </summary>
         private void LateUpdate()
         {
             ItemData item = _inventory != null ? _inventory.SelectedItem : null;
@@ -103,6 +106,9 @@ namespace DonkaPhiPisa.Items
 
         private bool _tpRoll;
 
+        /// <summary>
+        /// A thin sphere cast for one step of the arc: the nearest hit, ignoring our own body (and trees' trunk capsules for a TP roll).
+        /// </summary>
         private bool Cast(Vector3 from, Vector3 to, out RaycastHit best)
         {
             best = default;
@@ -121,6 +127,7 @@ namespace DonkaPhiPisa.Items
             return bestDistance < float.MaxValue;
         }
 
+        /// <summary>Lays the landing ring flat on the surface that was hit, just above it.</summary>
         private void PlaceRing(Vector3 point, Vector3 normal, float radius)
         {
             Vector3 n = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.up;
@@ -135,6 +142,7 @@ namespace DonkaPhiPisa.Items
             }
         }
 
+        /// <summary>Makes the arc and ring lines the first time they're needed, on their own object outside the player.</summary>
         private void EnsureVisuals()
         {
             if (_visuals != null) return;
@@ -145,6 +153,7 @@ namespace DonkaPhiPisa.Items
             _ring = MakeLine("Landing ring", 0.025f, 0.025f, true);
         }
 
+        /// <summary>One unlit, shadowless line under the preview object.</summary>
         private LineRenderer MakeLine(string name, float startWidth, float endWidth, bool loop)
         {
             var go = new GameObject(name);

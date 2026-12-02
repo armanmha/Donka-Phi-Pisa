@@ -121,6 +121,7 @@ namespace DonkaPhiPisa.UI
         private static Texture2D _dot, _ring, _arrow, _bigRing;
         private GUIStyle _mapStyle, _playerStyle;
 
+/// <summary>Makes the one Map HUD object when the game starts; it lives across scene loads.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
@@ -133,6 +134,7 @@ namespace DonkaPhiPisa.UI
         private void OnEnable() => SceneManager.activeSceneChanged += OnSceneChanged;
         private void OnDisable() => SceneManager.activeSceneChanged -= OnSceneChanged;
 
+        /// <summary>New scene: closes the map and forgets everything found in the old one.</summary>
         private void OnSceneChanged(Scene from, Scene to)
         {
             Close();
@@ -146,6 +148,8 @@ namespace DonkaPhiPisa.UI
 
         private static bool InGame => NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
 
+/// <summary>Opens / closes the map on M (Esc closes it too), closes it when it can't be used, refreshes the markers
+/// a few times a second while it's open, and runs the fade.</summary>
         private void Update()
         {
             bool canUse = InGame && !PauseMenu.IsOpen && !SettingsMenu.IsOpen && !InputLocked() && CurrentMap() != null;
@@ -219,6 +223,7 @@ namespace DonkaPhiPisa.UI
         // What goes on the map
         // =====================================================================
 
+        /// <summary>Lists everyone in the roster with a spawned player (dead or alive), giving teammates their colours.</summary>
         private void RefreshPlayers()
         {
             _players.Clear();
@@ -251,6 +256,8 @@ namespace DonkaPhiPisa.UI
             return body != null ? body.transform : player.transform;
         }
 
+        /// <summary>Works out the objective markers: the current required step of each objective, the altar's search circle,
+        /// the ways out once everything's done, the flashlight stations and (while the candles aren't lit) the lighter.</summary>
         private void RefreshObjectives()
         {
             _objectives.Clear();
@@ -377,6 +384,7 @@ namespace DonkaPhiPisa.UI
         // Drawing
         // =====================================================================
 
+/// <summary>Draws the open (or fading) map: darkens the game, the paper, then the markers and players, and the close hint.</summary>
         private void OnGUI()
         {
             if (_shown <= 0.001f || _map == null) return;
@@ -409,6 +417,7 @@ namespace DonkaPhiPisa.UI
             GUI.color = old;
         }
 
+        /// <summary>A world position on the map picture in r (north up). clamp keeps it just inside the paper's edge.</summary>
         private Vector2 ToMap(Rect r, Vector3 world, bool clamp = true)
         {
             float x = (world.x - _worldMin.x) / Mathf.Max(1f, _worldSize.x);
@@ -439,6 +448,7 @@ namespace DonkaPhiPisa.UI
             Label(new Vector2(p.x, p.y + len * 0.5f + 2f * u), "dropped off here", 20f * u, ObjectiveRed, a);
         }
 
+        /// <summary>The dashed red search circle the stone altar is somewhere inside, clipped to the paper.</summary>
         private void DrawAltarCircle(Rect r, float u, float a)
         {
             if (!_hasAltarCircle) return;
@@ -455,6 +465,7 @@ namespace DonkaPhiPisa.UI
             Label(new Vector2(lp.x, lp.y - 12f * u), "The stone altar is\nsomewhere in here", 21f * u, ObjectiveRed, a);
         }
 
+        /// <summary>A ring and dot for each objective marker (objectives pulse), with its label.</summary>
         private void DrawObjectives(Rect r, float u, float a)
         {
             float pulse = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 3f);
@@ -470,6 +481,7 @@ namespace DonkaPhiPisa.UI
             }
         }
 
+        /// <summary>Debug: a small coloured diamond and label for everything in <see cref="RefreshDebug"/>.</summary>
         private void DrawDebug(Rect r, float u, float a)
         {
             foreach (Marker m in _debug)
@@ -487,6 +499,7 @@ namespace DonkaPhiPisa.UI
             }
         }
 
+        /// <summary>Teammates as named dots (faded if dead), then you on top as an arrow pointing where the camera looks.</summary>
         private void DrawPlayers(Rect r, float u, float a)
         {
             // teammates first, so you're drawn on top
@@ -563,6 +576,7 @@ namespace DonkaPhiPisa.UI
 
         // ---------------- little textures, made once ----------------
 
+        /// <summary>Makes the marker textures the first time the map is drawn: dot, ring, the altar's dashed ring and your arrow.</summary>
         private static void EnsureTextures()
         {
             if (_dot != null) return;
@@ -593,6 +607,8 @@ namespace DonkaPhiPisa.UI
             });
         }
 
+        /// <summary>A white n x n texture whose alpha comes from alpha(x, y), measured from the centre with +y up, smoothed
+        /// with 2x2 supersampling.</summary>
         private static Texture2D MakeTexture(int n, System.Func<float, float, float> alpha)
         {
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };

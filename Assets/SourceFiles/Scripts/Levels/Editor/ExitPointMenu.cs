@@ -24,6 +24,10 @@ namespace DonkaPhiPisa.Levels.EditorTools
         private const int Count = 4;
         private const float Grid = 6f, MinWall = 10f, MaxWall = 30f, MinWater = 10f, MinDeath = 20f, MinFromSpawn = 100f;
 
+        /// <summary>
+        /// The menu item: checks every 6 m grid spot near the walls against the rules above, picks the 4 best spread
+        /// around the map, and replaces the scene's "ExitPoints" with them (undoable), logging a report.
+        /// </summary>
         [MenuItem(Menu + "Suggest Exit Points For Open Scene", priority = 1)]
         public static void Suggest()
         {

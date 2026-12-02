@@ -53,6 +53,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (eventData.button == PointerEventData.InputButton.Left) Toggle();
         }
 
+        /// <summary>Starts listening for a new key (stopping any other row that was), or stops if this row already was.</summary>
         private void Toggle()
         {
             if (!IsInteractable()) return;
@@ -72,6 +73,7 @@ namespace DonkaPhiPisa.TitleScreen
             Show();
         }
 
+        /// <summary>While this row listens: Esc cancels, any other key (but 1-9) becomes the action's new key and is saved.</summary>
         private void Update()
         {
 #if ENABLE_INPUT_SYSTEM

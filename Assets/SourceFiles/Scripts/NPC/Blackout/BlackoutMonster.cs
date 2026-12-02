@@ -167,6 +167,7 @@ namespace DonkaPhiPisa.NPC
         private Vector3 _lastPosition;
         private float _speed;
 
+        /// <summary>Every game: switches the NavMeshAgent off (the server turns it on), starts it invisible, makes its sound loops.</summary>
         private void Awake()
         {
             if (animator == null)
@@ -191,6 +192,7 @@ namespace DonkaPhiPisa.NPC
             _heartbeat = MakeLoop(heartbeatClip, spatial: false);
         }
 
+        /// <summary>Server: makes sure there's a NavMesh and puts it on walkable ground; without either it never becomes ready.</summary>
         public override void OnStartServer()
         {
             if (!RuntimeNavMesh.Ensure())
@@ -209,6 +211,10 @@ namespace DonkaPhiPisa.NPC
             _ready = true;
         }
 
+        /// <summary>
+        /// Every game: fades it in or out by your own drunk level, sets its sounds and animation. Server: runs Think a
+        /// few times a second (unless frozen from the debug menu).
+        /// </summary>
         private void Update()
         {
             UpdateFade(!banished && LocalDrunkLevel() >= buzzedLevel);
@@ -507,6 +513,10 @@ namespace DonkaPhiPisa.NPC
 
         private Vector3 Body => transform.position + Vector3.up * 1.3f;
 
+        /// <summary>
+        /// Server: fills the stare meter while any player stares at it (drains twice as fast otherwise) and banishes it
+        /// once full. True if it was just banished.
+        /// </summary>
         [Server]
         private bool UpdateStare()
         {
@@ -609,6 +619,7 @@ namespace DonkaPhiPisa.NPC
             return false;
         }
 
+        /// <summary>Server: stared down. Drops its target, tells everyone (RpcBanished), and moves it far off for banishTime.</summary>
         private void Banish()
         {
             _stareProgress = 0f;
@@ -633,6 +644,7 @@ namespace DonkaPhiPisa.NPC
             StartCoroutine(BlackoutScreen(duration));
         }
 
+        /// <summary>The grabbed player's game: the grab sound, then black for <paramref name="duration"/> seconds and fades back.</summary>
         private IEnumerator BlackoutScreen(float duration)
         {
             if (grabClip != null)
@@ -663,6 +675,7 @@ namespace DonkaPhiPisa.NPC
             ScreenFader.FadeIn(0.5f);
         }
     
+        /// <summary>Your own drunk level on this game (0 if there's no local player or you're dead): decides whether you see it.</summary>
         private float LocalDrunkLevel()
         {
             NetworkIdentity local = NetworkClient.localPlayer;
@@ -696,6 +709,7 @@ namespace DonkaPhiPisa.NPC
             ApplyAlpha(_alpha);
         }
 
+        /// <summary>Sets how see-through its renderers are (hidden entirely at 0), only when the value changes.</summary>
         private void ApplyAlpha(float alpha)
         {
             if (Mathf.Approximately(alpha, _appliedAlpha))
@@ -748,6 +762,7 @@ namespace DonkaPhiPisa.NPC
             return s;
         }
 
+        /// <summary>The drone fades with how visible it is to you; the heartbeat also gets louder the closer it is.</summary>
         private void UpdateSounds()
         {
             if (_drone != null)

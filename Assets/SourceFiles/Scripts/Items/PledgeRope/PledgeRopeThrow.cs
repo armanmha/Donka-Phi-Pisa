@@ -68,6 +68,10 @@ namespace DonkaPhiPisa.Items
             _restNormal = collision.GetContact(0).normal;
         }
 
+        /// <summary>
+        /// Server: waits for the coil to come to rest (or 6 s), then decides once: caught on top of something high, caught
+        /// over a high beam with the coil hanging down, or a miss.
+        /// </summary>
         private void FixedUpdate()
         {
             if (_done || !NetworkServer.active) return;
@@ -105,6 +109,9 @@ namespace DonkaPhiPisa.Items
             NetworkServer.Destroy(gameObject); // the coil is now the hanging rope
         }
 
+        /// <summary>
+        /// Didn't catch: removes the line and puts the rope back in the thrower's inventory; if it won't fit, the coil stays as a pickup.
+        /// </summary>
         private void Miss()
         {
             // reel it back in

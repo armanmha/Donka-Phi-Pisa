@@ -19,6 +19,7 @@ namespace DonkaPhiPisa.Revive
 
         private static GameObject _tree;
 
+        /// <summary>Server: removes last match's tree and plants a fresh one at a random open spot, turned a random way.</summary>
         [Server]
         public static void ServerSpawn()
         {

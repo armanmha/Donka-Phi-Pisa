@@ -14,6 +14,10 @@ namespace DonkaPhiPisa.Health.EditorTools
         private const string PlayerPrefabPath = "Assets/Prefabs/PlayerRobot.prefab";
         private const string Menu = "Tools/Donka Phi Pisa/Health/";
 
+        /// <summary>
+        /// Menu: adds PlayerHealth and PlayerHealthHUD to the Robot in PlayerRobot.prefab (if missing) and fixes the HUD
+        /// image import settings. Warns if there's no RespawnPlayer.
+        /// </summary>
         [MenuItem(Menu + "1. Add Health To PlayerRobot Prefab", priority = 20)]
         public static void AddHealthToPlayerPrefab()
         {
@@ -58,6 +62,10 @@ namespace DonkaPhiPisa.Health.EditorTools
             }
         }
 
+        /// <summary>
+        /// Menu: drops a red trigger cube with a DamageZone on the ground next to SpawnPoint_1 (or the scene view's centre)
+        /// for testing damage. Does nothing if the scene already has one.
+        /// </summary>
         [MenuItem(Menu + "2. Add Test Damage Zone To Open Scene", priority = 21)]
         public static void AddTestDamageZone()
         {
@@ -100,6 +108,7 @@ namespace DonkaPhiPisa.Health.EditorTools
             Debug.Log("[Health] Added 'Test Damage Zone' (10 damage per second). Save the scene (Ctrl+S).");
         }
 
+        /// <summary>Loads (or makes) the glowing dark-red damage zone material. Null if URP Lit or the folder is missing.</summary>
         private static Material GetOrCreateZoneMaterial()
         {
             const string folder = "Assets/SourceFiles/Materials";

@@ -60,6 +60,9 @@ namespace DonkaPhiPisa.NPC.Minigames
             StartWaiting(0.2f);
         }
 
+        /// <summary>
+        /// Waits a random beat (pressing early is a miss), then sweeps the needle until you press SPACE or it goes all the way round.
+        /// </summary>
         protected override void Tick(float dt)
         {
             switch (_phase)
@@ -87,6 +90,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             _phaseUntil = Time.time + seconds;
         }
 
+        /// <summary>Starts a new sweep from the top with the zone at a random spot later in the circle.</summary>
         private void StartCheck()
         {
             _phase = Phase.Spinning;
@@ -96,6 +100,9 @@ namespace DonkaPhiPisa.NPC.Minigames
             BuildWheel();
         }
 
+        /// <summary>
+        /// SPACE during a sweep: in the zone counts a push-up (faster needle, smaller zone next time), outside is a miss.
+        /// </summary>
         private void Judge()
         {
             float into = _needle - _zoneStart;
@@ -111,6 +118,7 @@ namespace DonkaPhiPisa.NPC.Minigames
             else PlayHit();
         }
 
+        /// <summary>Counts a miss and shows why; too many and the minigame is failed.</summary>
         private void Miss(string why)
         {
             _misses++;
@@ -135,6 +143,7 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         protected override float PanelHeight => wheelSize + 110f; // room for the wheel plus the "Space" hint below it
 
+        /// <summary>The wheel and needle (or the empty ring between checks), GOOD / miss text, and the push-up and miss counters.</summary>
         protected override void DrawGame(Rect area)
         {
             float s = S;

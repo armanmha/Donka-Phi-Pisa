@@ -25,6 +25,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         private static readonly float[] RowZ = { 4.2f, 5.4f, 6.6f, 7.8f };
         private const float RowX = 16f;
 
+        /// <summary>
+        /// Menu: in the open frat house, deletes the old single hazing-room chair, places the row of 4 initiation chairs
+        /// and switches the scene to the tutorial objectives. Logs an error if there's no FratHouse in the scene.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Frat House/Add Initiation Chairs (Open Scene)", priority = 11)]
         public static void ApplyToOpenScene()
         {
@@ -98,6 +102,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Undo.RegisterCreatedObjectUndo(root, "Initiation chair");
         }
 
+        /// <summary>A plain cube part with its collider removed (the chair's one trigger box is added separately).</summary>
         private static void Box(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);

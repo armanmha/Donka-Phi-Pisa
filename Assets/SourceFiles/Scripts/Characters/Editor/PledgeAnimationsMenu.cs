@@ -26,6 +26,10 @@ namespace DonkaPhiPisa.Characters.EditorTools
             ("Assets/SourceFiles/StarterAssets/ThirdPersonController/Character/Animations/Locomotion--Run_N.anim.fbx", ArmanFolder + "Run.fbx"),
         };
 
+        /// <summary>
+        /// Makes (or updates) the override controller with Arman's idle / walk / run swapped in, adds footstep events to his
+        /// walk and run, then turns it on in PlayerRobot's PlayerModelSelector. Needs the pledge models set up first.
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Player/Use Pledge Animations (Arman's)", priority = 10)]
         public static void UsePledgeAnimations()
         {

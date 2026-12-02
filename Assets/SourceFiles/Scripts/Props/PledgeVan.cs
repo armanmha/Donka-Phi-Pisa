@@ -101,6 +101,8 @@ namespace DonkaPhiPisa.Props
         private AudioSource _engine;
         private static AudioClip _engineClip;
 
+        /// <summary>Every game: remembers where the sliding door sits shut, sets up the shop shelves, turns the lights off and
+        /// makes the haul cooler.</summary>
         private void Awake()
         {
             if (slidingDoor != null) _doorShut = slidingDoor.localPosition;
@@ -114,6 +116,8 @@ namespace DonkaPhiPisa.Props
 
         private DonkaPhiPisa.Junk.HaulCooler _haul;
 
+        /// <summary>Server: decides if this van has a shop and listens for the objectives being done, which bring the van to the
+        /// exit.</summary>
         public override void OnStartServer()
         {
             hasShop = ShopEnabled && shopHere;
@@ -130,6 +134,8 @@ namespace DonkaPhiPisa.Props
             ObjectiveTracker.ServerReadyToLeave -= ServerArrive;
         }
 
+        /// <summary>Every game: shows the van as it is now (late joiners skip the horn and the drive; the drop-off door still
+        /// rolls open).</summary>
         public override void OnStartClient()
         {
             _dropOffPosition = transform.position;
@@ -175,6 +181,8 @@ namespace DonkaPhiPisa.Props
             StartCoroutine(ArriveSequence(playSounds));
         }
 
+        /// <summary>The van arriving: three honks, the engine starting and the sliding door opening. Without sounds it's just open
+        /// and idling.</summary>
         private IEnumerator ArriveSequence(bool playSounds)
         {
             if (playSounds)
@@ -224,6 +232,8 @@ namespace DonkaPhiPisa.Props
 
         // ---------------- the drop-off, the shop, the drive-off ----------------
 
+        /// <summary>Server: moves the van on to the next phase (the synced hook shows it on every game; a dedicated server shows
+        /// it itself).</summary>
         [Server]
         private void ServerSetPhase(Phase next)
         {
@@ -681,6 +691,7 @@ namespace DonkaPhiPisa.Props
             foreach (Light l in GetComponentsInChildren<Light>(true)) l.enabled = visible;
         }
 
+        /// <summary>Puts the van at its exit spot, visible and solid, with the haul cooler beside it.</summary>
         private void MoveToExit()
         {
             SetVisible(true);
@@ -692,6 +703,8 @@ namespace DonkaPhiPisa.Props
             if (_engine != null) _engine.pitch = 1f;
         }
 
+        /// <summary>Eases the sliding door to <paramref name="to"/> (0 shut, 1 open) over a few seconds, after a delay. Movement
+        /// only, no sound.</summary>
         private IEnumerator SlideDoor(float to, float seconds, float delay)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
@@ -706,6 +719,7 @@ namespace DonkaPhiPisa.Props
             SetDoor(to);
         }
 
+        /// <summary>Swings both back doors together to <paramref name="to"/> (0 shut, 1 open) over a few seconds, after a delay.</summary>
         private IEnumerator SwingBackDoors(float to, float seconds, float delay)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
@@ -754,6 +768,7 @@ namespace DonkaPhiPisa.Props
             StartEngine();
         }
 
+        /// <summary>Fades the engine loop out and stops it, then puts its volume back for next time.</summary>
         private IEnumerator FadeEngine(float seconds)
         {
             if (_engine == null) yield break;
@@ -775,6 +790,8 @@ namespace DonkaPhiPisa.Props
             new Vector3(-0.45f, 0.34f, -0.3f), new Vector3(0.3f, 0.34f, -0.3f),
         };
 
+        /// <summary>The start of the map: stands this game's player inside the van, a spot each in the same order on every game,
+        /// then lets the wake-up screen come up.</summary>
         private void PlaceLocalPlayer()
         {
             NetworkIdentity me = NetworkClient.localPlayer;
@@ -796,6 +813,9 @@ namespace DonkaPhiPisa.Props
             _placedLocalPlayer = true;
             VanWakeUp.Seated = true; // the screen can come up now
         }
+
+        /// <summary>Server, every frame until it's at the exit: drop-off, then the shop (or straight off if there's none), then
+        /// driving away until it's parked at the exit. The Camp's van is ready to go as soon as it's parked.</summary>
 
         [Server]
         private void ServerUpdatePhase()
@@ -866,6 +886,7 @@ namespace DonkaPhiPisa.Props
 
         private float _backLeft, _backRight;
 
+        /// <summary>Swings one back door to <paramref name="to"/> (0 shut, 1 open), after a delay; slams faster as it shuts.</summary>
         private IEnumerator SwingBackDoor(bool left, float to, float seconds, float delay)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
@@ -888,6 +909,7 @@ namespace DonkaPhiPisa.Props
         /// <summary>The middle of the back doorway (world), where the shop is.</summary>
         public Vector3 ShopPoint => transform.TransformPoint(new Vector3(0f, 1.2f, -2.75f));
 
+        /// <summary>Puts the sliding door at <paramref name="open"/> (0 shut, 1 open).</summary>
         private void SetDoor(float open)
         {
             _doorOpen = open;
@@ -934,6 +956,8 @@ namespace DonkaPhiPisa.Props
 
         // ---------------- leaving ----------------
 
+        /// <summary>Seats the local player at the drop-off, runs the server's phases, and once the van's waiting at the exit,
+        /// counts who's inside: when every living player is, it leaves.</summary>
         private void Update()
         {
             // the start of the map: this game's player is sat inside, by the side door
@@ -964,6 +988,8 @@ namespace DonkaPhiPisa.Props
             return Mathf.Abs(local.x) <= zoneSize.x * 0.5f && Mathf.Abs(local.y) <= zoneSize.y * 0.5f && Mathf.Abs(local.z) <= zoneSize.z * 0.5f;
         }
 
+        /// <summary>Server: everyone's in. Hands in their junk and rep (not from the Camp), shuts the door and fades out on every game,
+        /// then the van ride (or straight to the next map, or the end of the demo).</summary>
         [Server]
         private IEnumerator ServerLeave()
         {
@@ -1011,6 +1037,7 @@ namespace DonkaPhiPisa.Props
 
         // ---------------- HUD ----------------
 
+        /// <summary>The shop timer, and "Waiting for teammates" for a player who's in the van while others aren't yet.</summary>
         private void OnGUI()
         {
             DrawShopTimer();
@@ -1056,6 +1083,8 @@ namespace DonkaPhiPisa.Props
 
         private static readonly Dictionary<string, AudioClip> Cache = new Dictionary<string, AudioClip>();
 
+        /// <summary>Plays a made-in-code sound once at a spot (making and caching the clip under <paramref name="key"/> the first
+        /// time).</summary>
         private void PlayAt(System.Func<AudioClip> make, Vector3 at, float volume, float maxDistance, string key)
         {
             if (!Cache.TryGetValue(key, out AudioClip clip) || clip == null) { clip = make(); Cache[key] = clip; }

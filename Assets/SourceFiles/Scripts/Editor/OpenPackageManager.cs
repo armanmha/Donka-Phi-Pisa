@@ -19,6 +19,10 @@ namespace DonkaPhiPisa.EditorTools
             EditorApplication.delayCall += BringIntoView;
         }
 
+        /// <summary>
+        /// Runs a moment after <see cref="Open"/>: finds the Package Manager window, centres it on the main screen if it's
+        /// floating, and focuses it. Warns in the Console if Unity never made the window.
+        /// </summary>
         private static void BringIntoView()
         {
             EditorWindow found = null;

@@ -56,6 +56,7 @@ namespace DonkaPhiPisa.Inventory
             DrawMessage();
         }
 
+        /// <summary>A small dot in the middle of the screen, bigger and brighter while you're looking at something you can use.</summary>
         private void DrawCrosshair()
         {
             float s = HudTheme.Scale;
@@ -73,6 +74,7 @@ namespace DonkaPhiPisa.Inventory
                 Keybinds.KeyName(GameAction.Interact), _interactor.CurrentPrompt);
         }
 
+        /// <summary>The hotbar slots (number, icon or name, stack count; the selected one raised) and the held item's name above.</summary>
         private void DrawHotbar()
         {
             int n = _inventory.slots.Count;
@@ -120,6 +122,7 @@ namespace DonkaPhiPisa.Inventory
                 HudTheme.Text(new Rect(0, y - 58f * s, Screen.width, 30f * s), held.displayName.ToUpperInvariant(), HudTheme.Heading(24f), HudTheme.White);
         }
 
+        /// <summary>The latest short message (e.g. "Inventory full") under the crosshair for a couple of seconds, fading out.</summary>
         private void DrawMessage()
         {
             if (string.IsNullOrEmpty(_inventory.Message)) return;

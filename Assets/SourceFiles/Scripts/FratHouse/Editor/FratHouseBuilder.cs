@@ -51,6 +51,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Menu
         // =====================================================================
 
+        /// <summary>Menu: deletes the old FratHouse root in the open scene and builds a fresh one. Editor only, not in Play mode.</summary>
         [MenuItem(Menu + "Rebuild House In Open Scene", priority = 0)]
         public static void Rebuild()
         {
@@ -67,6 +68,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Build
         // =====================================================================
 
+        /// <summary>
+        /// Builds the whole house into the scene: makes sure the item assets exist, then the structure, furniture, lights,
+        /// tutorial pieces and objectives, centred on the world origin.
+        /// </summary>
         private static void Build(Scene scene)
         {
             CreateMaterials();
@@ -115,6 +120,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Structure
         // =====================================================================
 
+        /// <summary>The lawn, front path, porch and a fence (with an invisible wall) all the way around the yard.</summary>
         private static void BuildYard(Transform p)
         {
             Transform yard = Group(p, "Yard", Vector3.zero);
@@ -136,6 +142,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             FenceRun(fence, new Vector3(fx1, 0f, fz0), new Vector3(fx1, 0f, fz1));
         }
 
+        /// <summary>One straight fence from a to b: posts every ~2.5 m, two rails, and a tall collider so nobody climbs out.</summary>
         private static void FenceRun(Transform p, Vector3 a, Vector3 b)
         {
             Vector3 d = b - a;
@@ -150,6 +157,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Blocker(p, "Fence collider", mid + Vector3.up * 1.5f, alongX ? new Vector3(len, 3f, 0.2f) : new Vector3(0.2f, 3f, len));
         }
 
+        /// <summary>Basement floor, concrete walls, the hazing room and storage walls, the stairs up, pillars and ceiling joists.</summary>
         private static void BuildBasementShell(Transform p)
         {
             Transform g = Group(p, "Basement", Vector3.zero);
@@ -176,6 +184,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
                 Box(joists, "Joist", new Vector3(x, -SlabT - 0.12f, D * 0.5f), new Vector3(0.1f, 0.24f, D), "Wood", false);
         }
 
+        /// <summary>
+        /// Ground floor walls, floors and ceiling, plus the boarded-up front door, the locked stairwell door (TutorialGate),
+        /// the main stairs and the fallen beam you have to crouch under to reach the kitchen.
+        /// </summary>
         private static void BuildGroundShell(Transform p)
         {
             Transform g = Group(p, "Ground floor", Vector3.zero);
@@ -237,6 +249,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(g, "Fallen beam debris", new Vector3(12.4f, 0.15f, 0.5f), new Vector3(0.12f, 0.12f, 1.4f), "Plank", false, Quaternion.Euler(0f, 30f, 12f));
         }
 
+        /// <summary>Upstairs floor and walls: the open party room up front, two bedrooms and a bathroom at the back, railings.</summary>
         private static void BuildUpstairsShell(Transform p)
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
@@ -266,6 +279,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Railing(g, "Stair railing (right)", new Vector3(MainStairHole.xMax, U, MainStairHole.yMin), new Vector3(MainStairHole.xMax, U, MainStairHole.yMax));
         }
 
+        /// <summary>The attic floor, a pitched roof with triangular gable ends, and a chimney.</summary>
         private static void BuildRoof(Transform p)
         {
             Transform g = Group(p, "Roof", Vector3.zero);
@@ -296,6 +310,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Furniture
         // =====================================================================
 
+        /// <summary>Ground floor furniture: living room (the spawn), foyer, kitchen, bathroom (with the mirror), laundry, pantry.</summary>
         private static void FurnishGround(Transform p)
         {
             // ---- living room (x 0-7, z 0-12): where pledges wake up ----
@@ -362,6 +377,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(back, "Old mattress", new Vector3(4.6f, G + 1f, 17.5f), new Vector3(0.2f, 2f, 1.4f), "Mattress", true, Quaternion.Euler(0f, 0f, 8f));
         }
 
+        /// <summary>
+        /// Upstairs furniture: the party room's DJ booth (with its speakers and music), bar, lounge, chapter table and
+        /// composite, then the two bedrooms and the bathroom.
+        /// </summary>
         private static void FurnishUpstairs(Transform p)
         {
             Transform g = Group(p, "Upstairs", Vector3.zero);
@@ -439,6 +458,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(g, "Bathroom sink", new Vector3(12.6f, U + 0.82f, 13.5f), new Vector3(0.5f, 0.12f, 0.6f), "Porcelain");
         }
 
+        /// <summary>Basement furniture: rec room, hazing room (paddles, pledge board), storage. Chairs come from InitiationChairsMenu.</summary>
         private static void FurnishBasement(Transform p)
         {
             Transform g = Group(p, "Basement", Vector3.zero);
@@ -475,6 +495,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Shelf(st, new Vector3(11f, B, 17.55f), 0f, 3f);
         }
 
+        /// <summary>Couches on the porch and lawn, scattered cups and dead trees around the yard.</summary>
         private static void FurnishYard(Transform p)
         {
             Transform g = Group(p, "Yard", Vector3.zero);
@@ -497,6 +518,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(g, "Arm", new Vector3(length * 0.5f - 0.1f, 0.4f, 0f), new Vector3(0.2f, 0.5f, 0.9f), mat);
         }
 
+        /// <summary>A beer pong table with a triangle of six cups at each end (decoration only).</summary>
         private static void BeerPong(Transform p, Vector3 pos)
         {
             Transform g = Group(p, "Beer pong table", pos);
@@ -553,6 +575,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             Box(g, "Tank", new Vector3(0f, 0.55f, 0.2f), new Vector3(0.45f, 0.4f, 0.2f), "Porcelain");
         }
 
+        /// <summary>A four-board shelf unit with a few cardboard boxes on it.</summary>
         private static void Shelf(Transform p, Vector3 pos, float yaw, float length)
         {
             Transform g = Group(p, "Shelf", pos, yaw);
@@ -889,6 +912,7 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         /// <summary>Exposure (in stops) used indoors instead of the horror profile's. Raise for brighter rooms.</summary>
         private const float InteriorExposureBoost = 0.8f;
 
+        /// <summary>Turns a house-local floor rect and height range into a world-space box (used for the lit rooms).</summary>
         private static Bounds WorldBox(Transform p, Rect r, float y0, float y1)
         {
             Vector3 a = p.TransformPoint(new Vector3(r.xMin, y0, r.yMin));
@@ -921,6 +945,11 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
         // Tutorial: spawns, signs, items, the frat brother
         // =====================================================================
 
+        /// <summary>
+        /// The gameplay side of the house: spawn points, starting items, the TP targets, the basement key and batteries,
+        /// the initiation chairs, the scripted frat brother and his intro trigger, hiding spots, reverb zones,
+        /// and moves the scene's revive point and recharge station inside.
+        /// </summary>
         private static void BuildTutorial(Transform p, Scene scene)
         {
             // spawn points in the living room, facing the TV
@@ -988,6 +1017,10 @@ namespace DonkaPhiPisa.FratHouse.EditorTools
             MoveRoot(scene, "Recharge Station", p.TransformPoint(new Vector3(14.3f, G, 9.8f)));
         }
 
+        /// <summary>
+        /// Places an item's "_Dropped" prefab resting on the given surface, whatever its pivot. Skips it with a warning
+        /// if that item's setup menu hasn't made the prefab yet.
+        /// </summary>
         private static void Item(Transform p, string itemName, Vector3 surface, int amount = 1)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Items/{itemName}_Dropped.prefab");

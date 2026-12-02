@@ -73,6 +73,7 @@ namespace DonkaPhiPisa.Health
         private RespawnPlayer _respawn;
         private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
 
+        /// <summary>If disableWhenDead is empty, fills it with the FirstPersonController and PlayerInteractor (when they're there).</summary>
         private void Awake()
         {
             _respawn = GetComponent<RespawnPlayer>();
@@ -165,6 +166,10 @@ namespace DonkaPhiPisa.Health
         // set by Kill() so DropPaddle() spawns the paddle somewhere other than where we died
         private Transform _paddleSpawnOverride;
 
+        /// <summary>
+        /// Server: marks the player dead and drops anything paddle-related they had. Then either respawns them after a delay
+        /// (autoRespawn) or drops their own paddle, and starts the team-wipe restart if nobody's left alive.
+        /// </summary>
         [Server]
         private void Die()
         {
@@ -185,6 +190,10 @@ namespace DonkaPhiPisa.Health
             if (AllDead(ServerPlayers)) StartCoroutine(RestartAfterTeamWipe());
         }
 
+        /// <summary>
+        /// Server: drops this player's revive paddle where they died (or at Kill's spawn spot). Uses the paddle item if it's set up,
+        /// else the old carried paddle prefab, else falls back to auto-respawning them.
+        /// </summary>
         [Server]
         private void DropPaddle()
         {
@@ -258,6 +267,10 @@ namespace DonkaPhiPisa.Health
             LoadMainMenuByHand(NetworkManager.singleton);
         }
 
+        /// <summary>
+        /// Every game: fades to black and frees the mouse for the menu after a team wipe. A client with no offline scene set
+        /// also signs up to load the title screen itself once the host disconnects it.
+        /// </summary>
         [ClientRpc]
         private void RpcTeamWipeFade()
         {
@@ -316,6 +329,10 @@ namespace DonkaPhiPisa.Health
             else Debug.LogWarning("[PlayerHealth] No RespawnPlayer on this object, so the player respawns where they died.");
         }
 
+        /// <summary>
+        /// The owning client moves itself to the spot (switching the CharacterController off for a moment so it sticks),
+        /// resets its fall speed and camera, and plays the respawn sound.
+        /// </summary>
         [TargetRpc]
         private void TargetTeleport(Vector3 position, Quaternion rotation)
         {
@@ -351,6 +368,10 @@ namespace DonkaPhiPisa.Health
             SetBodyVisible(!nowDead);
         }
 
+        /// <summary>
+        /// Every game: hides a dead player's body (unless it ragdolls) and shows it again on revive. On other players' games
+        /// their collider is switched off too, so you can walk through where they died.
+        /// </summary>
         private void SetBodyVisible(bool visible)
         {
             // dead players vanish (only their paddle is left); remember what we hid so revive restores exactly that.

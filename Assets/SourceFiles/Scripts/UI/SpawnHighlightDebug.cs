@@ -17,6 +17,7 @@ namespace DonkaPhiPisa.UI
         private static Transform _spot;
         private float _nextLook;
 
+/// <summary>Makes the one object when the game starts and adds the debug box, greyed out while there's no spawn spot.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {

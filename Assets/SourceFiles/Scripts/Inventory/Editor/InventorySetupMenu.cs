@@ -31,6 +31,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
 
         // ------------------------------------------------------------------
 
+        /// <summary>Menu: makes the Flashlight, Battery and Flare item assets in Resources/Items (skipping any that exist).</summary>
         [MenuItem(Menu + "1. Create Item Assets (Flashlight, Battery, Flare)", priority = 20)]
         public static void CreateItemAssets()
         {
@@ -42,6 +43,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             Debug.Log($"[Inventory] Item assets ready in {ItemsFolder}");
         }
 
+        /// <summary>Menu: adds PlayerInventory, PlayerInteractor and InventoryHUD to the Robot in PlayerRobot.prefab, if missing.</summary>
         [MenuItem(Menu + "2. Add Inventory To PlayerRobot Prefab", priority = 21)]
         public static void AddInventoryToPlayerPrefab()
         {
@@ -83,6 +85,10 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             }
         }
 
+        /// <summary>
+        /// Menu: puts a row of test items (flashlight, batteries, flare) on the ground in front of SpawnPoint_1, under an "Items"
+        /// object. Skips if "Items" already has children.
+        /// </summary>
         [MenuItem(Menu + "3. Add Test Items To Open Scene", priority = 22)]
         public static void AddTestItemsToScene()
         {
@@ -141,6 +147,10 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             Debug.Log("[Inventory] Added test items under 'Items'. Save the scene (Ctrl+S) so Mirror assigns their scene IDs.");
         }
 
+        /// <summary>
+        /// Menu: gives every item without a world prefab a simple "_Dropped" prefab, then adds them all to the open scene's
+        /// NetworkManager spawn list so the server can spawn dropped items.
+        /// </summary>
         [MenuItem(Menu + "4. Create Drop Prefabs + Register With NetworkManager", priority = 23)]
         public static void CreateDropPrefabs()
         {
@@ -220,6 +230,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             return prefab;
         }
 
+        /// <summary>Placeholder shape, scale, rotation and color for an item's dropped prefab (a grey cube for unknown items).</summary>
         private static (PrimitiveType, Vector3, Vector3, Color) LookFor(string itemId)
         {
             switch (itemId)
@@ -233,6 +244,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
 
         // ------------------------------------------------------------------
 
+        /// <summary>A pick-up-able primitive in the scene (WorldItem + NetworkIdentity) for the given item, sitting on the ground.</summary>
         private static void CreateWorldItem(Transform parent, ItemData data, int amount, PrimitiveType shape,
             Vector3 scale, Quaternion rotation, Color color, Vector3 position)
         {
@@ -255,6 +267,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             Undo.RegisterCreatedObjectUndo(go, "Create World Item");
         }
 
+        /// <summary>Raycasts down for the ground under position and returns where the object rests on it (ignoring its own collider).</summary>
         private static Vector3 SnapToGround(Vector3 position, GameObject go)
         {
             Collider ownCollider = go.GetComponent<Collider>();
@@ -271,6 +284,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             return result;
         }
 
+        /// <summary>Loads (or makes) an item's slightly glowing material, so it's findable in the dark. Null if URP Lit is missing.</summary>
         private static Material GetOrCreateMaterial(string itemName, Color color)
         {
             EnsureFolder(MaterialsFolder);
@@ -290,6 +304,7 @@ namespace DonkaPhiPisa.Inventory.EditorTools
             return mat;
         }
 
+        /// <summary>Makes an ItemData asset named after the item, unless one's already there.</summary>
         private static void CreateItem(string id, string displayName, int maxStack, string description)
         {
             string path = $"{ItemsFolder}/{displayName}.asset";

@@ -73,6 +73,10 @@ namespace DonkaPhiPisa.Items.EditorTools
             return item;
         }
 
+        /// <summary>
+        /// The dropped prefab: the ball model (made if missing) with a draggy Rigidbody so it floats, a big trigger to aim E at,
+        /// and WorldItem.
+        /// </summary>
         private static GameObject BuildPrefab(ItemData item)
         {
             EnsureFolder(PrefabFolder);
@@ -124,6 +128,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             }
         }
 
+        /// <summary>Loads (or makes) the ball's very bouncy physics material and re-applies its settings every time.</summary>
         private static PhysicsMaterial GetOrCreateBounce()
         {
             EnsureFolder(MaterialsFolder);
@@ -161,6 +166,10 @@ namespace DonkaPhiPisa.Items.EditorTools
             Debug.Log("[PingPongBall] Registered with the NetworkManager. Save the scene (Cmd/Ctrl+S).");
         }
 
+        /// <summary>
+        /// Menu: builds the ball model prefab (off-white sphere, a thin seam ring and a dark inverted-hull outline), pivot at
+        /// the bottom, and selects it. Overwrites the old model.
+        /// </summary>
         [MenuItem(Menu + "Create Model", priority = 20)]
         public static GameObject CreateModel()
         {
@@ -206,6 +215,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return prefab;
         }
 
+        /// <summary>Loads (or makes) the dark unlit outline material that only draws back faces, so it shows as a rim around the ball.</summary>
         private static Material GetOutlineMaterial()
         {
             string path = $"{MaterialsFolder}/PingPongBall_Outline.mat";
@@ -222,6 +232,7 @@ namespace DonkaPhiPisa.Items.EditorTools
             return m;
         }
 
+        /// <summary>Loads (or makes) a plain non-metal material and re-applies its color and smoothness every time.</summary>
         private static Material GetMaterial(string name, Color color, float smoothness)
         {
             string path = $"{MaterialsFolder}/{name}.mat";

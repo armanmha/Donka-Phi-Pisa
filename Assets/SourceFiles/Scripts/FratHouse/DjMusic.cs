@@ -44,6 +44,10 @@ namespace DonkaPhiPisa.FratHouse
             if (Current == this) Current = null;
         }
 
+        /// <summary>
+        /// Reads the beat map, then starts every speaker together at the song position the network clock says, so
+        /// everyone in the game hears the same part of the song.
+        /// </summary>
         private void Start()
         {
             if (beatMap != null && beatMap.bytes.Length > 2)
@@ -70,6 +74,10 @@ namespace DonkaPhiPisa.FratHouse
             }
         }
 
+        /// <summary>
+        /// Looks up Kick, Snare and Level at the first speaker's playback position and counts beats on each new kick.
+        /// With no beat map or music, kick and snare are 0 and the level is full.
+        /// </summary>
         private void Update()
         {
             if (_map == null || !Playing)
@@ -89,6 +97,7 @@ namespace DonkaPhiPisa.FratHouse
             else if (_onKick && Kick < 0.25f) _onKick = false;
         }
 
+        /// <summary>One beat-map channel (0 = kick, 1 = snare, 2 = level) at a fractional frame, blended between frames, 0-1.</summary>
         private float Sample(float frame, int channel)
         {
             if (channel >= _channels) return 0f;

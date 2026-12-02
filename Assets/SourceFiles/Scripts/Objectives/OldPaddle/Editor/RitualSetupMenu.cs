@@ -21,6 +21,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
         private const string DonkeyPath = Folder + "/Were-Donkey.prefab";
         private const string SmokePath = Folder + "/RitualSmoke.mat";
 
+        /// <summary>Menu: makes (or refreshes) the smoke material and the Were-Donkey prefab in Resources/OldPaddle.</summary>
         [MenuItem(Menu + "Set Up Ritual (Were-Donkey + Smoke)", priority = 90)]
         public static void SetUp()
         {
@@ -34,6 +35,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
                       "light all 4 candles to start the ritual.");
         }
 
+        /// <summary>
+        /// Play mode, host only: fills the altar with every piece and lights every candle, so the ritual starts right away.
+        /// </summary>
         [MenuItem(Menu + "Play Mode: Place All Pieces + Light Candles (starts the ritual)", priority = 91)]
         public static void StartRitualNow()
         {
@@ -51,6 +55,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             altar.ServerDebugCompleteAltar();
         }
 
+        /// <summary>
+        /// Play mode, host only: tells every Pledge Van on the map to arrive (it still waits if an objective is unfinished).
+        /// </summary>
         [MenuItem("Tools/Donka Phi Pisa/Props/Play Mode: Make The Pledge Van Arrive", priority = 40)]
         public static void VanArrive()
         {
@@ -62,6 +69,10 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             DonkaPhiPisa.Props.PledgeVan.ServerArriveAll();
         }
 
+        /// <summary>
+        /// The Were-Donkey prefab: networked (server moves it), wearing the scary player models it can pick from,
+        /// with a body collider and a test marker. Keeps an existing prefab's other settings.
+        /// </summary>
         private static void MakeWereDonkey()
         {
             var models = new GameObject[4];
@@ -106,6 +117,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle.EditorTools
             }
         }
 
+        /// <summary>
+        /// Paints a soft, ragged smoke puff texture, saves it as a PNG and makes the transparent particle material that uses it.
+        /// </summary>
         private static void MakeSmokeMaterial()
         {
             // a soft, ragged puff

@@ -70,6 +70,7 @@ namespace DonkaPhiPisa.TitleScreen
             DonkaPhiPisa.Levels.DemoRun.HostDemo();
         }
 
+        /// <summary>Hosts an online lobby, or waits and hosts once sign-in finishes. Shows why if online play isn't available.</summary>
         public void HostOnline()
         {
             if (Busy) return;
@@ -105,6 +106,7 @@ namespace DonkaPhiPisa.TitleScreen
             HostDemo();
         }
 
+        /// <summary>A Game Mode button: sets the mode and its first map, then hosts online or on Wi-Fi, whichever Play button led here.</summary>
         private void StartGame(GameMode.Mode mode)
         {
             if (Busy)
@@ -125,6 +127,7 @@ namespace DonkaPhiPisa.TitleScreen
         }
 
 
+        /// <summary>Join by IP's Join button: connects to the typed address (an ":port" on the end sets the port too).</summary>
         public void JoinByIP()
         {
             if (Busy) return;
@@ -163,6 +166,7 @@ namespace DonkaPhiPisa.TitleScreen
             Lan.Join(game);
         }
 
+        /// <summary>Esc while connecting: stops trying (and any wait to host online), without it counting as a failed connection.</summary>
         public void CancelConnecting()
         {
             _hostOnlineWhenReady = false;
@@ -194,6 +198,7 @@ namespace DonkaPhiPisa.TitleScreen
             ApplyAndSave();
         }
 
+        /// <summary>Voice screen defaults: volumes and sensitivity, Push to Talk off, microphone back to Automatic.</summary>
         public void ResetVoice()
         {
             GameSettings.VoiceVolume = GameSettings.DefaultVoiceVolume;
@@ -212,6 +217,7 @@ namespace DonkaPhiPisa.TitleScreen
             ApplyAndSave();
         }
 
+        /// <summary>Video screen defaults: field of view, brightness, head bob, Fullscreen on, and Ping / FPS.</summary>
         public void ResetVideo()
         {
             GameSettings.FieldOfView = GameSettings.DefaultFieldOfView;
@@ -244,6 +250,10 @@ namespace DonkaPhiPisa.TitleScreen
 
         // ---------------- status ----------------
 
+        /// <summary>
+        /// Hosts online once sign-in is done (if asked to), lets Esc cancel a connection, notices a failed one,
+        /// and keeps the status line up to date.
+        /// </summary>
         private void Update()
         {
             OnlineLobbies online = Online;

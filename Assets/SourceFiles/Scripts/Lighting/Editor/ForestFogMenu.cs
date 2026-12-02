@@ -21,6 +21,7 @@ namespace DonkaPhiPisa.Lighting.EditorTools
         private const FogMode Mode = FogMode.ExponentialSquared;
         private const float FogDensity = 0.045f;
 
+        /// <summary>The menu item: turns on the fog with the values above and sets the sky to "Fog Sky" (undoable).</summary>
         [MenuItem("Tools/Donka Phi Pisa/Lighting/Apply Forest Fog", priority = 10)]
         public static void ApplyForestFog()
         {

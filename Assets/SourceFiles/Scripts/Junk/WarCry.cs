@@ -38,6 +38,10 @@ namespace DonkaPhiPisa.Junk
             _instance = go.AddComponent<WarCry>();
         }
 
+        /// <summary>
+        /// Hooks the war cry message once a client is running (and unhooks when it stops), and ends your speed boost
+        /// when its time is up.
+        /// </summary>
         private void Update()
         {
             if (!NetworkClient.active) { _hooked = false; EndBoost(); return; }
@@ -49,6 +53,10 @@ namespace DonkaPhiPisa.Junk
             if (_boosted != null && Time.unscaledTime >= _until) EndBoost();
         }
 
+        /// <summary>
+        /// Every game: plays the slam where the paddle hit, kicks the camera if you're close, shows the notice, and
+        /// (if your pledge is up) gives you full stamina and faster running for <c>msg.seconds</c>.
+        /// </summary>
         private void OnWarCry(WarCryMessage msg)
         {
             if (_slam == null) _slam = MakeSlam(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
@@ -78,6 +86,7 @@ namespace DonkaPhiPisa.Junk
             _until = Time.unscaledTime + msg.seconds;
         }
 
+        /// <summary>Puts the boosted pledge's walk and sprint speeds back to what they were before the war cry.</summary>
         private void EndBoost()
         {
             if (_boosted != null)

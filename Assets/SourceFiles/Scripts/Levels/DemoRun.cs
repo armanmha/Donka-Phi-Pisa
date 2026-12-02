@@ -106,6 +106,7 @@ namespace DonkaPhiPisa.Levels
             _instance.StartCoroutine(_instance.BackToMenu());
         }
 
+        /// <summary>Server: after the title has been up a while, stops the host (or server), which takes everyone to the menu.</summary>
         private IEnumerator BackToMenu()
         {
             yield return new WaitForSecondsRealtime(TitleSeconds);
@@ -126,6 +127,7 @@ namespace DonkaPhiPisa.Levels
         // Running
         // =====================================================================
 
+        /// <summary>Notices when the demo's game has ended (so hosting goes back to normal) and hooks the demo-complete message.</summary>
         private void Update()
         {
             // a demo ends when its game does (finished, a team wipe, or the host left): normal hosting again after
@@ -146,6 +148,7 @@ namespace DonkaPhiPisa.Levels
             _clientHooked = true;
         }
 
+        /// <summary>Clears the demo flags and puts the NetworkManager's online scene back to what it was before the demo.</summary>
         private static void EndDemo()
         {
             Active = false;
@@ -155,6 +158,7 @@ namespace DonkaPhiPisa.Levels
             _savedOnlineScene = null;
         }
 
+        /// <summary>Every game: draws "DEMO COMPLETE" over black, fading in, then out as the menu comes in.</summary>
         private void OnGUI()
         {
             if (_titleShownAt < 0f) return;

@@ -28,6 +28,7 @@ namespace DonkaPhiPisa.Voice
             if (!Muted.Remove(connectionId)) Muted.Add(connectionId);
         }
 
+/// <summary>Starts each run with nobody muted, and forgets the mutes once the roster empties (you left the game).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Hook()
         {

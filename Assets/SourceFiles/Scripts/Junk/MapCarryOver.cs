@@ -115,6 +115,7 @@ namespace DonkaPhiPisa.Junk
             !itemId.Contains(":") && !itemId.StartsWith("paddle_piece") && itemId != DonkaPhiPisa.Revive.RevivePaddleItem.BaseId &&
             itemId != "lighter"; // the cooler has a fresh one every map
 
+        /// <summary>Server: forgets everything being carried over (items, health, overflow, Camp stock, spare hooks), e.g. for a new game.</summary>
         public static void ServerReset()
         {
             Items.Clear();
@@ -127,6 +128,10 @@ namespace DonkaPhiPisa.Junk
 
         // ---------------- handing it out on the next map ----------------
 
+        /// <summary>
+        /// Server, once on the new map: gives each player back their health and items as they spawn, drops what didn't fit
+        /// by the cooler, forgets players who left, and adds the spare paddle hooks to the Paddle Tree.
+        /// </summary>
         private void Update()
         {
             if (!NetworkServer.active) return;

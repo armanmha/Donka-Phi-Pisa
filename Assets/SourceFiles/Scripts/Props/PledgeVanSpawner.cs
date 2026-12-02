@@ -23,6 +23,8 @@ namespace DonkaPhiPisa.Props
         public static readonly string[] MapLoop = { "Forest1", "Forest2" };
         public static bool LoopMaps = true;
 
+        /// <summary>Server: picks the exit the van will wait at (level ground, the right distances, not last time's), spawns it
+        /// at the drop-off spot with the team inside, and sets where it goes next. Does nothing on a map without ExitPoints.</summary>
         [Server]
         public static void ServerSpawn()
         {
@@ -287,6 +289,7 @@ namespace DonkaPhiPisa.Props
         private const float DoorOut = 2.4f, DoorFrom = -1.5f, DoorTo = 0.4f; // outside the sliding door (the right side)
         private const float TreeClearance = 0.7f;                         // a trunk's own size, and a little room
 
+        /// <summary>Nudges to try round a spot, nearest first: none, then rings of 12 at 2, 4, 6 and 8 m.</summary>
         private static IEnumerable<Vector3> Offsets()
         {
             yield return Vector3.zero;

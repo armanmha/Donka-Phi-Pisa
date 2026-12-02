@@ -69,6 +69,7 @@ namespace DonkaPhiPisa.Health
                 Debug.LogWarning("[PlayerHealthHUD] Paddle images not found in a Resources/HUD folder.");
         }
 
+        /// <summary>Local player only: the vignette, then the death screen (unless spectating) or, alive, the paddle and HP.</summary>
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
@@ -94,6 +95,7 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- pieces ----------------
 
+        /// <summary>Darker screen edges the more hurt you are, a pulsing red edge at critical, and a red flash on each hit.</summary>
         private void DrawVignette(int stage, float hit)
         {
             if (_vignette == null) return;
@@ -114,6 +116,7 @@ namespace DonkaPhiPisa.Health
             if (hit > 0f) DrawTinted(screen, _vignette, new Color(0.7f, 0.02f, 0.05f, (GameSettings.ReduceFlashing ? 0.2f : 0.55f) * hit));
         }
 
+        /// <summary>The bottom-left paddle for this stage (shaking on a hit), the HP number above it, and your strikes if any.</summary>
         private void DrawPaddle(int stage, float hit, float scale)
         {
             Texture2D tex = (showBlood ? _bloody : _clean)[stage];
@@ -156,6 +159,10 @@ namespace DonkaPhiPisa.Health
             }
         }
 
+        /// <summary>
+        /// "YOU DIED" over a dark screen, with a line underneath: the respawn countdown (autoRespawn), the team-wipe
+        /// countdown back to the main menu, or how a teammate can revive you.
+        /// </summary>
         private void DrawDeathScreen(float scale)
         {
             DrawTinted(new Rect(0, 0, Screen.width, Screen.height), _white, new Color(0f, 0f, 0f, 0.75f));
@@ -187,6 +194,7 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- helpers ----------------
 
+        /// <summary>Draws a texture stretched over r in color c (alpha included), then restores GUI.color.</summary>
         private void DrawTinted(Rect r, Texture2D tex, Color c)
         {
             if (tex == null) return;
@@ -196,6 +204,7 @@ namespace DonkaPhiPisa.Health
             GUI.color = old;
         }
 
+        /// <summary>Makes the 1x1 white texture the death screen's dark overlay uses (text styles come from HudTheme now).</summary>
         private void EnsureStyles(float scale)
         {
             if (_white == null)

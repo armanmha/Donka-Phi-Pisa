@@ -48,6 +48,9 @@ namespace DonkaPhiPisa.Networking
 
         private void Awake() => _hud = gameObject.AddComponent<LobbyNotificationHUD>();
 
+        /// <summary>
+        /// Every frame: hooks up the client's message handlers when a client starts, and on the server announces joins and leaves.
+        /// </summary>
         private void Update()
         {
             // message handlers are cleared whenever the client shuts down, so hook up again each time one starts
@@ -75,6 +78,10 @@ namespace DonkaPhiPisa.Networking
             ServerAnnounceNewPlayers();
         }
 
+        /// <summary>
+        /// Server: tells every other ready player about anyone whose character just spawned, and tells everyone still here
+        /// about anyone announced earlier who has disconnected.
+        /// </summary>
         private void ServerAnnounceNewPlayers()
         {
             foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)

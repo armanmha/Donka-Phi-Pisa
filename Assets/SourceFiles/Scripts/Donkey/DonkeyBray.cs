@@ -27,6 +27,10 @@ namespace DonkaPhiPisa.Donkey
             return set[Random.Range(0, set.Length)];
         }
 
+        /// <summary>
+        /// Synthesises one bray clip: a few hee-haw breaths, each a bit weaker and lower. The seed picks the lengths and pitch,
+        /// so the same seed always sounds the same.
+        /// </summary>
         private static AudioClip Make(bool nervous, int seed)
         {
             var rng = new System.Random(seed);

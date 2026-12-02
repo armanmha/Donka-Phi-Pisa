@@ -40,6 +40,7 @@ namespace DonkaPhiPisa.UI
             _elapsed = alreadyUp ? Mathf.Min(_elapsed, fadeInSeconds) : 0f;
         }
 
+        /// <summary>Runs the fade in, hold and fade out (the clock pauses while the window is out of focus); hidden while paused.</summary>
         private void Update()
         {
             if (_group == null) return;
@@ -59,6 +60,9 @@ namespace DonkaPhiPisa.UI
             _line.anchoredPosition = new Vector2(Left, -Top - (1f - eased) * Rise);
         }
 
+        /// <summary>
+        /// Makes the notice's own overlay canvas the first time one is shown: the red REC dot and the text over a soft shadow copy.
+        /// </summary>
         private void Build()
         {
             MenuStyle style = MenuStyle.Instance;
@@ -106,6 +110,7 @@ namespace DonkaPhiPisa.UI
             return (RectTransform)go.transform;
         }
 
+        /// <summary>One unwrapped line of text filling the parent, nudged by offset (used for the text and its shadow).</summary>
         private static TMP_Text Text(string name, Transform parent, TMP_FontAsset font, Color color, Vector2 offset)
         {
             RectTransform rect = NewUI(name, parent);

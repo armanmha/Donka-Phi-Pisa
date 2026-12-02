@@ -43,6 +43,7 @@ namespace DonkaPhiPisa.Characters
 
         public GameObject CurrentModel => models != null && modelIndex >= 0 && modelIndex < models.Length ? models[modelIndex] : null;
 
+        /// <summary>Server: gives this new player whichever model the fewest players are wearing.</summary>
         public override void OnStartServer()
         {
             // the least-worn model, so friends can tell each other apart
@@ -70,6 +71,10 @@ namespace DonkaPhiPisa.Characters
 
         private Transform _unusedModels;
 
+        /// <summary>
+        /// Every game: shows model <paramref name="index"/> (parking the others outside the Animator), points the Animator at its
+        /// avatar, moves the camera to its eyes, and on your own player hides the body from your camera (shadow only).
+        /// </summary>
         private void Apply(int index)
         {
             if (models == null || models.Length == 0) return;
@@ -119,6 +124,7 @@ namespace DonkaPhiPisa.Characters
 
         private RuntimeAnimatorController _originalAnimations;
 
+        /// <summary>Uses Arman's animations or the original Starter Assets ones, depending on <see cref="usePledgeAnimations"/>.</summary>
         private void ApplyAnimations(Animator animator)
         {
             if (animator == null) return;

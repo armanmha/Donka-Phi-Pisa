@@ -43,6 +43,7 @@ namespace DonkaPhiPisa.Revive
             foreach (RevivePaddle paddle in _toRevive) Revive(paddle);
         }
 
+        /// <summary>Server: brings the paddle's owner back here if they're dead, then removes the paddle either way.</summary>
         private void Revive(RevivePaddle paddle)
         {
             PlayerHealth owner = paddle.owner != null ? paddle.owner.GetComponentInChildren<PlayerHealth>() : null;

@@ -51,6 +51,10 @@ namespace DonkaPhiPisa.Monsters
             return false;
         }
 
+        /// <summary>
+        /// Makes a trunk for every tree on the loaded terrains, sized by that tree's scale. Done once per level, so the
+        /// sizes passed to the first <see cref="Blocks"/> call are the ones used for the rest of it.
+        /// </summary>
         private static void Build(float trunkRadius, float trunkHeight)
         {
             Trunks.Clear();

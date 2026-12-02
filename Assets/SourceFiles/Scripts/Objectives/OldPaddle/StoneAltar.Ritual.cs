@@ -67,6 +67,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             ServerCheckRitual();
         }
 
+        /// <summary>Server: the ritual's networked moments: puts the candles out, spawns the Were-Donkey on the altar,
+        /// then starts its chase, brings the van and ticks off the ritual step.</summary>
         [Server]
         private void ServerRitualTick(float t)
         {
@@ -99,6 +101,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         // ---------------- everyone ----------------
 
+        /// <summary>Every game, every frame: plays the ritual timeline from <see cref="ritualStart"/> (candles, glow, rising paddle,
+        /// smoke, sounds, the reveal and the smoke overlay). Skips sounds a late joiner already missed.</summary>
         private void RitualTick()
         {
             _altarGlowMul = 1f;
@@ -234,6 +238,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(radius * 0.7f, radius, d));
         }
 
+        /// <summary>Shakes the local camera while the paddle rises and shakes, stronger the closer you are (off with Reduce
+        /// Flashing).</summary>
         private void ShakeCamera(float t, float shake)
         {
             if (t < RiseStart) return;
@@ -246,6 +252,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         // ---------------- smoke ----------------
 
+        /// <summary>Makes the black smoke on first use (none if its material is missing), keeps it on the paddle and makes it pour
+        /// harder over time.</summary>
         private void UpdateSmoke(float t)
         {
             if (_smoke == null)
@@ -267,6 +275,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             main.startSpeed = new ParticleSystem.MinMaxCurve(Mathf.Lerp(0.6f, 2.5f, s), Mathf.Lerp(1.5f, 5f, s));
         }
 
+        /// <summary>Sets up the smoke particles: dark billowing puffs that shoot out, slow down, grow and drift up, staying where
+        /// they're left.</summary>
         private static void SetUpSmoke(ParticleSystem ps, Material mat)
         {
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -341,6 +351,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             GUI.depth = depth;
         }
 
+        /// <summary>Makes the tiling dark cloud texture the smoke overlay scrolls across the screen.</summary>
         private static Texture2D MakeSmokeTexture()
         {
             const int size = 256;
@@ -371,6 +382,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         // ---------------- sound (made in code: no sound files) ----------------
 
+        /// <summary>Starts the rising hum on the paddle, skipped ahead to where the ritual is now so late joiners hear it in
+        /// step.</summary>
         private void StartHum(float t)
         {
             if (_humClip == null) _humClip = MakeHumSound(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
@@ -387,6 +400,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             _hum.Play();
         }
 
+        /// <summary>Plays a made-in-code sound once at a spot (making the clip the first time) and cleans up after it.</summary>
         private static void PlayClip(ref AudioClip clip, System.Func<AudioClip> make, Vector3 at, float volume, float maxDistance)
         {
             if (clip == null) clip = make(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade

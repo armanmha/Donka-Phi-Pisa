@@ -42,6 +42,7 @@ namespace DonkaPhiPisa.Junk
                 if (_goods.TryGetValue(id, out GameObject go) && go != null && go.activeSelf) go.SetActive(false);
         }
 
+        /// <summary>Hides the van builder's old slots, sets out each shop item at its spot in the layout, and puts up the shop's sign.</summary>
         private void Start()
         {
             // the van builder's own spots from the first version of the shop aren't used any more
@@ -78,6 +79,10 @@ namespace DonkaPhiPisa.Junk
             return go.transform;
         }
 
+        /// <summary>
+        /// Puts one item on display at <paramref name="slot"/>: a looks-only copy of its model (or a plain box), sized to fit,
+        /// stood on the shelf, hung on the pegs or the wall hooks, with an E trigger to buy it and a price tag in front.
+        /// </summary>
         private static void SetOut(Transform slot, ShopEntry entry)
         {
             // hangs on the pegs: the Founder's Paddle (the revive paddle's look, if it hasn't been built yet)
@@ -177,6 +182,7 @@ namespace DonkaPhiPisa.Junk
             }
         }
 
+        /// <summary>The box around <paramref name="local"/> once moved by <paramref name="m"/> (all eight corners).</summary>
         private static Bounds TransformBounds(Matrix4x4 m, Bounds local)
         {
             var b = new Bounds(m.MultiplyPoint3x4(local.center), Vector3.zero);
@@ -218,6 +224,7 @@ namespace DonkaPhiPisa.Junk
             r.SetPropertyBlock(block);
         }
 
+        /// <summary>Centred text that shrinks to fit <paramref name="size"/>, in the menu's title or body font.</summary>
         private static void Label(Transform parent, string text, Vector3 at, Vector2 size, Color colour, bool title)
         {
             var go = new GameObject("Label", typeof(RectTransform));
