@@ -98,6 +98,7 @@ namespace DonkaPhiPisa.UI
             // Esc while Settings is up just closes Settings (back to this menu); Esc while typing in chat just closes the chat
             if (SettingsMenu.IsOpen || SettingsMenu.ClosedFrame == Time.frameCount) return;
             if (Networking.TextChat.IsTyping || Networking.TextChat.ClosedFrame == Time.frameCount) return;
+            if (MapHUD.IsOpen || MapHUD.ClosedFrame == Time.frameCount) return; // Esc just closes the map
 
             if (EscPressed())
             {

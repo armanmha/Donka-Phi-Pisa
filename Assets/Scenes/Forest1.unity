@@ -5216,6 +5216,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   nextScene: Camp
+  alternateNextScenes: []
   fadeTime: 1.5
   holdBlack: 0.75
 --- !u!114 &1526601281
