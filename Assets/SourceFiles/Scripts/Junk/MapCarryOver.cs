@@ -18,6 +18,9 @@ namespace DonkaPhiPisa.Junk
     ///  - their health, so paddle swats (and every other hit) are a real trade: you start the next map where you left off
     ///    (a dead player who wasn't revived starts fresh);
     ///  - spare paddles bought: each is one more hook on the next map's Paddle Tree.
+    /// The Camp is a rest stop: whatever you use up there comes back when you leave. What each player brings in and
+    /// buys at the Camp is noted, and the van tops them back up to it on the way out (fire 1 of your 3 rockets at the
+    /// Camp and you're in the next forest with 3 again). What's used in the forests stays used.
     /// Forgotten when the game ends. Creates itself; no scene setup.
     /// </summary>
     public class MapCarryOver : MonoBehaviour
@@ -29,6 +32,9 @@ namespace DonkaPhiPisa.Junk
         private static readonly Dictionary<int, int> HealthByConnection = new Dictionary<int, int>();
         private static readonly List<string> Overflow = new List<string>();
         private static int _spareHooks;
+        // at the Camp: what each player should leave with at least (what they brought in and bought there)
+        private static readonly Dictionary<int, Dictionary<string, int>> CampStock = new Dictionary<int, Dictionary<string, int>>();
+        private static bool AtCamp => SceneManager.GetActiveScene().name == PledgeVanSpawner.CampScene;
         private static Scene _leftScene;   // the map the ride left from (nothing is handed out there)
         private float _sceneLoadedAt;
 
@@ -54,12 +60,25 @@ namespace DonkaPhiPisa.Junk
             list.Add(itemId);
         }
 
+        /// <summary>
+        /// Server: this player got these at the Camp (bought at the van's back doors), so leaving tops them back up to
+        /// them. Does nothing anywhere else.
+        /// </summary>
+        public static void ServerNoteCampItems(int connectionId, string itemId, int count)
+        {
+            if (!AtCamp || count <= 0 || !Carries(itemId)) return;
+            if (!CampStock.TryGetValue(connectionId, out Dictionary<string, int> stock)) CampStock[connectionId] = stock = new Dictionary<string, int>();
+            stock.TryGetValue(itemId, out int had);
+            stock[itemId] = had + count;
+        }
+
         /// <summary>Server: one more hook on the next map's Paddle Tree.</summary>
         public static void ServerAddSpareHook() => _spareHooks++;
 
         /// <summary>Server: the van is about to leave this map. Remembers every living player's health and what they hold.</summary>
         public static void ServerLeavingMap()
         {
+            bool leavingCamp = AtCamp;
             _leftScene = SceneManager.GetActiveScene();
             HealthByConnection.Clear();
             Items.Clear();
@@ -69,12 +88,26 @@ namespace DonkaPhiPisa.Junk
                 int id = p.connectionToClient.connectionId;
                 HealthByConnection[id] = p.health;
                 if (!(p.GetComponent<PlayerInventory>() is PlayerInventory inventory)) continue;
+                var holding = new Dictionary<string, int>();
                 foreach (InventorySlot slot in inventory.slots)
                 {
                     if (slot.IsEmpty || !Carries(slot.itemId)) continue;
                     for (int n = 0; n < slot.count; n++) ServerQueueItem(id, slot.itemId);
+                    holding.TryGetValue(slot.itemId, out int had);
+                    holding[slot.itemId] = had + slot.count;
                 }
+
+                // leaving the Camp: anything used up there is back to what they arrived with (plus what they bought)
+                if (!leavingCamp || !CampStock.TryGetValue(id, out Dictionary<string, int> stock)) continue;
+                int restored = 0;
+                foreach (KeyValuePair<string, int> want in stock)
+                {
+                    holding.TryGetValue(want.Key, out int have);
+                    for (int n = have; n < want.Value; n++) { ServerQueueItem(id, want.Key); restored++; }
+                }
+                if (restored > 0) Debug.Log($"[CarryOver] Topped player {id} back up with {restored} item(s) used at the Camp.");
             }
+            CampStock.Clear();
         }
 
         /// <summary>Gear rides along; the night's own things don't (pieces of the old paddle, teammates' paddles, the cooler's lighter).</summary>
@@ -87,6 +120,7 @@ namespace DonkaPhiPisa.Junk
             Items.Clear();
             HealthByConnection.Clear();
             Overflow.Clear();
+            CampStock.Clear();
             _spareHooks = 0;
             _leftScene = default;
         }
@@ -120,6 +154,7 @@ namespace DonkaPhiPisa.Junk
                     {
                         ItemData item = ItemDatabase.Get(itemId);
                         if (item == null) continue;
+                        ServerNoteCampItems(id, itemId, 1); // arriving at the Camp: this is what they leave with at least
                         if (inventory.TryAdd(item, 1) > 0) { Overflow.Add(itemId); spilled = true; }
                     }
                     if (spilled) inventory.TargetShowMessage("No room for everything you brought: the rest is by the cooler.");
