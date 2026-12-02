@@ -333,6 +333,20 @@ namespace DonkaPhiPisa.Health
             isDead = true;
         }
 
+        /// <summary>
+        /// Server: a player who died on an earlier map and hasn't been revived yet starts this one still dead,
+        /// spectating (MapCarryOver). Not a new death: no paddle is dropped (theirs is with whoever carried it), it isn't
+        /// in the run report, and it can't end the run on its own.
+        /// </summary>
+        [Server]
+        public void ServerArriveDead()
+        {
+            if (isDead) return;
+            rejoinedSpectator = false;
+            health = 0;
+            isDead = true;
+        }
+
         [Server]
         public void ServerRevive(Vector3 position, Quaternion rotation, float healthFraction)
         {

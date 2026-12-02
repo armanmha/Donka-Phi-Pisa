@@ -577,6 +577,7 @@ namespace DonkaPhiPisa.Props
             if (fire != null) list.Add(fire.transform.position);
             foreach (DonkaPhiPisa.NPC.FratBrotherNPC b in FindObjectsByType<DonkaPhiPisa.NPC.FratBrotherNPC>(FindObjectsSortMode.None))
                 list.Add(b.transform.position);
+            if (DonkaPhiPisa.Revive.PaddleTree.Current != null) list.Add(DonkaPhiPisa.Revive.PaddleTree.Current.transform.position); // the Paddle Tree
             return list;
         }
 
