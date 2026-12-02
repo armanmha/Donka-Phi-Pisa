@@ -13,8 +13,9 @@ namespace DonkaPhiPisa.Health
 {
     /// <summary>
     /// Spectating while dead (issue #46), like R.E.P.O.: a moment after you die, your camera follows a
-    /// living teammate from over their shoulder. Move the mouse to look around them, left/right arrow (or click) to
-    /// switch teammate. The HUD shows who you're watching and where your paddle is. Being revived snaps
+    /// living teammate from over their shoulder. The camera stays behind them, turning to face the way they're moving
+    /// (or the way they're facing when they stand still), so their run always reads right (issue #277). The mouse only
+    /// tilts it up and down. Left/right arrow (or click) to switch teammate. The HUD shows who you're watching and where your paddle is. Being revived snaps
     /// you back to your own eyes.
     ///
     /// Purely on your own screen: it just moves your own camera (and your ears) to someone else, using
@@ -34,8 +35,14 @@ namespace DonkaPhiPisa.Health
         [Tooltip("How high above their eyes the camera's pivot sits, in metres.")]
         public float height = 0.3f;
 
-        [Tooltip("Degrees the view turns per pixel of mouse movement.")]
+        [Tooltip("Degrees the view tilts per pixel of mouse movement (up/down only: left/right follows the teammate).")]
         public float mouseSensitivity = 0.15f;
+
+        [Tooltip("How quickly the camera swings round behind the teammate when they change direction (higher = snappier).")]
+        public float followTurnSpeed = 5f;
+
+        [Tooltip("Moving faster than this (m/s), the camera faces where they're going; slower, where they're facing.")]
+        public float followMoveSpeed = 1f;
 
         [Tooltip("How far you can look down (positive) and up (negative), in degrees.")]
         public Vector2 pitchLimits = new Vector2(60f, -30f);
@@ -48,13 +55,15 @@ namespace DonkaPhiPisa.Health
         private CinemachineCamera _camera;
         private CinemachineThirdPersonFollow _follow;
         private Transform _ownEyes;
-        private Transform _pivot;              // what our camera follows while spectating: at the teammate, turned by our mouse
+        private Transform _pivot;              // what our camera follows while spectating: behind the teammate, tilted by our mouse
         private AudioListener _ownEars;        // on our own (dead) head
         private AudioListener _spectatorEars;  // on our camera while spectating
 
         private PlayerHealth _target;
         private float _deadSince = -1f;
         private float _yaw, _pitch;
+        private Vector3 _lastTargetPos;      // to work out which way the teammate is moving
+        private Vector3 _targetVelocity;     // flat, smoothed
 
         // the follow camera's own settings, put back when we stop spectating
         private Transform _savedFollow;
@@ -105,7 +114,7 @@ namespace DonkaPhiPisa.Health
 
         /// <summary>
         /// Alive: back to your own eyes. Dead for startDelay seconds: watches a living teammate (moving on if they die,
-        /// back to the death screen if nobody's left), with clicks to switch and the mouse to look around.
+        /// back to the death screen if nobody's left), with clicks to switch and the mouse to tilt the view.
         /// </summary>
         private void Update()
         {
@@ -139,8 +148,8 @@ namespace DonkaPhiPisa.Health
             if (NextPressed()) Watch(NextLivingTeammate(_target, 1));
             if (PreviousPressed()) Watch(NextLivingTeammate(_target, -1));
 
+            // the mouse tilts the view; which way it faces follows the teammate (LateUpdate)
             Vector2 look = MouseDelta() * mouseSensitivity;
-            _yaw += look.x;
             _pitch = Mathf.Clamp(_pitch - look.y, pitchLimits.y, pitchLimits.x);
         }
 
@@ -149,7 +158,30 @@ namespace DonkaPhiPisa.Health
             if (!IsSpectating) return;
 
             Transform eyes = EyesOf(_target);
+            FollowBehind(eyes);
             _pivot.SetPositionAndRotation(eyes.position + Vector3.up * height, Quaternion.Euler(_pitch, _yaw, 0f));
+        }
+
+        /// <summary>
+        /// Swings the camera round behind the teammate: facing the way they're moving while they move (so running
+        /// sideways or backwards doesn't look like sliding), and the way they're facing when they stop.
+        /// </summary>
+        private void FollowBehind(Transform eyes)
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            Vector3 pos = _target.transform.position;
+            Vector3 step = pos - _lastTargetPos;
+            _lastTargetPos = pos;
+            step.y = 0f;
+            Vector3 velocity = step / dt;
+            if (velocity.sqrMagnitude > 20f * 20f) velocity = Vector3.zero; // teleported (respawned, revived): not a run
+            _targetVelocity = Vector3.Lerp(_targetVelocity, velocity, 1f - Mathf.Exp(-8f * dt));
+
+            float wanted = _targetVelocity.magnitude > followMoveSpeed
+                ? Mathf.Atan2(_targetVelocity.x, _targetVelocity.z) * Mathf.Rad2Deg
+                : eyes.eulerAngles.y;
+            _yaw = Mathf.LerpAngle(_yaw, wanted, 1f - Mathf.Exp(-followTurnSpeed * dt));
         }
 
         // ---------------- switching camera ----------------
@@ -185,6 +217,8 @@ namespace DonkaPhiPisa.Health
             _target = teammate;
             _yaw = EyesOf(teammate).eulerAngles.y;   // start behind them, looking where they look
             _pitch = 15f;
+            _lastTargetPos = teammate.transform.position;
+            _targetVelocity = Vector3.zero;
             _camera.Follow = _pivot;
             _camera.PreviousStateIsValid = false;     // jump straight there rather than sweeping across the map
         }
@@ -311,7 +345,7 @@ namespace DonkaPhiPisa.Health
                 HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, Carried(paddle, paddleLine) ? HudTheme.Yellow : HudTheme.White);
                 y += 36f * s;
             }
-            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Arrows / Click", "Switch teammate", "Mouse", "Look around",
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Arrows / Click", "Switch teammate", "Mouse", "Look up / down",
                 Keybinds.KeyName(GameAction.Chat), "Dead chat");
         }
 
