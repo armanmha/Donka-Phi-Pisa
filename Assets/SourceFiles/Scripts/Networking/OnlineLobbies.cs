@@ -70,7 +70,6 @@ namespace DonkaPhiPisa.Networking
         private float _signInStarted, _nextRefresh;
         private bool _searching, _inOnlineGame;
         private string _joining;
-        private string _lastSearchLog;
 
         /// <summary>The online lobby you're playing in ("Sam's lobby"), or null in a Wi-Fi / IP game. Shown in the pause menu (RejoinInfo).</summary>
         public static string CurrentLobbyName { get; private set; }
@@ -145,7 +144,7 @@ namespace DonkaPhiPisa.Networking
             _lobby.CreateLobbySucceeded += OnLobbyCreated;
             _lobby.CreateLobbyFailed += error => { Debug.LogWarning($"[OnlineLobbies] Creating the lobby failed: {error}"); Ready($"Couldn't create a lobby. ({error})"); };
             _lobby.FindLobbiesSucceeded += OnLobbiesFound;
-            _lobby.FindLobbiesFailed += error => { _searching = false; Message = $"Couldn't load lobbies. ({error})"; Debug.LogWarning($"[OnlineLobbies] Searching for lobbies failed: {error}"); };
+            _lobby.FindLobbiesFailed += OnFindFailed;
             _lobby.JoinLobbySucceeded += OnLobbyJoined;
             _lobby.JoinLobbyFailed += error => Ready($"Couldn't join that lobby. ({error})");
             Ready("");
@@ -156,6 +155,7 @@ namespace DonkaPhiPisa.Networking
             if (_lobby == null) return;
             _lobby.CreateLobbySucceeded -= OnLobbyCreated;
             _lobby.FindLobbiesSucceeded -= OnLobbiesFound;
+            _lobby.FindLobbiesFailed -= OnFindFailed;
             _lobby.JoinLobbySucceeded -= OnLobbyJoined;
         }
 
@@ -196,18 +196,59 @@ namespace DonkaPhiPisa.Networking
             _lobby.FindLobbies(50);
         }
 
-        /// <summary>Rebuilds the lobby list from a search, skipping lobbies from a different build of the game.</summary>
+        /// <summary>
+        /// How many lobbies the last search found that are hidden because they're from a different version of the game
+        /// (Project Settings > Player > Version), and that version. Shown in the lobby list, so a mismatch isn't a mystery.
+        /// </summary>
+        public int HiddenOtherVersion { get; private set; }
+        public string OtherVersion { get; private set; }
+
+        private string _lastSearchReport;
+
+        /// <summary>
+        /// A search didn't work. Epic reports "no lobbies at all" as a failure (NotFound): that's just an empty list.
+        /// Anything else is a real error: shown in the lobby list and logged.
+        /// </summary>
+        private void OnFindFailed(string error)
+        {
+            _searching = false;
+            if (error != null && error.Contains("NotFound"))
+            {
+                OnLobbiesFound(new List<LobbyDetails>());
+                return;
+            }
+            _lobbies.Clear();
+            HiddenOtherVersion = 0;
+            Message = $"Couldn't load online lobbies. ({error})";
+            Report($"[OnlineLobbies] Lobby search failed: {error}", warning: true);
+        }
+
+        /// <summary>Logs a search result, but only when it changes (the list refreshes every few seconds).</summary>
+        private void Report(string line, bool warning = false)
+        {
+            if (line == _lastSearchReport) return;
+            _lastSearchReport = line;
+            if (warning) Debug.LogWarning(line); else Debug.Log(line);
+        }
+
+        /// <summary>Rebuilds the lobby list from a search, skipping (and counting) lobbies from a different build of the game.</summary>
         private void OnLobbiesFound(List<LobbyDetails> found)
         {
             _searching = false;
             _lobbies.Clear();
-            int otherVersions = 0;
-            string seen = null;
+            HiddenOtherVersion = 0;
+            OtherVersion = null;
             foreach (LobbyDetails details in found)
             {
                 if (details == null) continue;
                 string version = ReadString(details, VersionKey);
-                if (version != Application.version) { otherVersions++; seen = version; continue; } // a different build of the game
+                if (version != Application.version)
+                {
+                    // a different build of the game: they couldn't play together, so it isn't listed (but it's counted)
+                    HiddenOtherVersion++;
+                    OtherVersion = version ?? "unknown";
+                    continue;
+                }
 
                 var getCount = new LobbyDetailsGetMemberCountOptions();
                 var copyInfo = new LobbyDetailsCopyInfoOptions();
@@ -221,10 +262,9 @@ namespace DonkaPhiPisa.Networking
                 });
             }
             _lobbies.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-            string summary = $"Epic lists {found.Count} lobby(s): {_lobbies.Count} on this version ({Application.version})" +
-                             (otherVersions > 0 ? $", {otherVersions} hidden from other versions (e.g. {seen ?? "none"})" : "");
-            if (summary != _lastSearchLog) { _lastSearchLog = summary; Debug.Log($"[OnlineLobbies] {summary}."); }
             if (Status == State.Ready) Message = _lobbies.Count == 0 ? "No online lobbies right now." : "";
+            Report($"[OnlineLobbies] Lobby search: {found.Count} found, {_lobbies.Count} listed" +
+                   (HiddenOtherVersion > 0 ? $", {HiddenOtherVersion} hidden (game version {OtherVersion}; yours is {Application.version})." : "."));
         }
 
         /// <summary>Joins a lobby from Lobbies, then connects to its host.</summary>
