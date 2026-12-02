@@ -216,7 +216,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   face: {fileID: 5766458579250379090}
-  jumpScareSound: {fileID: 0}
+  jumpScareSound: {fileID: 8300000, guid: 81398a557c9f1954b838a554276304f1, type: 3}
   minigameIntroSound: {fileID: 8300000, guid: 3be2c7d5501f640ec8a994e13f5780f0, type: 3}
   hitSound: {fileID: 8300000, guid: a4d63fe4a02e349a59b8b3f330866b04, type: 3}
   missSound: {fileID: 8300000, guid: 3855543acc09f47a6b38d1b22a5c1011, type: 3}

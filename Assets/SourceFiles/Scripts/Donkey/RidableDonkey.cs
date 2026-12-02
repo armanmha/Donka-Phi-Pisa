@@ -24,9 +24,11 @@ namespace DonkaPhiPisa.Donkey
     /// feels instant; NetworkTransform syncs the donkey to everyone. Every screen pins the rider into the saddle,
     /// and plays Idle / Walk / Gallop from how fast the donkey is actually moving.
     /// Made by Tools > Donka Phi Pisa > Donkey (model: Models/Donkey/NewDonkey, Legacy animation).
+    /// Its life when nobody's riding it (lying down, braying, shying away from sprinting players, the Rake) is in
+    /// RidableDonkey.Herd.cs; on the forest maps DonkeySpawner puts them out in herds.
     /// </summary>
     [RequireComponent(typeof(NetworkIdentity), typeof(CharacterController))]
-    public class RidableDonkey : NetworkBehaviour, IInteractable
+    public partial class RidableDonkey : NetworkBehaviour, IInteractable
     {
         [Header("Riding")]
         public float walkSpeed = 4.5f;
@@ -181,6 +183,7 @@ namespace DonkaPhiPisa.Donkey
             ServerDonkeys.Add(this);
             _home = transform.position;
             _pauseUntil = Time.time + Random.Range(0f, roamPause.y); // don't all set off at once
+            ServerHerdStart();
         }
 
         public override void OnStopServer() => ServerDonkeys.Remove(this);
@@ -196,12 +199,13 @@ namespace DonkaPhiPisa.Donkey
 
         public string GetPrompt(PlayerInteractor player) => "Ride donkey";
 
-        public bool CanInteract(PlayerInteractor player) => rider == null && LocalRide == null;
+        public bool CanInteract(PlayerInteractor player) => rider == null && LocalRide == null && Standing; // not while lying down / getting up
 
         [Server]
         public void ServerInteract(PlayerInteractor player)
         {
             if (rider != null) return; // someone got on first
+            if (!Standing) return;     // lying down or still getting up
 
             NetworkIdentity who = player.GetComponentInParent<NetworkIdentity>();
             if (who == null || who.connectionToClient == null || IsRidingAny(who)) return;
@@ -225,6 +229,7 @@ namespace DonkaPhiPisa.Donkey
             _roaming = false;
             _roamSpeedNow = 0f;
             _pauseUntil = Time.time + Random.Range(roamPause.x, roamPause.y);
+            _lieChangeAt = Time.time + Random.Range(standFor.x, standFor.y); // stays up a while before lying down again
             _hadRider = false;
             if (netIdentity.connectionToClient != null) netIdentity.RemoveClientAuthority();
         }
@@ -251,7 +256,8 @@ namespace DonkaPhiPisa.Donkey
             if (isServer)
             {
                 ServerChecks();
-                if (rider == null && wander) Wander();
+                ServerHerdUpdate(); // lying down / getting up, shying away, braying, the Rake
+                if (rider == null && wander && !HoldingStill) Wander();
             }
 
             bool mine = rider != null && rider.isLocalPlayer;
@@ -300,17 +306,18 @@ namespace DonkaPhiPisa.Donkey
             {
                 Vector3 toTarget = _roamTarget - transform.position;
                 toTarget.y = 0f;
-                if (toTarget.magnitude < 0.8f)
+                if (toTarget.magnitude < (_fleeing ? 1.5f : 0.8f))
                 {
-                    // arrived: stand around for a while
+                    // arrived: stand around for a while (after running off, this is its new home)
                     _roaming = false;
                     _pauseUntil = Time.time + Random.Range(roamPause.x, roamPause.y);
+                    if (_fleeing) EndFlee();
                 }
                 else
                 {
-                    float yaw = Mathf.MoveTowardsAngle(transform.eulerAngles.y, Quaternion.LookRotation(toTarget).eulerAngles.y, turnSpeed * 0.5f * dt);
+                    float yaw = Mathf.MoveTowardsAngle(transform.eulerAngles.y, Quaternion.LookRotation(toTarget).eulerAngles.y, turnSpeed * (_fleeing ? 1f : 0.5f) * dt);
                     transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-                    targetSpeed = roamSpeed;
+                    targetSpeed = _fleeing ? fleeSpeed : roamSpeed;
                 }
 
                 // walked into a tree or a wall and not getting anywhere: give up and rest
@@ -320,13 +327,14 @@ namespace DonkaPhiPisa.Donkey
                     {
                         _roaming = false;
                         _pauseUntil = Time.time + Random.Range(1f, 3f);
+                        if (_fleeing) EndFlee();
                     }
                     _stuckCheckPosition = transform.position;
                     _stuckCheckTime = Time.time + 3f;
                 }
             }
 
-            _roamSpeedNow = Mathf.MoveTowards(_roamSpeedNow, targetSpeed, acceleration * 0.4f * dt);
+            _roamSpeedNow = Mathf.MoveTowards(_roamSpeedNow, targetSpeed, acceleration * (_fleeing ? 1f : 0.4f) * dt);
             _controller.Move((transform.forward * _roamSpeedNow + Vector3.up * _roamFallSpeed) * dt);
         }
 
@@ -606,6 +614,7 @@ namespace DonkaPhiPisa.Donkey
             _observedSpeed = Mathf.Lerp(_observedSpeed, delta.magnitude / dt, 1f - Mathf.Exp(-8f * dt));
 
             if (_animation == null) return;
+            if (AnimateHerd()) return; // lying down, getting up, braying
 
             string clip;
             float rate = 1f;

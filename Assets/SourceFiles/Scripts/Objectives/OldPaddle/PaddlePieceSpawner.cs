@@ -173,6 +173,8 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (brothers != null) Register(manager, brothers.prefab);
             Register(manager, DonkaPhiPisa.NPC.BlackoutSpawner.Prefab);
             Register(manager, DonkaPhiPisa.Monsters.RakeSpawner.Prefab);
+            Register(manager, DonkaPhiPisa.Donkey.DonkeySpawner.Prefab);
+            Register(manager, DonkaPhiPisa.Donkey.DonkeySpawner.SleeperPrefab);
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Objectives.TPTrees.TPTreeMark.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
@@ -263,6 +265,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
             // flashlight recharge stations out in the woods (lamp posts with a beam into the sky), after the van and the tree
             if (forestMap) DonkaPhiPisa.Flashlight.RechargeStationSpawner.ServerSpawn();
+
+            // the donkeys: 2 per player, in herds of 2-3 out in the woods (plus one asleep), after everything they keep away from
+            if (forestMap) DonkaPhiPisa.Donkey.DonkeySpawner.ServerSpawn();
 
             // the frat brothers: 1-2 per pledge, on every forest map (runs until the next map loads)
             if (forestMap) StartCoroutine(DonkaPhiPisa.NPC.FratBrotherSpawner.ServerRun());
