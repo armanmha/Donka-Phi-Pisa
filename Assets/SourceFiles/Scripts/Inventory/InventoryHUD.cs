@@ -47,6 +47,33 @@ namespace DonkaPhiPisa.Inventory
             _health = GetComponentInParent<DonkaPhiPisa.Health.PlayerHealth>();
         }
 
+        private InteractHud _hud;
+        private bool _hudTried;
+
+        /// <summary>
+        /// Your own player, every frame: the E prompt and details card in the menus' style (InteractHud), hidden while
+        /// paused or dead. Without the menu fonts they're drawn the old way in OnGUI instead.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (_interactor == null || !_interactor.isLocalPlayer) return;
+            if (!_hudTried) { _hudTried = true; _hud = InteractHud.Create(); }
+            if (_hud == null) return;
+            if (DonkaPhiPisa.UI.PauseMenu.IsOpen || SettingsMenu.IsOpen || Hidden) { _hud.HideAll(); return; }
+
+            _hud.SetPrompt(Keybinds.KeyName(GameAction.Interact), _interactor.CurrentPrompt);
+            if (_interactor.CurrentTarget is IHasDetails described
+                && described.GetDetails(_interactor, out string title, out (string text, DetailKind kind)[] lines))
+                _hud.SetDetails(title, lines);
+            else
+                _hud.SetDetails(null, null);
+        }
+
+        private void OnDestroy()
+        {
+            if (_hud != null) Destroy(_hud.gameObject);
+        }
+
         /// <summary>True while this player is dead (the hotbar and its hints are hidden then, issue #260).</summary>
         public bool Hidden => _health != null && _health.isDead;
 
@@ -57,7 +84,11 @@ namespace DonkaPhiPisa.Inventory
             if (Hidden) return; // dead: no hotbar, crosshair or prompts while you spectate
 
             DrawCrosshair();
-            DrawPrompt();
+            if (_hud == null) // the menus'-style prompt and card (InteractHud) show these otherwise
+            {
+                DrawPrompt();
+                DrawDetails();
+            }
             DrawHotbar();
             DrawMessage();
         }
@@ -78,6 +109,41 @@ namespace DonkaPhiPisa.Inventory
             if (string.IsNullOrEmpty(_interactor.CurrentPrompt)) return;
             HudTheme.Prompts(Screen.width / 2f, Screen.height / 2f + 26f * HudTheme.Scale, 30f, TextAnchor.MiddleCenter,
                 Keybinds.KeyName(GameAction.Interact), _interactor.CurrentPrompt);
+        }
+
+        /// <summary>
+        /// A small card to the right of the crosshair for things that say more than their prompt (IHasDetails, e.g. the
+        /// van shop's goods): the name, then what it does, how to use it and what it costs.
+        /// </summary>
+        private void DrawDetails()
+        {
+            if (!(_interactor.CurrentTarget is IHasDetails described)) return;
+            if (!described.GetDetails(_interactor, out string title, out (string text, DetailKind kind)[] lines)) return;
+
+            float s = HudTheme.Scale;
+            GUIStyle head = HudTheme.Heading(22f, TextAnchor.MiddleLeft);
+            GUIStyle body = HudTheme.Body(18f, TextAnchor.MiddleLeft);
+            float pad = 16f * s, headH = 32f * s, lineH = 26f * s;
+            float w = HudTheme.Width(title, head);
+            foreach (var line in lines) w = Mathf.Max(w, HudTheme.Width(line.text, body));
+            w = Mathf.Min(w + pad * 2f, Screen.width * 0.45f);
+            float h = pad * 2f + headH + lines.Length * lineH + 4f * s;
+
+            // right of the crosshair, nudged up so the E prompt below it stays clear
+            Rect r = new Rect(Screen.width / 2f + 70f * s, Screen.height / 2f - h * 0.6f, w, h);
+            HudTheme.Panel(r);
+            float y = r.y + pad;
+            HudTheme.Text(new Rect(r.x + pad, y, w - pad * 2f, headH), title.ToUpperInvariant(), head, HudTheme.White);
+            y += headH + 4f * s;
+            foreach (var line in lines)
+            {
+                Color color = line.kind == DetailKind.Price ? HudTheme.Yellow
+                    : line.kind == DetailKind.Warning ? HudTheme.Red
+                    : line.kind == DetailKind.Hint ? HudTheme.Green
+                    : HudTheme.White;
+                HudTheme.Text(new Rect(r.x + pad, y, w - pad * 2f, lineH), line.text, body, color);
+                y += lineH;
+            }
         }
 
         /// <summary>The hotbar slots (number, icon or name, stack count; the selected one raised) and the held item's name above.</summary>
