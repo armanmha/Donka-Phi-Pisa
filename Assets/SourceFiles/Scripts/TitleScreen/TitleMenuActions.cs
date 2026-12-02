@@ -279,7 +279,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (statusText == null) return;
             string shown;
             if (Connecting) shown = string.IsNullOrEmpty(_target) ? "Connecting...   [Esc] cancel" : $"Connecting to {_target}...   [Esc] cancel";
-            else if (DonkaPhiPisa.Networking.ReadyLobby.InLobby) shown = DonkaPhiPisa.Networking.RejoinInfo.Line()?.Replace("rejoin", "join") ?? "";
+            else if (DonkaPhiPisa.Networking.ReadyLobby.InLobby) shown = ""; // the lobby screen shows how to join, under its title
             else if (NetworkServer.active) shown = "Starting game...";
             else if (_hostOnlineWhenReady) shown = "Signing in to play online...";
             else if (online != null && online.Status == OnlineLobbies.State.Busy) shown = online.Message;
