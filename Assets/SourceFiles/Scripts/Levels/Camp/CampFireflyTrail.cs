@@ -7,21 +7,58 @@ using UnityEngine.SceneManagement;
 namespace DonkaPhiPisa.Levels
 {
     /// <summary>
-    /// The Camp's firefly trail (every game, nothing networked): the "Firefly Bundle" objects start out dark, and once
-    /// the Camp's van drives off they light up one after another, from the camp out to where the van is waiting, so
-    /// the fireflies show the way. Anyone who joins after it's left sees the whole trail lit. Also switches off the
+    /// The Camp's firefly trail (every game, nothing networked): the "Firefly Bundle" objects start out dark. When the
+    /// Camp's van drives down the trail (PledgeVan.DriveTrail steers along them, TrailPoints), each bundle lights up as
+    /// the van passes it, so the fireflies are left glowing behind it all the way to where it parks. Anyone who joins
+    /// after it's parked sees the whole trail lit. Also switches off the
     /// Camp's old walk-out exit on this game (its count on screen): the van is the only way out now. Creates itself.
     /// </summary>
     public class CampFireflyTrail : MonoBehaviour
     {
         private const string BundlePrefix = "Firefly Bundle";
-        private const float SecondsBetween = 0.7f;
+        private const float LightWhenWithin = 7f; // a bundle lights up when the van passes this close (m)
 
         private static CampFireflyTrail _instance;
         private readonly List<GameObject> _bundles = new List<GameObject>();
         private bool _setUp, _lighting;
-        private int _lit;
-        private float _nextLight;
+        private readonly HashSet<GameObject> _litSet = new HashSet<GameObject>();
+
+        /// <summary>
+        /// The road down the trail from <paramref name="from"/> to <paramref name="to"/>: from, then every firefly bundle
+        /// that lies between them (in order along the way), then to. Flat positions (the van finds the ground itself).
+        /// </summary>
+        public static List<Vector3> TrailPoints(Vector3 from, Vector3 to)
+        {
+            var points = new List<Vector3> { from };
+            Vector3 line = to - from;
+            line.y = 0f;
+            float length = line.magnitude;
+            var between = new List<(float along, Vector3 p)>();
+            if (length > 1f)
+            {
+                Vector3 dir = line / length;
+                foreach (GameObject b in FindBundles())
+                {
+                    Vector3 d = b.transform.position - from;
+                    d.y = 0f;
+                    float along = Vector3.Dot(d, dir);
+                    if (along > 3f && along < length - 3f) between.Add((along, new Vector3(b.transform.position.x, from.y, b.transform.position.z)));
+                }
+            }
+            between.Sort((a, b) => a.along.CompareTo(b.along));
+            foreach ((float _, Vector3 p) in between) points.Add(p);
+            points.Add(to);
+            return points;
+        }
+
+        private static List<GameObject> FindBundles()
+        {
+            var list = new List<GameObject>();
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                    if (t.name.StartsWith(BundlePrefix)) list.Add(t.gameObject);
+            return list;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -37,7 +74,7 @@ namespace DonkaPhiPisa.Levels
         {
             _bundles.Clear();
             _setUp = _lighting = false;
-            _lit = 0;
+            _litSet.Clear();
         }
 
         private void Update()
@@ -52,15 +89,16 @@ namespace DonkaPhiPisa.Levels
             if (!_lighting && (van.phase == PledgeVan.Phase.Departing || van.phase == PledgeVan.Phase.AtExit))
             {
                 _lighting = true;
-                _nextLight = Time.time;
-                if (van.phase == PledgeVan.Phase.AtExit && van.arrived) LightAll(); // joined late: already lit
+                if (van.phase == PledgeVan.Phase.AtExit) LightAll(); // joined late (or it's already parked): all lit
             }
-            if (_lighting && _lit < _bundles.Count && Time.time >= _nextLight)
-            {
-                if (_bundles[_lit] != null) _bundles[_lit].SetActive(true);
-                _lit++;
-                _nextLight = Time.time + SecondsBetween;
-            }
+            if (!_lighting || _litSet.Count == _bundles.Count) return;
+            if (van.phase == PledgeVan.Phase.AtExit) { LightAll(); return; } // parked: anything it didn't pass lights up too
+            // the ones it's driving past light up behind it (and any nearer the camp than those, so none are skipped)
+            Vector3 at = van.transform.position;
+            int furthest = -1;
+            for (int i = 0; i < _bundles.Count; i++)
+                if (_bundles[i] != null && Flat(_bundles[i].transform.position, at) < LightWhenWithin) furthest = i;
+            for (int i = 0; i <= furthest; i++) Light(_bundles[i]);
         }
 
         private void SetUp(PledgeVan van)
@@ -68,10 +106,7 @@ namespace DonkaPhiPisa.Levels
             _setUp = true;
             foreach (LevelExitZone zone in FindObjectsByType<LevelExitZone>(FindObjectsSortMode.None)) zone.enabled = false;
 
-            Scene scene = SceneManager.GetActiveScene();
-            foreach (GameObject root in scene.GetRootGameObjects())
-                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-                    if (t.name.StartsWith(BundlePrefix)) _bundles.Add(t.gameObject);
+            _bundles.AddRange(FindBundles());
             // from the camp (the van's drop-off) out along the trail
             Vector3 from = van.transform.position;
             _bundles.Sort((a, b) => Flat(a.transform.position, from).CompareTo(Flat(b.transform.position, from)));
@@ -79,10 +114,15 @@ namespace DonkaPhiPisa.Levels
             if (_bundles.Count == 0) Debug.LogWarning("[Camp] No \"Firefly Bundle\" objects found for the trail.");
         }
 
+        private void Light(GameObject bundle)
+        {
+            if (bundle == null || !_litSet.Add(bundle)) return;
+            bundle.SetActive(true);
+        }
+
         private void LightAll()
         {
-            foreach (GameObject b in _bundles) if (b != null) b.SetActive(true);
-            _lit = _bundles.Count;
+            foreach (GameObject b in _bundles) Light(b);
         }
 
         private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;

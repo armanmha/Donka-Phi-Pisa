@@ -153,6 +153,7 @@ namespace DonkaPhiPisa.Props
             van.phase = PledgeVan.Phase.DropOff;
             van.fromCamp = true;
             van.staysParked = false;
+            van.drivesTrail = true;
             van.nextScene = NextForestFromCamp();
             if (trailEnd.HasValue && TrailEndPose(trailEnd.Value, at, out Vector3 exitAt, out Quaternion exitRot))
             {
@@ -178,7 +179,7 @@ namespace DonkaPhiPisa.Props
 
         /// <summary>
         /// Where the Camp's van waits: as close to the end of the firefly trail as it fits (clear of trees and anything
-        /// solid, on flat ground), facing back toward the camp so its headlights shine down the trail.
+        /// solid, on flat ground), facing on along the trail, the way it drove in (away from the camp).
         /// </summary>
         private static bool TrailEndPose(Vector3 end, Vector3 camp, out Vector3 at, out Quaternion rot)
         {
@@ -186,7 +187,7 @@ namespace DonkaPhiPisa.Props
             rot = Quaternion.identity;
             Vector3 toCamp = camp - end;
             toCamp.y = 0f;
-            float baseYaw = toCamp.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toCamp).eulerAngles.y : 0f;
+            float baseYaw = toCamp.sqrMagnitude > 0.01f ? Quaternion.LookRotation(-toCamp).eulerAngles.y : 0f; // nose away from camp
             List<Vector3> trees = TreesNear(end, 40f);
             Physics.SyncTransforms();
             float best = float.MaxValue;
