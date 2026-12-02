@@ -8,7 +8,8 @@ namespace DonkaPhiPisa.Props
     /// <summary>
     /// Puts the Pledge Van in Anita's Camp scene when it loads (the host does it; the Camp has no objectives, so the
     /// forest maps' spawner never runs there). The team wakes up in it, its shop opens once everyone's out, and it
-    /// stays parked with the shop open until they walk out through the Camp's exit (PledgeVanSpawner.ServerSpawnCamp).
+    /// then drives off to wait at the end of the firefly trail, the only way out (PledgeVanSpawner.ServerSpawnCamp).
+    /// Also puts the brother by the campfire (CampBrother).
     /// Creates itself; no scene setup.
     /// </summary>
     public class CampVan : MonoBehaviour
@@ -41,8 +42,8 @@ namespace DonkaPhiPisa.Props
             while (!NetworkServer.active) yield return null;
             yield return null; // let the scene's own networked objects spawn first
             if (SceneManager.GetActiveScene() != scene) yield break;
-            if (FindAnyObjectByType<PledgeVan>() != null) yield break; // one already (placed by hand)
-            PledgeVanSpawner.ServerSpawnCamp();
+            if (FindAnyObjectByType<PledgeVan>() == null) PledgeVanSpawner.ServerSpawnCamp(); // unless one's placed by hand
+            yield return DonkaPhiPisa.Levels.CampBrother.ServerSpawn(scene); // the brother keeping the fire
         }
     }
 }

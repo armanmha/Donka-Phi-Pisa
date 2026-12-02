@@ -65,6 +65,11 @@ namespace DonkaPhiPisa.Props
 
         /// <summary>The Camp's van: once the shop's open it stays parked (no timer, no drive-off) until the team walks out.</summary>
         [SyncVar] public bool staysParked;
+        /// <summary>Server: the Camp's van. It drops the team at the campfire, opens the shop, then drives off to wait at
+        /// the end of the firefly trail; climbing in there takes the team to the next forest (no rep count: nothing earned at camp).</summary>
+        [System.NonSerialized] public bool fromCamp;
+        /// <summary>The Camp's shop closes once nobody's near the van, or after this long (resting by the fire keeps it close).</summary>
+        private const double CampShopSeconds = 150.0;
 
         /// <summary>Where the van is in its night (synced).</summary>
         [SyncVar(hook = nameof(OnPhaseChanged))] public Phase phase;
@@ -678,13 +683,23 @@ namespace DonkaPhiPisa.Props
                     bool anyoneNear = false;
                     foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
                         if (p != null && !p.isDead && Vector3.Distance(p.transform.position, transform.position) < shopRadius) anyoneNear = true;
-                    if (staysParked) break; // the Camp's van: open until the team walks out of the Camp
-                    if (!anyoneNear || since > shopSeconds) ServerSetPhase(Phase.Departing);
+                    if (staysParked) break; // a van told to stay: open for good
+                    if (!anyoneNear || since > (fromCamp ? CampShopSeconds : shopSeconds)) ServerSetPhase(Phase.Departing);
                     break;
                 }
                 case Phase.Departing:
                     // long enough for it to have driven out of everyone's sight (each game hides it as soon as it is)
-                    if (since > departSeconds) ServerSetPhase(Phase.AtExit);
+                    if (since > departSeconds)
+                    {
+                        ServerSetPhase(Phase.AtExit);
+                        // the Camp's van has no objective to wait for: it's ready to go as soon as it's parked
+                        if (fromCamp && !arrived)
+                        {
+                            arrived = true;
+                            if (!isClient) ShowArrived(playSounds: false);
+                            Debug.Log($"[Van] The Camp's van is waiting at the end of the firefly trail. Next stop: {nextScene}.");
+                        }
+                    }
                     break;
             }
         }
@@ -804,6 +819,15 @@ namespace DonkaPhiPisa.Props
         [Server]
         private IEnumerator ServerLeave()
         {
+            if (fromCamp)
+            {
+                // leaving the Camp: no rep count (nothing's earned resting), straight on to the next forest
+                RpcLeave();
+                yield return new WaitForSeconds(fadeTime + holdBlack);
+                DonkaPhiPisa.Junk.MapCarryOver.ServerLeavingMap(); // what's bought at camp, and everyone's health, come along
+                NetworkManager.singleton.ServerChangeScene(nextScene);
+                yield break;
+            }
             // junk still in pockets is handed over as the doors shut, and everyone who made it counts
             DonkaPhiPisa.Junk.VanShop.ServerHandInEveryone(this);
             DonkaPhiPisa.Junk.TeamRep.ServerEarn(_needed == 1 ? "1 pledge made it" : $"{_needed} pledges made it",

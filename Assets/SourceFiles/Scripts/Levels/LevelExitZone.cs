@@ -34,6 +34,9 @@ namespace DonkaPhiPisa.Levels
         /// <summary>Server: the team left this map some other way (the Pledge Van), so the camp exit still alternates.</summary>
         public static void NoteLeft(string level) => _lastLevel = level;
 
+        /// <summary>The map the team last left (e.g. "Forest1"), so the Camp's van knows which forest comes next.</summary>
+        public static string LastLevel => _lastLevel;
+
         [Tooltip("Seconds to fade to black, then how long it stays black before the level loads.")]
         public float fadeTime = 1.5f;
         public float holdBlack = 0.75f;
