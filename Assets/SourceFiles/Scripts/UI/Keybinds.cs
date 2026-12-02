@@ -11,7 +11,7 @@ namespace DonkaPhiPisa.UI
     public enum GameAction
     {
         MoveForward, MoveBack, MoveLeft, MoveRight, Jump, Sprint, Crouch,
-        Interact, Drop, Flashlight, Reload, PledgeCard, PushToTalk, Chat,
+        Interact, Drop, Flashlight, Reload, PledgeCard, PushToTalk, Chat, Map,
     }
 
     /// <summary>
@@ -50,6 +50,7 @@ namespace DonkaPhiPisa.UI
             new Binding { action = GameAction.PledgeCard, label = "Pledge Card / Objectives", key = Key.Tab },
             new Binding { action = GameAction.PushToTalk, label = "Push to Talk", key = Key.V },
             new Binding { action = GameAction.Chat, label = "Text Chat", key = Key.T },
+            new Binding { action = GameAction.Map, label = "Map (Forest)", key = Key.M },
         };
 
         private static readonly Key[] Keys = new Key[Defaults.Length];

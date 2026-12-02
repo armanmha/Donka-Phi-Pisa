@@ -72,6 +72,14 @@ namespace DonkaPhiPisa.UI
             PlayerPrefs.SetInt(Prefix + o.key, on ? 1 : 0);
         }
 
+        /// <summary>Turns an option on or off by key (registering it first if nothing has asked for it yet).</summary>
+        public static void Set(string key, string label, bool on, string group = "General")
+        {
+            if (!Allowed) return;
+            Get(key, label, on, group);
+            Set(ByKey[key], on);
+        }
+
         /// <summary>Adds a live readout line to the debug menu under group. Call RemoveInfo(owner) when the owner goes away.</summary>
         public static void AddInfo(object owner, string group, Func<string> text)
         {

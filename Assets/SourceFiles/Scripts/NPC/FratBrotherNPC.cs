@@ -872,10 +872,17 @@ namespace DonkaPhiPisa.NPC
 
         private GUIStyle _debugStyle;
 
+        /// <summary>The state label over each brother: off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
+        private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get("fratbros.labels", "Show frat bros", false, "Frat Brothers");
+
+        /// <summary>Puts the checkbox in the debug menu from the start.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegisterDebugOption() => _ = ShowLabels;
+
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
-            if (!showDebug || !Debug.isDebugBuild) return;
+            if (!showDebug || !Debug.isDebugBuild || !ShowLabels) return;
             Camera cam = Camera.main;
             if (cam == null) return;
             Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.3f);

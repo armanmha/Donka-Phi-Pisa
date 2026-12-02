@@ -45,11 +45,22 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         public string ItemId => ItemIds[(int)part];
 
         /// <summary>
-        /// TESTING: shows every piece's name and distance on screen, even through walls, and pinned to the screen
-        /// edge when it's off-screen. Editor and development builds only. Toggle with Tools > Donka Phi Pisa >
-        /// Objectives > Broken Paddle Pieces > Show Test Markers.
+        /// TESTING: the on-screen waypoints (name + distance, through walls) over the paddle pieces, the altar, junk and
+        /// the other objective things. Off by default: tick "Waypoints (test markers)" under Objectives in the debug
+        /// menu (` key), or Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Show Test Markers.
+        /// Editor and development builds only.
         /// </summary>
-        public static bool ShowTestMarkers = true;
+        public static bool ShowTestMarkers
+        {
+            get => DonkaPhiPisa.UI.DebugOptions.Get(MarkersKey, MarkersLabel, false, MarkersGroup);
+            set => DonkaPhiPisa.UI.DebugOptions.Set(MarkersKey, MarkersLabel, value, MarkersGroup);
+        }
+
+        private const string MarkersKey = "objectives.waypoints", MarkersLabel = "Waypoints (test markers)", MarkersGroup = "Objectives";
+
+        /// <summary>Puts the checkbox in the debug menu from the start, even before any marker exists.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegisterMarkersOption() => _ = ShowTestMarkers;
 
         // ---------------- test markers ----------------
 

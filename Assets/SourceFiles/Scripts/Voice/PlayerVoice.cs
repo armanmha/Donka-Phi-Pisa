@@ -32,7 +32,7 @@ namespace DonkaPhiPisa.Voice
         private const string PrefPushToTalk = "voice.pushToTalk";
         private const string PrefMic = "voice.microphone";
 
-        /// <summary>Saved microphone name ("" = automatic). M cycles through microphones in game.</summary>
+        /// <summary>Saved microphone name ("" = automatic).</summary>
         public static string ChosenMicrophone
         {
             get => PlayerPrefs.GetString(PrefMic, "");
@@ -202,7 +202,6 @@ namespace DonkaPhiPisa.Voice
 
             if (isLocalPlayer)
             {
-                if (KeyPressed(KeyMic)) CycleMicrophone();
                 if (KeyPressed(KeyDebug)) ShowDebugOverlay = !ShowDebugOverlay;
                 HandleTestKeys();
                 HandleModeToggle();
@@ -314,15 +313,6 @@ namespace DonkaPhiPisa.Voice
             string n = name.ToLowerInvariant();
             return n.Contains("airpods") || n.Contains("bluetooth") || n.Contains("headset") || n.Contains("beats") ||
                    n.Contains("buds") || n.Contains("hands-free") || n.Contains("handsfree") || n.Contains("bose") || n.Contains("sony wh");
-        }
-
-        /// <summary>M: switch to the next microphone.</summary>
-        private void CycleMicrophone()
-        {
-            string[] devices = Microphone.devices;
-            if (devices.Length == 0) { Toast("No microphones found"); return; }
-            int i = Array.IndexOf(devices, _device);
-            UseMicrophone(devices[(i + 1 + devices.Length) % devices.Length]);
         }
 
         /// <summary>Local player: switch to this microphone and remember it (null or "" = pick automatically).</summary>
@@ -814,8 +804,8 @@ namespace DonkaPhiPisa.Voice
             }
         }
 
-        private enum VoiceKey { Mode, Mic, Debug, TestRaw, TestCodec }
-        private const VoiceKey KeyMode = VoiceKey.Mode, KeyMic = VoiceKey.Mic, KeyDebug = VoiceKey.Debug;
+        private enum VoiceKey { Mode, Debug, TestRaw, TestCodec }
+        private const VoiceKey KeyMode = VoiceKey.Mode, KeyDebug = VoiceKey.Debug;
 
         private static bool KeyPressed(VoiceKey key)
         {
@@ -825,7 +815,6 @@ namespace DonkaPhiPisa.Voice
             switch (key)
             {
                 case VoiceKey.Mode: return k.nKey.wasPressedThisFrame;
-                case VoiceKey.Mic: return k.mKey.wasPressedThisFrame;
                 case VoiceKey.TestRaw: return k.f9Key.wasPressedThisFrame;
                 case VoiceKey.TestCodec: return k.f10Key.wasPressedThisFrame;
                 default: return k.f8Key.wasPressedThisFrame;
@@ -834,7 +823,6 @@ namespace DonkaPhiPisa.Voice
             switch (key)
             {
                 case VoiceKey.Mode: return Input.GetKeyDown(KeyCode.N);
-                case VoiceKey.Mic: return Input.GetKeyDown(KeyCode.M);
                 case VoiceKey.TestRaw: return Input.GetKeyDown(KeyCode.F9);
                 case VoiceKey.TestCodec: return Input.GetKeyDown(KeyCode.F10);
                 default: return Input.GetKeyDown(KeyCode.F8);
