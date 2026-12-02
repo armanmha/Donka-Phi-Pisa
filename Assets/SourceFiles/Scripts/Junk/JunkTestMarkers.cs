@@ -38,6 +38,7 @@ namespace DonkaPhiPisa.Junk
                 {
                     marker = item.gameObject.AddComponent<ObjectiveTestMarker>();
                     marker.height = 0.35f;
+                    marker.junk = true;
                 }
                 bool wanted = IsWanted(junk.id);
                 marker.label = wanted ? $"{junk.name} (wanted)" : junk.name;
