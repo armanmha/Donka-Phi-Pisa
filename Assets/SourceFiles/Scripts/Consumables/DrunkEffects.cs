@@ -79,6 +79,13 @@ namespace DonkaPhiPisa.Consumables
 
         /// <summary>Current level on this player (0-1).</summary>
         public float Level => _level;
+        /// <summary>The level it's heading toward (rises to this, then fades once the buzz runs out).</summary>
+        public float Target => _target;
+        /// <summary>Seconds the current buzz holds before it starts fading (0 = already fading).</summary>
+        public float HoldTimeLeft => Mathf.Max(0f, _holdUntil - Time.time);
+        /// <summary>Roughly how long until completely sober (s): the hold, then fading at soberSpeed.</summary>
+        public float SecondsUntilSober => Mathf.Max(_level, _target) <= 0f ? 0f
+            : HoldTimeLeft + Mathf.Max(_level, _target) / Mathf.Max(0.0001f, soberSpeed);
 
         /// <summary>Local player: fired when the last drink has completely worn off (or SoberUp() was called).</summary>
         public event System.Action SoberedUp;

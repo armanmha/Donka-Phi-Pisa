@@ -18,7 +18,7 @@ namespace DonkaPhiPisa.NPC.Minigames
         public override string Instructions => "Pick with 1 (Rock), 2 (Paper) or 3 (Scissors) before SHOOT.\nDraw = go again. Lose = you pay.";
 
         [Tooltip("Seconds for 'rock... paper... scissors...' before SHOOT.")]
-        public float countdownTime = 2.4f;
+        public float countdownTime = 4.9f;
         [Tooltip("Seconds both hands stay on screen after SHOOT.")]
         public float revealTime = 1.4f;
 
