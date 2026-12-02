@@ -178,7 +178,7 @@ namespace DonkaPhiPisa.Monsters
         [Tooltip("How long it waits at each hiding spot while stalking, watching its target (s, random between x and y).")]
         public Vector2 stalkPause = new Vector2(1f, 3f);
 
-        [Header("Debug (in game: press ` for the debug menu to switch these on/off)")]
+        [Header("Debug: switched on/off in game from the debug menu (` key). These fields aren't used any more.")]
         public bool showDebug = true;
         [Tooltip("Tint the placeholder body by state (blue wandering, yellow stalking, orange waiting behind you, " +
                  "pink running away, red chasing, grey cooldown). Turn off once it has a real model.")]
@@ -414,7 +414,7 @@ namespace DonkaPhiPisa.Monsters
             if (!isServer || !_ready) return;
 
             // debug menu: Freeze (the host's checkbox, since the host runs the AI)
-            if (DebugOptions.Get("wendigo.freeze", "Freeze it (host only)", false, "Wendigo", ignoreMaster: true))
+            if (Frozen)
             {
                 if (_agent.isOnNavMesh) _agent.isStopped = true;
                 _frozen = true;
@@ -435,7 +435,7 @@ namespace DonkaPhiPisa.Monsters
             {
                 _nextThink = Time.time + ThinkInterval;
                 Think();
-                if (showDebug) debugInfo = DebugText();
+                debugInfo = DebugText();
             }
             if (Paused)
             {
@@ -1072,7 +1072,7 @@ namespace DonkaPhiPisa.Monsters
 
         private void UpdateDebugColor()
         {
-            if (!colorByState || !DebugOptions.Get("wendigo.colours", "Colour by state", true, "Wendigo"))
+            if (!ShowColours)
             {
                 RestoreMaterials();
                 return;
@@ -1119,23 +1119,53 @@ namespace DonkaPhiPisa.Monsters
         {
             if (_debugMaterial != null) Destroy(_debugMaterial);
             DebugOptions.RemoveInfo(this);
+            Active.Remove(this);
             NoiseEvents.ServerHeard -= OnNoise;
         }
 
         // ---------------- debug menu readouts (` key) ----------------
 
-        public override void OnStartClient()
+        /// <summary>Every Wendigo in this game right now (server and clients).</summary>
+        public static readonly List<Wendigo> Active = new List<Wendigo>();
+
+        private const string DebugGroup = "Wendigo";
+        private static bool ShowCompass => DebugOptions.Get("wendigo.compass", "Compass HUD", false, DebugGroup);
+        private static bool ShowLabel => DebugOptions.Get("wendigo.label", "State label above it", false, DebugGroup);
+        private static bool ShowColours => DebugOptions.Get("wendigo.colours", "Colour by state", false, DebugGroup);
+        private static bool Frozen => DebugOptions.Get("wendigo.freeze", "Freeze it (host only)", false, DebugGroup, ignoreMaster: true);
+
+        /// <summary>
+        /// The checkboxes are in the debug menu from the start, greyed out until it has spawned (on the forest maps
+        /// RakeSpawner brings it out once the van has driven off: 30 s after that, and never before 45 s into the map).
+        /// All off by default, so a normal playtest looks like the real game.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegisterDebugOptions()
         {
-            DebugOptions.AddInfo(this, "Wendigo", () => $"State: {StateLabel(state)}");
-            DebugOptions.AddInfo(this, "Wendigo", TargetText);
-            // register the checkboxes now so they're in the menu straight away
-            DebugOptions.Get("wendigo.compass", "Compass HUD", true, "Wendigo");
-            DebugOptions.Get("wendigo.label", "State label above it", true, "Wendigo");
-            DebugOptions.Get("wendigo.colours", "Colour by state", true, "Wendigo");
-            DebugOptions.Get("wendigo.freeze", "Freeze it (host only)", false, "Wendigo", ignoreMaster: true);
+            Active.Clear();
+            System.Func<bool> spawned = () => Active.Count > 0;
+            const string waiting = "not spawned yet";
+            DebugOptions.SetAvailability("wendigo.compass", "Compass HUD", false, DebugGroup, spawned, waiting);
+            DebugOptions.SetAvailability("wendigo.label", "State label above it", false, DebugGroup, spawned, waiting);
+            DebugOptions.SetAvailability("wendigo.colours", "Colour by state", false, DebugGroup, spawned, waiting);
+            DebugOptions.SetAvailability("wendigo.freeze", "Freeze it (host only)", false, DebugGroup, spawned, waiting, ignoreMaster: true);
+            // Freeze always starts off: it used to be remembered between runs, so once ticked it stayed on for good
+            // (the Wendigo stood still from the moment it spawned, first encounter and all)
+            DebugOptions.Set("wendigo.freeze", "Freeze it (host only)", false, DebugGroup);
         }
 
-        public override void OnStopClient() => DebugOptions.RemoveInfo(this);
+        public override void OnStartClient()
+        {
+            if (!Active.Contains(this)) Active.Add(this);
+            DebugOptions.AddInfo(this, "Wendigo", () => $"State: {StateLabel(state)}");
+            DebugOptions.AddInfo(this, "Wendigo", TargetText);
+        }
+
+        public override void OnStopClient()
+        {
+            Active.Remove(this);
+            DebugOptions.RemoveInfo(this);
+        }
 
         private string TargetText()
         {
@@ -1181,20 +1211,15 @@ namespace DonkaPhiPisa.Monsters
         private void OnGUI()
         {
             if (PauseMenu.IsOpen) return;
-            if (showDebug && DebugOptions.Get("wendigo.label", "State label above it", true, "Wendigo")) DrawLabel();
-            if (showCompass && DebugOptions.Get("wendigo.compass", "Compass HUD", true, "Wendigo")) DrawCompass();
+            if (ShowLabel) DrawLabel();
+            if (ShowCompass) DrawCompass();
         }
 
         /// <summary>The same info as the Scene view label, floating over it in the Game view.</summary>
         private void DrawLabel()
         {
-            Camera cam = Camera.main;
-            if (cam == null || string.IsNullOrEmpty(debugInfo)) return;
-            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.6f);
-            if (screen.z <= 0f) return; // behind you
-            float s = HudTheme.Scale;
-            var r = new Rect(screen.x - 160f * s, Screen.height - screen.y - 90f * s, 320f * s, 90f * s);
-            HudTheme.Text(r, debugInfo, HudTheme.Body(17f, TextAnchor.LowerCenter), StateColor(state));
+            string text = "Wendigo: " + StateLabel(state) + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo);
+            DebugWaypoint.Draw(transform.position + Vector3.up * 2.6f, text, StateColor(state)); // pinned to the edge when off screen
         }
 
         private void DrawCompass()

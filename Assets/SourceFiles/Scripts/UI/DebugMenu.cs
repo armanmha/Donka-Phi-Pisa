@@ -24,6 +24,18 @@ namespace DonkaPhiPisa.UI
         {
             public string key, label, group;
             public bool on;
+            /// <summary>Null = always usable. Otherwise the checkbox is greyed out while this returns false
+            /// (e.g. the monster it's about hasn't spawned yet), with <see cref="waitingNote"/> next to it.</summary>
+            public Func<bool> available;
+            public string waitingNote;
+            public bool Available
+            {
+                get
+                {
+                    if (available == null) return true;
+                    try { return available(); } catch { return false; }
+                }
+            }
         }
 
         public class Info
@@ -70,6 +82,20 @@ namespace DonkaPhiPisa.UI
         {
             o.on = on;
             PlayerPrefs.SetInt(Prefix + o.key, on ? 1 : 0);
+        }
+
+        /// <summary>
+        /// Greys an option's checkbox out while <paramref name="available"/> is false (the thing it shows doesn't exist yet),
+        /// showing <paramref name="note"/> next to it, e.g. "spawns after the van leaves". Registers the option if needed.
+        /// </summary>
+        public static void SetAvailability(string key, string label, bool defaultOn, string group, Func<bool> available, string note,
+            bool ignoreMaster = false)
+        {
+            if (!Allowed) return;
+            Get(key, label, defaultOn, group, ignoreMaster);
+            Option o = ByKey[key];
+            o.available = available;
+            o.waitingNote = note;
         }
 
         /// <summary>Turns an option on or off by key (registering it first if nothing has asked for it yet).</summary>
@@ -125,6 +151,16 @@ namespace DonkaPhiPisa.UI
         {
             bool inGame = NetworkClient.localPlayer != null;
             if (IsOpen && (!inGame || PauseMenu.IsOpen)) { Close(); return; } // left the game, or Esc menu took over
+
+            if (IsOpen)
+            {
+                // other scripts (the van wake-up, the player's own input on focus) can lock the cursor again while the
+                // menu's up, which left the checkboxes unclickable: keep it free and the character still
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                if (_inputs != null) { _inputs.cursorLocked = false; _inputs.cursorInputForLook = false; _inputs.look = Vector2.zero; }
+                if (!Keybinds.Blocked) { Keybinds.Blocked = true; _blockedKeys = true; }
+            }
 
             if (!inGame || PauseMenu.IsOpen || Networking.TextChat.IsTyping) return;
             if (TogglePressed())
@@ -289,12 +325,53 @@ namespace DonkaPhiPisa.UI
                 foreach (DebugOptions.Option o in options)
                 {
                     if (o.group != g) continue;
-                    bool on = GUI.Toggle(new Rect(0f, cy, content.width, row), o.on, "  " + o.label, _toggle);
-                    if (on != o.on) DebugOptions.Set(o, on);
+                    bool usable = o.Available;
+                    bool wasEnabled = GUI.enabled;
+                    GUI.enabled = usable;
+                    string text = "  " + o.label + (usable || string.IsNullOrEmpty(o.waitingNote) ? "" : "  (" + o.waitingNote + ")");
+                    bool on = GUI.Toggle(new Rect(0f, cy, content.width, row), o.on, text, _toggle);
+                    GUI.enabled = wasEnabled;
+                    if (usable && on != o.on) DebugOptions.Set(o, on);
                     cy += row;
                 }
             }
             GUI.EndScrollView();
+        }
+    }
+
+    /// <summary>
+    /// A debug waypoint: text over a world position, through walls, with the distance. Pinned to the screen edge when
+    /// it's off screen or behind you, so you can always find it. Used by the frat brothers' and the Wendigo's labels.
+    /// </summary>
+    public static class DebugWaypoint
+    {
+        private static GUIStyle _style;
+
+        public static void Draw(Vector3 world, string text, Color color)
+        {
+            if (PauseMenu.IsOpen || MapHUD.IsOpen) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            Vector3 screen = cam.WorldToScreenPoint(world);
+            float distance = Vector3.Distance(cam.transform.position, world);
+            bool behind = screen.z < 0f;
+            if (behind) { screen.x = Screen.width - screen.x; screen.y = Screen.height - screen.y; }
+
+            const float margin = 50f;
+            bool offScreen = behind || screen.x < margin || screen.x > Screen.width - margin ||
+                             screen.y < margin || screen.y > Screen.height - margin;
+            if (behind) screen.y = margin; // things behind you show along the bottom edge
+            float x = Mathf.Clamp(screen.x, margin, Screen.width - margin);
+            float y = Mathf.Clamp(Screen.height - screen.y, margin, Screen.height - margin);
+
+            _style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontSize = 12, fontStyle = FontStyle.Bold };
+            string label = (offScreen ? "" : "\u25BC\n") + text + "\n" + Mathf.RoundToInt(distance) + " m";
+            var rect = new Rect(x - 150f, y - 90f, 300f, 90f);
+            _style.normal.textColor = Color.black;
+            GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, _style);
+            _style.normal.textColor = offScreen ? new Color(color.r, color.g, color.b, 0.8f) : color;
+            GUI.Label(rect, label, _style);
         }
     }
 }

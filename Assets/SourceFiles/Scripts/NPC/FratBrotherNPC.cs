@@ -870,27 +870,33 @@ namespace DonkaPhiPisa.NPC
             StartJumpScare();
         }
 
-        private GUIStyle _debugStyle;
+        /// <summary>Every frat brother in this game right now (server and clients).</summary>
+        public static readonly List<FratBrotherNPC> Active = new List<FratBrotherNPC>();
 
-        /// <summary>The state label over each brother: off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
-        private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get("fratbros.labels", "Show frat bros", false, "Frat Brothers");
+        private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        private void OnDisable() => Active.Remove(this);
 
-        /// <summary>Puts the checkbox in the debug menu from the start.</summary>
+        private const string LabelsKey = "fratbros.labels", LabelsText = "Show frat bros", DebugGroup = "Frat Brothers";
+
+        /// <summary>A waypoint over every brother (state, what he's doing, distance), pinned to the screen edge when he's
+        /// off screen. Off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
+        private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get(LabelsKey, LabelsText, false, DebugGroup);
+
+        /// <summary>Puts the checkbox in the debug menu from the start, greyed out until a brother has spawned
+        /// (on the forest maps they come out 25-40 s in: Frat Brother Spawning > First Delay).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void RegisterDebugOption() => _ = ShowLabels;
+        private static void RegisterDebugOption()
+        {
+            Active.Clear();
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(LabelsKey, LabelsText, false, DebugGroup,
+                () => Active.Count > 0, "none spawned yet");
+        }
 
         private void OnGUI()
         {
-            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!showDebug || !Debug.isDebugBuild || !ShowLabels) return;
-            Camera cam = Camera.main;
-            if (cam == null) return;
-            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.3f);
-            if (screen.z < 0f) return;
-            _debugStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
-            _debugStyle.normal.textColor = Color.yellow;
-            string text = (testMode ? "[TEST] " : "") + state + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo);
-            GUI.Label(new Rect(screen.x - 150f, Screen.height - screen.y - 30f, 300f, 60f), text, _debugStyle);
+            string text = "Frat Bro: " + (testMode ? "[TEST] " : "") + state + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo);
+            DonkaPhiPisa.UI.DebugWaypoint.Draw(transform.position + Vector3.up * 2.3f, text, Color.yellow);
         }
 
         private void OnDrawGizmosSelected()
