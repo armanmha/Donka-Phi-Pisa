@@ -175,7 +175,7 @@ namespace DonkaPhiPisa.Props
                 for (int i = 0; i < 3; i++)
                 {
                     bool last = i == 2;
-                    PlayAt(() => MakeHorn(last ? 1.1f : 0.35f), HornPoint(), 1f, 120f, last ? "HornLong" : "Horn");
+                    PlayAt(() => Horn(last), HornPoint(), 1f, 120f, last ? "HornLong" : "Horn");
                     yield return new WaitForSeconds(last ? 1.3f : 0.55f);
                 }
             }
@@ -894,6 +894,13 @@ namespace DonkaPhiPisa.Props
             src.volume = volume;
             src.Play();
             Destroy(go, clip.length + 0.1f);
+        }
+
+        /// <summary>The recorded honk (Resources/Sounds/Van/VanHorn, VanHornLong for the last one), or a made-up one.</summary>
+        private static AudioClip Horn(bool longOne)
+        {
+            AudioClip recorded = DonkaPhiPisa.Sound.SoundBank.Get(longOne ? "Van/VanHornLong" : "Van/VanHorn");
+            return recorded != null ? recorded : MakeHorn(longOne ? 1.1f : 0.35f);
         }
 
         /// <summary>A car horn: two flat, buzzy tones a third apart.</summary>

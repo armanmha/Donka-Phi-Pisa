@@ -15,6 +15,7 @@ namespace DonkaPhiPisa.UI
     /// Debug switches and readouts any script can add to the debug menu (` key).
     ///   Checkbox:  if (DebugOptions.Get("wendigo.compass", "Compass", group: "Wendigo")) { ...draw it... }
     ///   Readout:   DebugOptions.AddInfo(this, "Wendigo", () => $"State: {state}");   (RemoveInfo(this) in OnDestroy)
+    ///   Buttons:   DebugOptions.AddButtons(this, "Voice Mimic", () => list of (label, action));  (a row each, rebuilt every frame)
     /// The first Get() adds the checkbox. Get() returns false when "Show debug info" is off (unless ignoreMaster),
     /// when the box is unticked, or in a real (non-development) build. Checkboxes are remembered between runs.
     /// </summary>
@@ -33,10 +34,18 @@ namespace DonkaPhiPisa.UI
             public Func<string> text;
         }
 
+        public class Buttons
+        {
+            public object owner;
+            public string group;
+            public Func<List<(string label, Action click)>> list;
+        }
+
         private const string Prefix = "debug.";
         private static readonly List<Option> Options = new List<Option>();
         private static readonly Dictionary<string, Option> ByKey = new Dictionary<string, Option>();
         private static readonly List<Info> Infos = new List<Info>();
+        private static readonly List<Buttons> ButtonLists = new List<Buttons>();
         private static bool? _showAll;
 
         /// <summary>Only in the editor and development builds, so players can't turn this on in the real game.</summary>
@@ -51,6 +60,7 @@ namespace DonkaPhiPisa.UI
 
         public static IReadOnlyList<Option> AllOptions => Options;
         public static IReadOnlyList<Info> AllInfo => Infos;
+        public static IReadOnlyList<Buttons> AllButtons => ButtonLists;
 
         /// <summary>Is this debug option on right now? Registers it (label, group, default) the first time.</summary>
         /// <param name="ignoreMaster">For switches that change behaviour (e.g. freeze) rather than show something.</param>
@@ -87,10 +97,28 @@ namespace DonkaPhiPisa.UI
             Infos.Add(new Info { owner = owner, group = group, text = text });
         }
 
-        public static void RemoveInfo(object owner) => Infos.RemoveAll(i => i.owner == owner);
+        /// <summary>
+        /// Adds a list of buttons to the debug menu under group, one row each. The list is asked for every frame, so it
+        /// can change (e.g. one button per saved voice line). Call RemoveInfo(owner) when the owner goes away.
+        /// </summary>
+        public static void AddButtons(object owner, string group, Func<List<(string label, Action click)>> list)
+        {
+            if (!Allowed) return;
+            ButtonLists.Add(new Buttons { owner = owner, group = group, list = list });
+        }
+
+        public static void RemoveInfo(object owner)
+        {
+            Infos.RemoveAll(i => i.owner == owner);
+            ButtonLists.RemoveAll(b => b.owner == owner);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOnPlay() => Infos.Clear(); // play mode without domain reload keeps statics
+        private static void ResetOnPlay() // play mode without domain reload keeps statics
+        {
+            Infos.Clear();
+            ButtonLists.Clear();
+        }
     }
 
     /// <summary>
@@ -209,6 +237,8 @@ namespace DonkaPhiPisa.UI
             return n;
         }
 
+        private readonly List<(string group, string label, Action click)> _buttonRows = new List<(string, string, Action)>();
+
         private void OnGUI()
         {
             if (!IsOpen) return;
@@ -221,23 +251,37 @@ namespace DonkaPhiPisa.UI
 
             IReadOnlyList<DebugOptions.Option> options = DebugOptions.AllOptions;
             IReadOnlyList<DebugOptions.Info> infos = DebugOptions.AllInfo;
+            // this frame's buttons (each list is built once per frame, for measuring and drawing)
+            _buttonRows.Clear();
+            foreach (DebugOptions.Buttons b in DebugOptions.AllButtons)
+            {
+                List<(string, Action)> list = null;
+                try { list = b.list(); } catch { }
+                if (list == null) continue;
+                foreach ((string label, Action click) in list) _buttonRows.Add((b.group, label, click));
+            }
 
             // sections: every group that has a checkbox or a readout, in the order they appeared
             _groups.Clear();
             foreach (DebugOptions.Option o in options) if (!_groups.Contains(o.group)) _groups.Add(o.group);
             foreach (DebugOptions.Info i in infos) if (!_groups.Contains(i.group)) _groups.Add(i.group);
+            foreach ((string group, string, Action) b in _buttonRows) if (!_groups.Contains(b.group)) _groups.Add(b.group);
 
-            float row = 30f * s, heading = 40f * s, pad = 18f * s, width = 440f * s;
+            // rows never shrink below what a checkbox needs (on a small window they used to overlap the next line)
+            float row = Mathf.Max(30f * s, 24f), heading = Mathf.Max(42f * s, 30f), pad = 18f * s;
+            float width = Mathf.Min(Mathf.Max(540f * s, 420f), Screen.width - 60f * s);
             float contentHeight = 0f;
             foreach (string g in _groups)
             {
                 contentHeight += heading;
                 foreach (DebugOptions.Info i in infos) if (i.group == g) contentHeight += row;
                 foreach (DebugOptions.Option o in options) if (o.group == g) contentHeight += row;
+                foreach ((string group, string, Action) b in _buttonRows) if (b.group == g) contentHeight += row;
             }
             if (_groups.Count == 0) contentHeight = row;
 
             float top = 50f * s + 3f * row + 10f * s + row + 12f * s; // title, game info, master switch, divider
+            contentHeight += 6f * s * _groups.Count;                   // a little air under each section
             float height = Mathf.Min(pad * 2f + top + contentHeight, Screen.height - 60f * s);
             var panel = new Rect(30f * s, 30f * s, width, height);
             HudTheme.Panel(panel);
@@ -278,6 +322,7 @@ namespace DonkaPhiPisa.UI
             {
                 HudTheme.Text(new Rect(0f, cy, content.width, heading), g, HudTheme.Heading(24f, TextAnchor.LowerLeft), HudTheme.Yellow);
                 cy += heading;
+                HudTheme.Fill(new Rect(0f, cy - 2f * s, content.width, Mathf.Max(1f, 1f * s)), new Color(1f, 0.85f, 0.4f, 0.25f)); // under the heading
                 foreach (DebugOptions.Info i in infos)
                 {
                     if (i.group != g) continue;
@@ -293,6 +338,27 @@ namespace DonkaPhiPisa.UI
                     if (on != o.on) DebugOptions.Set(o, on);
                     cy += row;
                 }
+                foreach ((string group, string label, Action click) b in _buttonRows)
+                {
+                    if (b.group != g) continue;
+                    if (b.click == null)
+                        HudTheme.Text(new Rect(10f * s, cy, content.width, row), b.label, HudTheme.Body(18f, TextAnchor.MiddleLeft), dim);
+                    else
+                    {
+                        // a flat dark bar that lights up under the mouse
+                        var r = new Rect(10f * s, cy + 2f, content.width - 10f * s, row - 4f);
+                        bool hover = r.Contains(Event.current.mousePosition);
+                        HudTheme.Fill(r, hover ? new Color(1f, 0.85f, 0.4f, 0.28f) : new Color(0f, 0f, 0f, 0.3f));
+                        HudTheme.Text(new Rect(r.x + 8f * s, r.y, r.width - 8f * s, r.height), b.label,
+                            HudTheme.Body(17f, TextAnchor.MiddleLeft), hover ? HudTheme.Yellow : HudTheme.White);
+                        if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+                        {
+                            try { b.click(); } catch (Exception e) { Debug.LogException(e); }
+                        }
+                    }
+                    cy += row;
+                }
+                cy += 6f * s;
             }
             GUI.EndScrollView();
         }
