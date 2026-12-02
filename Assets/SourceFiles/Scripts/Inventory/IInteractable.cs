@@ -25,4 +25,17 @@ namespace DonkaPhiPisa.Inventory
     {
         void LocalInteract(PlayerInteractor player);
     }
+
+    /// <summary>
+    /// Something with more to say than its E prompt: while you look at it, a small card next to the crosshair shows
+    /// <paramref name="title"/> and a few lines (InventoryHUD). The van shop's goods use it to say what they do.
+    /// </summary>
+    public interface IHasDetails
+    {
+        /// <summary>Fills in the card; false = no card right now.</summary>
+        bool GetDetails(PlayerInteractor player, out string title, out (string text, DetailKind kind)[] lines);
+    }
+
+    /// <summary>How a line on a details card is coloured.</summary>
+    public enum DetailKind { Normal, Hint, Price, Warning }
 }

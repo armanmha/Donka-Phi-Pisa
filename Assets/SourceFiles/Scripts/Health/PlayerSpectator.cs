@@ -94,6 +94,8 @@ namespace DonkaPhiPisa.Health
 
             if (_camera == null || _follow == null || _ownEyes == null)
                 Debug.LogWarning("[Spectator] Couldn't find the player's follow camera, so spectating is off.");
+
+            _hud = SpectatorHud.Create(); // the menus' style; null = draw the old board in OnGUI
         }
 
         private void OnDestroy()
@@ -101,6 +103,22 @@ namespace DonkaPhiPisa.Health
             if (_pivot != null) Destroy(_pivot.gameObject);
             if (_target != null) PlayerAmbientLightSpectating(false);
             Darken();
+            if (_hud != null) Destroy(_hud.gameObject);
+        }
+
+        private SpectatorHud _hud;
+
+        /// <summary>Every frame: fills in and shows the spectating overlay (hidden when not spectating or paused).</summary>
+        private void UpdateHud()
+        {
+            if (_hud == null) return;
+            bool show = IsSpectating && !PauseMenu.IsOpen;
+            _hud.Show(show);
+            if (!show) return;
+            RevivePaddle paddle = MyPaddle();
+            string paddleLine = PaddleStatus(paddle) ?? PaddleItemStatus();
+            _hud.Set(_health.rejoinedSpectator, NameOf(_target), paddle != null && paddle.carrier == _target.netIdentity,
+                paddleLine, Carried(paddle, paddleLine), Keybinds.KeyName(GameAction.Chat));
         }
 
         /// <summary>
@@ -146,6 +164,7 @@ namespace DonkaPhiPisa.Health
 
         private void LateUpdate()
         {
+            UpdateHud();
             if (!IsSpectating) return;
 
             Transform eyes = EyesOf(_target);
@@ -283,6 +302,7 @@ namespace DonkaPhiPisa.Health
         /// <summary>While spectating: who you're watching at the top, and a board at the bottom with your paddle and the controls.</summary>
         private void OnGUI()
         {
+            if (_hud != null) return; // the menus'-style overlay (SpectatorHud) is showing it instead
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!IsSpectating) return;
             float s = HudTheme.Scale;
