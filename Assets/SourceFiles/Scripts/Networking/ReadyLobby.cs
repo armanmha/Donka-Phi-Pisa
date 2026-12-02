@@ -15,14 +15,16 @@ namespace DonkaPhiPisa.Networking
         public bool open;       // still in the lobby (false = the game is starting)
         public int[] ready;     // connection ids of the players who are ready
         public string map;      // the map the game starts on, e.g. "FratHouse_Tutorial"
+        public float startsIn;  // seconds until the game starts (everyone's ready), or -1
     }
 
     /// <summary>
     /// The ready-up lobby (issue #288). Hosting from the title screen (Host Online or Host on Wi-Fi, any game mode) no
     /// longer drops everyone straight into the map: the host stays on the title screen in a lobby that friends can
     /// find and join (online lobbies and Wi-Fi both list it the whole time). Everyone can talk (voice chat works in the
-    /// lobby), sees who's in and who's ready, and presses Ready; the host presses Start Game once everyone is. Then
-    /// everyone goes to the map together.
+    /// lobby), sees who's in and who's ready, and readies up, host included. Once everyone is ready a
+    /// <see cref="CountdownSeconds"/>-second countdown starts (like Fortnite); anyone un-readying (or someone new
+    /// joining) stops it. At zero everyone goes to the map together.
     ///
     /// How: when hosting from the title screen, <see cref="PrepareHost"/> points the NetworkManager's online scene at
     /// the title screen itself (so Mirror doesn't change scene) and turns off the automatic player. Each connection
@@ -38,6 +40,9 @@ namespace DonkaPhiPisa.Networking
         /// <summary>Network id of the lobby stand-in "prefab" (made in code on every computer).</summary>
         private const uint MemberAssetId = 0x10BB1E5;
 
+        /// <summary>Seconds from everyone being ready to the game starting.</summary>
+        public const float CountdownSeconds = 5f;
+
         private static ReadyLobby _instance;
 
         // server
@@ -47,11 +52,13 @@ namespace DonkaPhiPisa.Networking
         private readonly HashSet<int> _ready = new HashSet<int>();
         private float _nextBroadcast;
         private bool _serverHooked;
+        private float _startAt = -1f; // server: Time.unscaledTime the countdown ends, or -1
 
         // client
         private bool _clientHooked, _clientOpen, _iAmReady;
         private readonly HashSet<int> _clientReady = new HashSet<int>();
         private string _clientMap;
+        private float _clientStartAt = -1f;
 
         /// <summary>Set by the title screen's Lobby screen while it shows the lobby (so the plain board isn't drawn too).</summary>
         public static bool ScreenShowing { get; set; }
@@ -74,9 +81,20 @@ namespace DonkaPhiPisa.Networking
         /// <summary>Whether this (local) player has said they're ready.</summary>
         public static bool LocalReady => _instance != null && _instance._iAmReady;
 
-        /// <summary>Whether the player on this connection is ready (the host always counts as ready).</summary>
+        /// <summary>Whether the player on this connection is ready.</summary>
         public static bool IsReady(RosterEntry e) =>
-            e.isHost || _instance != null && (IsHost ? _instance._ready.Contains(e.connectionId) : _instance._clientReady.Contains(e.connectionId));
+            _instance != null && (IsHost ? _instance._ready.Contains(e.connectionId) : _instance._clientReady.Contains(e.connectionId));
+
+        /// <summary>Seconds left until the game starts (everyone's ready), or -1 while still waiting.</summary>
+        public static float SecondsToStart
+        {
+            get
+            {
+                if (_instance == null || !InLobby) return -1f;
+                float at = IsHost ? _instance._startAt : _instance._clientStartAt;
+                return at < 0f ? -1f : Mathf.Max(0f, at - Time.unscaledTime);
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -135,41 +153,46 @@ namespace DonkaPhiPisa.Networking
             return true;
         }
 
-        /// <summary>Server: everyone (but the host) is ready, so Start Game can be pressed. True when you're alone too.</summary>
+        /// <summary>Server: everyone in the lobby (host included) is ready.</summary>
         public static bool EveryoneReady
         {
             get
             {
                 if (_instance == null) return false;
+                int players = 0;
                 foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
-                    if (conn != null && !(conn is LocalConnectionToClient) && !_instance._ready.Contains(conn.connectionId)) return false;
-                return true;
+                {
+                    if (conn == null || !conn.isAuthenticated) continue;
+                    players++;
+                    if (!_instance._ready.Contains(conn.connectionId)) return false;
+                }
+                return players > 0;
             }
         }
 
-        /// <summary>Server: how many players (not counting the host) are ready, and how many there are.</summary>
+        /// <summary>How many players are ready, and how many there are (host included).</summary>
         public static (int ready, int total) ReadyCount
         {
             get
             {
                 int ready = 0, total = 0;
                 if (_instance == null) return (0, 0);
-                foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
+                foreach (RosterEntry e in PlayerRoster.Entries)
                 {
-                    if (conn == null || conn is LocalConnectionToClient) continue;
                     total++;
-                    if (_instance._ready.Contains(conn.connectionId)) ready++;
+                    if (IsReady(e)) ready++;
                 }
                 return (ready, total);
             }
         }
 
-        /// <summary>Server: everyone to the map. Removes the lobby stand-ins, puts the NetworkManager back and changes scene.</summary>
-        public static void StartGame()
+        /// <summary>Server: everyone to the map (the countdown ran out). Removes the lobby stand-ins, puts the NetworkManager back and changes scene.</summary>
+        private static void StartGame()
         {
             if (!_serverOpen || _preparedManager == null || _instance == null) return;
             NetworkManager manager = _preparedManager;
             _serverOpen = false;
+            _instance._startAt = -1f;
             Starting = true;
             _instance.Broadcast(); // "starting": everyone fades out
 
@@ -211,9 +234,10 @@ namespace DonkaPhiPisa.Networking
                 if (_serverOpen || _prepared) { Restore(_preparedManager); _serverOpen = false; }
                 _serverHooked = false;
                 _ready.Clear();
+                _startAt = -1f;
                 return;
             }
-            if (_prepared && !_serverOpen) { _serverOpen = true; _ready.Clear(); _nextBroadcast = 0f; }
+            if (_prepared && !_serverOpen) { _serverOpen = true; _ready.Clear(); _startAt = -1f; _nextBroadcast = 0f; }
             if (!_serverHooked)
             {
                 NetworkServer.ReplaceHandler<LobbyReadyMessage>(OnReadyMessage);
@@ -231,6 +255,13 @@ namespace DonkaPhiPisa.Networking
 
             // forget anyone who left; send the state now and then (and straight away on changes)
             _ready.RemoveWhere(id => !NetworkServer.connections.ContainsKey(id));
+
+            // everyone ready: count down (anyone un-readying, or someone new joining, stops it)
+            bool all = EveryoneReady;
+            if (all && _startAt < 0f) { _startAt = Time.unscaledTime + CountdownSeconds; Broadcast(); }
+            else if (!all && _startAt >= 0f) { _startAt = -1f; Broadcast(); }
+            if (_startAt >= 0f && Time.unscaledTime >= _startAt) { StartGame(); return; }
+
             if (Time.unscaledTime >= _nextBroadcast) Broadcast();
         }
 
@@ -246,7 +277,11 @@ namespace DonkaPhiPisa.Networking
             _nextBroadcast = Time.unscaledTime + 1f;
             var ids = new int[_ready.Count];
             _ready.CopyTo(ids);
-            var msg = new LobbyStateMessage { open = _serverOpen, ready = ids, map = System.IO.Path.GetFileNameWithoutExtension(_targetScene ?? "") };
+            var msg = new LobbyStateMessage
+            {
+                open = _serverOpen, ready = ids, map = System.IO.Path.GetFileNameWithoutExtension(_targetScene ?? ""),
+                startsIn = _startAt < 0f ? -1f : Mathf.Max(0f, _startAt - Time.unscaledTime),
+            };
             foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
                 if (conn != null && conn.isAuthenticated) conn.Send(msg);
         }
@@ -272,6 +307,7 @@ namespace DonkaPhiPisa.Networking
             {
                 _clientHooked = false;
                 _clientOpen = _iAmReady = false;
+                _clientStartAt = -1f;
                 _clientReady.Clear();
                 return;
             }
@@ -289,6 +325,7 @@ namespace DonkaPhiPisa.Networking
             bool wasOpen = _clientOpen;
             _clientOpen = msg.open;
             _clientMap = msg.map;
+            _clientStartAt = msg.startsIn < 0f ? -1f : Time.unscaledTime + msg.startsIn;
             _clientReady.Clear();
             if (msg.ready != null) foreach (int id in msg.ready) _clientReady.Add(id);
             if (wasOpen && !msg.open)
@@ -353,24 +390,20 @@ namespace DonkaPhiPisa.Networking
             {
                 bool ready = IsReady(e);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(e.name + (Speaking(e) ? "  (talking)" : ""), row);
+                GUILayout.Label(e.name + (e.isHost ? " (host)" : "") + (Speaking(e) ? "  (talking)" : ""), row);
                 GUILayout.FlexibleSpace();
                 Color old = GUI.contentColor;
                 GUI.contentColor = ready ? MenuTheme.Moss : MenuTheme.Rust;
-                GUILayout.Label(e.isHost ? "HOST" : ready ? "READY" : "NOT READY", row);
+                GUILayout.Label(ready ? "READY" : "NOT READY", row);
                 GUI.contentColor = old;
                 GUILayout.EndHorizontal();
             }
             GUILayout.Space(12);
 
             GUIStyle button = MenuTheme.Button(20);
-            if (host)
-            {
-                GUI.enabled = EveryoneReady;
-                if (GUILayout.Button(EveryoneReady ? "Start Game" : "Waiting for players to ready up", button)) StartGame();
-                GUI.enabled = true;
-            }
-            else if (GUILayout.Button(LocalReady ? "Not Ready" : "Ready", button)) SetReady(!LocalReady);
+            float left = SecondsToStart;
+            if (left >= 0f) GUILayout.Label($"Starting in {Mathf.CeilToInt(left)}...", MenuTheme.Title(30));
+            if (GUILayout.Button(LocalReady ? "Not Ready" : "Ready Up", button)) SetReady(!LocalReady);
             if (GUILayout.Button(host ? "Close Lobby" : "Leave Lobby", button)) Leave();
 
             GUILayout.EndVertical();

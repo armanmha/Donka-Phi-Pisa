@@ -10,9 +10,10 @@ namespace DonkaPhiPisa.TitleScreen
 {
     /// <summary>
     /// The ready-up lobby (ReadyLobby, issue #288) as one of the title menu's own screens, in its style: the players
-    /// down the list (a speaker lights up next to whoever's talking, READY / NOT READY beside them), then Ready (or,
-    /// for the host, Start Game once everyone's ready) and Leave Lobby where Back usually sits. How friends can join
-    /// (the lobby name or address) is on the status line.
+    /// down the list (a speaker lights up next to whoever's talking, READY / NOT READY beside them), Ready Up
+    /// and Leave Lobby where Back usually sits. Once everyone (host included) is ready, a 5-second countdown runs
+    /// at the top and the game starts by itself. How friends can join (the lobby name or address) is on the status line.
+    /// It also makes the Your Name screen that hosting and joining go through first.
     ///
     /// Built when the title screen loads, from pieces of the Browse Lobbies screen (its row, text and Back button), so
     /// it looks like the rest of the menu with no extra setup in the scene. Opens itself when a lobby starts and goes
@@ -22,6 +23,7 @@ namespace DonkaPhiPisa.TitleScreen
     {
         // the menu's layout (pixels on the 1920x1080 canvas, from the top-left; see TitleMenuBuilder)
         private const float ListX = 164f, InfoY = 462f, FirstRowY = 534f, RowSpacing = 62f, ActionY = 830f, BackY = 955f;
+        private const float NameScreenY = 534f, ContinueY = 619f; // the Your Name screen: the box, then Continue
         private const float StateX = 640f, SpeakerX = 590f, SpeakerSize = 34f;
         private static readonly Color Bone = new Color(0.93f, 0.89f, 0.78f, 1f);
         private static readonly Color BoneDim = new Color(0.93f, 0.89f, 0.78f, 0.65f);
@@ -35,7 +37,11 @@ namespace DonkaPhiPisa.TitleScreen
         private TMP_Text _actionLabel, _leaveLabel;
         private TMP_FontAsset _nameFont, _plainFont;
         private readonly List<(TMP_Text name, TMP_Text state, RawImage speaker)> _rows = new List<(TMP_Text, TMP_Text, RawImage)>();
-        private bool _open;
+        private bool _open, _blockingKeys;
+        private int _lastTick = -1;
+        private TMP_InputField _nameField;
+        private GameObject _nameScreen;
+        private System.Action _afterName;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Hook()
@@ -48,7 +54,7 @@ namespace DonkaPhiPisa.TitleScreen
         /// <summary>On the title screen: puts the Lobby screen on the main menu (the one with Browse Lobbies).</summary>
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            foreach (TitleMenu menu in FindObjectsByType<TitleMenu>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (TitleMenu menu in FindObjectsByType<TitleMenu>(FindObjectsInactive.Include))
             {
                 if (menu.GetComponent<TitleLobbyScreen>() != null) continue;
                 Transform browse = menu.transform.Find("Screen - Lobbies");
@@ -63,9 +69,17 @@ namespace DonkaPhiPisa.TitleScreen
             TitleLobbyList browse = transform.Find("Screen - Lobbies")?.GetComponent<TitleLobbyList>();
             try { Build(browse); }
             catch (System.Exception e) { Debug.LogException(e); _screen = null; }
+            try { BuildNameScreen(browse); }
+            catch (System.Exception e) { Debug.LogException(e); _nameScreen = null; }
+            TitleMenuActions.AskName = AskName;
         }
 
-        private void OnDestroy() => ReadyLobby.ScreenShowing = false;
+        private void OnDestroy()
+        {
+            ReadyLobby.ScreenShowing = false;
+            if (TitleMenuActions.AskName == (System.Func<System.Action, bool>)AskName) TitleMenuActions.AskName = null;
+            if (_blockingKeys) DonkaPhiPisa.UI.Keybinds.Blocked = false;
+        }
 
         /// <summary>Makes the screen from the Browse Lobbies screen's row, text and Back button.</summary>
         private void Build(TitleLobbyList browse)
@@ -85,20 +99,20 @@ namespace DonkaPhiPisa.TitleScreen
 
             _info = NewText("Info", ListX, InfoY, 1100f, _plainFont, 28f, BoneDim);
 
-            // Ready / Start Game, and Leave Lobby where Back usually sits
-            _action = Clone(browse.rowTemplate.gameObject, "Ready", ListX, ActionY, out _actionLabel);
-            _action.onClick.AddListener(OnAction);
+            // Ready Up, and Leave Lobby where Back usually sits
+            _action = Clone(browse.rowTemplate.gameObject, "Ready Up", ListX, ActionY, out _actionLabel);
+            _action.onClick.AddListener(() => ReadyLobby.SetReady(!ReadyLobby.LocalReady));
             _leave = Clone(browse.backButton.gameObject, "Leave Lobby", ListX, BackY, out _leaveLabel);
             _leave.onClick.AddListener(ReadyLobby.Leave);
-            Link(_action, _leave);
+            LinkAll(new Selectable[] { _action, _leave });
 
             screen.SetActive(false);
         }
 
         /// <summary>A copy of a menu item, with its old click actions dropped, placed by mockup coordinates.</summary>
-        private Button Clone(GameObject template, string text, float x, float y, out TMP_Text label)
+        private Button Clone(GameObject template, string text, float x, float y, out TMP_Text label, Transform parent = null)
         {
-            GameObject go = Instantiate(template, _screen.transform);
+            GameObject go = Instantiate(template, parent != null ? parent : _screen.transform);
             go.name = text;
             go.SetActive(true);
             var rt = (RectTransform)go.transform;
@@ -113,12 +127,12 @@ namespace DonkaPhiPisa.TitleScreen
             return button;
         }
 
-        private TMP_Text NewText(string name, float x, float y, float width, TMP_FontAsset font, float size, Color color)
+        private TMP_Text NewText(string name, float x, float y, float width, TMP_FontAsset font, float size, Color color, Transform parent = null)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.layer = gameObject.layer;
             var rt = (RectTransform)go.transform;
-            rt.SetParent(_screen.transform, false);
+            rt.SetParent(parent != null ? parent : _screen.transform, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 0.5f);
             rt.anchoredPosition = new Vector2(x, -y);
@@ -159,28 +173,156 @@ namespace DonkaPhiPisa.TitleScreen
             return _rows[i];
         }
 
-        private static void Link(Selectable a, Selectable b)
+        /// <summary>Up / down through these in order, wrapping round at both ends.</summary>
+        private static void LinkAll(IList<Selectable> items)
         {
-            foreach ((Selectable from, Selectable to) in new[] { (a, b), (b, a) })
+            for (int i = 0; i < items.Count; i++)
             {
-                Navigation nav = from.navigation;
+                Navigation nav = items[i].navigation;
                 nav.mode = Navigation.Mode.Explicit;
-                nav.selectOnUp = nav.selectOnDown = to;
+                nav.selectOnUp = items[(i - 1 + items.Count) % items.Count];
+                nav.selectOnDown = items[(i + 1) % items.Count];
                 nav.selectOnLeft = nav.selectOnRight = null;
-                from.navigation = nav;
+                items[i].navigation = nav;
             }
         }
 
-        /// <summary>Ready / Not Ready for a player; Start Game for the host (only once everyone's ready).</summary>
-        private void OnAction()
+        // ---------------- your name ----------------
+
+        /// <summary>
+        /// A "Name" row with a text box (a copy of Join by IP's address box) showing your name (PlayerName: what
+        /// everyone sees, and your lobby's name). Null if the title menu has no address box to copy.
+        /// </summary>
+        private TMP_InputField NameBox(Transform parent, float y)
         {
-            if (ReadyLobby.IsHost) { if (ReadyLobby.EveryoneReady) ReadyLobby.StartGame(); }
-            else ReadyLobby.SetReady(!ReadyLobby.LocalReady);
+            TMP_InputField template = GetComponent<TitleMenuActions>()?.ipField;
+            TitleMenuItem templateLook = template != null ? template.GetComponent<TitleMenuItem>() : null;
+            if (templateLook == null || templateLook.label == null) return null;
+
+            // the "IP Address" label row and its box are siblings: copy both, then point the box at its new label
+            GameObject labelRow = Instantiate(templateLook.label.transform.parent.gameObject, parent);
+            labelRow.name = "Name";
+            GameObject box = Instantiate(template.gameObject, parent);
+            box.name = "Name Box";
+            foreach (GameObject go in new[] { labelRow, box })
+            {
+                var rt = (RectTransform)go.transform;
+                rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, -y);
+                go.SetActive(true);
+            }
+            TMP_Text label = labelRow.GetComponentInChildren<TMP_Text>(true);
+            label.text = "Name";
+            var look = box.GetComponent<TitleMenuItem>();
+            look.label = label;
+            Transform arrow = labelRow.transform.Find("Arrow");
+            look.arrow = arrow != null ? arrow.GetComponent<Graphic>() : null;
+
+            var field = box.GetComponent<TMP_InputField>();
+            field.onEndEdit = new TMP_InputField.SubmitEvent();
+            field.onValueChanged = new TMP_InputField.OnChangeEvent();
+            field.onSubmit = new TMP_InputField.SubmitEvent();
+            field.characterLimit = DonkaPhiPisa.Networking.PlayerName.MaxLength;
+            field.text = DonkaPhiPisa.Networking.PlayerName.Value;
+            if (field.placeholder is TMP_Text hint) hint.text = "type your name";
+            Restyle(field);
+            return field;
+        }
+
+        /// <summary>
+        /// Makes the copied address box look like the rest of the menu: no box, the name in the same lettering and size
+        /// as the question above it, and a blinking cursor so it's clearly somewhere to type.
+        /// </summary>
+        private void Restyle(TMP_InputField field)
+        {
+            var rt = (RectTransform)field.transform;
+            rt.sizeDelta = new Vector2(560f, 52f);
+            if (field.targetGraphic != null) field.targetGraphic.color = new Color(0f, 0f, 0f, 0f); // the outline: invisible, still clickable
+            Transform inside = field.transform.Find("Inside");
+            if (inside != null) inside.gameObject.SetActive(false);
+
+            if (field.textComponent != null)
+            {
+                field.textComponent.font = _plainFont; // like the question: "What do the brothers call you?"
+                field.textComponent.fontSize = 28f;
+                field.textComponent.color = Bone;
+            }
+            if (field.placeholder is TMP_Text hint)
+            {
+                hint.font = _plainFont;
+                hint.fontSize = 28f;
+                hint.color = new Color(Bone.r, Bone.g, Bone.b, 0.35f);
+            }
+            field.customCaretColor = true;
+            field.caretColor = Bone;
+            field.caretWidth = 3;
+            field.caretBlinkRate = 1.6f;
+            field.onFocusSelectAll = false; // keep your name; the cursor goes to the end, ready to add to it or delete
+
+        }
+
+        /// <summary>
+        /// The Your Name screen, shown when you host or join (TitleMenuActions.AskName): "What do the brothers call you?",
+        /// a Name box with your saved name, Continue (or Enter) to carry on, Back to change your mind.
+        /// </summary>
+        private void BuildNameScreen(TitleLobbyList browse)
+        {
+            if (browse == null || browse.rowTemplate == null || browse.backButton == null || _nameFont == null) return;
+            var screen = new GameObject("Screen - Your Name (made at runtime)", typeof(RectTransform));
+            screen.layer = gameObject.layer;
+            var rt = (RectTransform)screen.transform;
+            rt.SetParent(transform, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+
+            NewText("Question", ListX, InfoY, 1100f, _plainFont, 28f, BoneDim, screen.transform).text = "What do the brothers call you?";
+            _nameField = NameBox(screen.transform, NameScreenY);
+            Button next = Clone(browse.rowTemplate.gameObject, "Continue", ListX, ContinueY, out _, screen.transform);
+            next.onClick.AddListener(ContinueWithName);
+            Button back = Clone(browse.backButton.gameObject, "Back", ListX, BackY, out _, screen.transform);
+            back.onClick.AddListener(() => { _afterName = null; _menu.Back(); });
+            if (_nameField != null)
+            {
+                _nameField.onSubmit.AddListener(_ => ContinueWithName()); // Enter in the box carries on too
+                LinkAll(new Selectable[] { _nameField, next, back });
+            }
+            else LinkAll(new Selectable[] { next, back });
+            _nameScreen = screen;
+            screen.SetActive(false);
+        }
+
+        /// <summary>TitleMenuActions.AskName: shows the Your Name screen; <paramref name="then"/> runs once you Continue.</summary>
+        private bool AskName(System.Action then)
+        {
+            if (_nameScreen == null || _menu == null || _nameField == null) return false;
+            _afterName = then;
+            _nameField.SetTextWithoutNotify(DonkaPhiPisa.Networking.PlayerName.Value);
+            _menu.OpenScreen(_nameScreen);
+            // ready to type straight away: the cursor blinks at the end of your name
+            _nameField.Select();
+            _nameField.ActivateInputField();
+            _nameField.MoveTextEnd(false);
+            return true;
+        }
+
+        /// <summary>Saves the name (cleaned up; an empty one keeps the old name), goes back a screen and hosts / joins.</summary>
+        private void ContinueWithName()
+        {
+            if (_afterName == null) return;
+            DonkaPhiPisa.Networking.PlayerName.Value = _nameField.text; // ignored if it cleans up to nothing
+            System.Action then = _afterName;
+            _afterName = null;
+            _menu.Back(); // off the name screen, back to where you were (Game Mode, Join by IP, Browse Lobbies)
+            then();
         }
 
         /// <summary>Opens the screen when a lobby starts (and keeps it open), fills it in, and goes back to the menu when it ends.</summary>
         private void Update()
         {
+            // typing your name: keys like V (push to talk) and N mustn't do anything else meanwhile
+            bool typing = _nameField != null && _nameField.isFocused;
+            if (typing != _blockingKeys) { _blockingKeys = typing; DonkaPhiPisa.UI.Keybinds.Blocked = typing; }
+
             if (_screen == null || _menu == null) { ReadyLobby.ScreenShowing = false; return; }
             bool inLobby = ReadyLobby.InLobby;
             ReadyLobby.ScreenShowing = inLobby;
@@ -193,7 +335,8 @@ namespace DonkaPhiPisa.TitleScreen
             }
             else if (!inLobby && _open && ReadyLobby.Starting)
             {
-                // Start Game was pressed: stay on this screen (fading out) until the map loads, rather than flashing Main
+                // the countdown ran out: stay on this screen (fading out) until the map loads, rather than flashing Main
+                _info.text = "Here we go...";
                 _actionLabel.text = "Starting...";
                 _actionLabel.alpha = 1f;
                 _action.interactable = _leave.interactable = false;
@@ -212,7 +355,28 @@ namespace DonkaPhiPisa.TitleScreen
         {
             string map = ReadyLobby.Map;
             bool host = ReadyLobby.IsHost;
-            _info.text = (host ? "Your lobby" : "Lobby") + (string.IsNullOrEmpty(map) ? "" : $"  -  starting on {ReadyLobby.Pretty(map)}");
+            float left = ReadyLobby.SecondsToStart;
+            if (left >= 0f)
+            {
+                // everyone's ready: the countdown, on the same line and in the same size (so it never runs into the
+                // player list below), just brighter, ticking each second
+                int n = Mathf.CeilToInt(left);
+                _info.text = $"EVERYONE'S READY!   STARTING IN {n}...";
+                _info.font = _plainFont;
+                _info.fontSize = 28f;
+                _info.color = Bone;
+                if (n != _lastTick) { _lastTick = n; _menu.PlayMove(); }
+            }
+            else
+            {
+                (int r, int t) = ReadyLobby.ReadyCount;
+                _info.text = (host ? "Your lobby" : "Lobby") + (string.IsNullOrEmpty(map) ? "" : $"  -  starting on {ReadyLobby.Pretty(map)}")
+                             + $"   ({r}/{t} ready)";
+                _info.font = _plainFont;
+                _info.fontSize = 28f;
+                _info.color = BoneDim;
+                _lastTick = -1;
+            }
 
             IReadOnlyList<RosterEntry> players = PlayerRoster.Entries;
             for (int i = 0; i < Mathf.Max(players.Count, _rows.Count); i++)
@@ -224,26 +388,15 @@ namespace DonkaPhiPisa.TitleScreen
                 row.speaker.gameObject.SetActive(shown && ReadyLobby.Speaking(players[i]));
                 if (!shown) continue;
                 RosterEntry e = players[i];
-                row.name.text = e.name;
+                row.name.text = e.name + (e.isHost ? "  (host)" : "");
                 bool ready = ReadyLobby.IsReady(e);
-                row.state.text = e.isHost ? "HOST" : ready ? "READY" : "NOT READY";
-                row.state.color = e.isHost ? BoneDim : ready ? Green : Red;
+                row.state.text = ready ? "READY" : "NOT READY";
+                row.state.color = ready ? Green : Red;
             }
 
-            if (host)
-            {
-                (int ready, int total) = ReadyLobby.ReadyCount;
-                bool all = ReadyLobby.EveryoneReady;
-                _actionLabel.text = all ? "Start Game" : $"Start Game   ({ready}/{total} ready)";
-                _actionLabel.alpha = all ? 1f : 0.45f;
-                _leaveLabel.text = "Close Lobby";
-            }
-            else
-            {
-                _actionLabel.text = ReadyLobby.LocalReady ? "Not Ready" : "Ready Up";
-                _actionLabel.alpha = 1f;
-                _leaveLabel.text = "Leave Lobby";
-            }
+            // everyone (host too) readies up; un-readying during the countdown stops it
+            _actionLabel.text = ReadyLobby.LocalReady ? (left >= 0f ? "Not Ready  (stop the countdown)" : "Not Ready") : "Ready Up";
+            _leaveLabel.text = host ? "Close Lobby" : "Leave Lobby";
         }
     }
 }

@@ -926,7 +926,7 @@ namespace DonkaPhiPisa.Voice
             {
                 Camera cam = Camera.main;
                 if (cam == null) return;
-                Vector3 head = transform.position + Vector3.up * 2.15f;
+                Vector3 head = HeadTop();
                 Vector3 p = cam.WorldToScreenPoint(head);
                 if (p.z <= 0.1f) return; // behind you
                 float distance = Vector3.Distance(cam.transform.position, head);
@@ -947,6 +947,31 @@ namespace DonkaPhiPisa.Voice
             GUI.color = tint;
             GUI.DrawTexture(r, icon);
             GUI.color = old;
+        }
+
+        private Transform _headBone;
+        private float _nextHeadSearch;
+
+        /// <summary>
+        /// Just above this player's head: their model's head bone (it follows crouching, emotes and every model's
+        /// height), else a fixed height over their feet.
+        /// </summary>
+        private Vector3 HeadTop()
+        {
+            if ((_headBone == null || !_headBone.gameObject.activeInHierarchy) && Time.unscaledTime >= _nextHeadSearch)
+            {
+                _nextHeadSearch = Time.unscaledTime + 1f; // models can switch; look again now and then, not every frame
+                _headBone = null;
+                foreach (Animator animator in GetComponentsInChildren<Animator>())
+                {
+                    if (animator.isHuman && animator.avatar != null) _headBone = animator.GetBoneTransform(HumanBodyBones.Head);
+                    if (_headBone != null) break;
+                }
+                if (_headBone == null)
+                    foreach (Transform t in GetComponentsInChildren<Transform>())
+                        if (t.name.EndsWith("Head") && t.gameObject.activeInHierarchy) { _headBone = t; break; } // e.g. "mixamorig:Head"
+            }
+            return _headBone != null ? _headBone.position + Vector3.up * 0.35f : transform.position + Vector3.up * 2.05f;
         }
 
         /// <summary>A white speaker with two sound waves, drawn once (smoothed edges), tinted when drawn.</summary>
