@@ -212,22 +212,54 @@ namespace DonkaPhiPisa.Levels
             if (_showing) Run();
         }
 
-        /// <summary>The title menu's Credits page: opening it rolls the credits (Space skips back to the page).</summary>
+        /// <summary>
+        /// The title menu's Credits page: opening it rolls the credits, every time, straight away. When they finish (or
+        /// Space / Enter skips them) the menu goes back to Main, so the page itself is never left sitting there. Leaving
+        /// the page (Escape) stops them.
+        /// </summary>
         private void WatchTitleCreditsPage()
         {
             if (_titleCreditsPage == null)
             {
-                if (Time.frameCount % 30 != 0 || NetworkClient.active) return;
-                var text = GameObject.Find("Credits Text");
-                if (text == null) return;
-                _titleCreditsPage = text;
-                var tmp = text.GetComponent<TMPro.TMP_Text>();
-                if (tmp != null) tmp.text = TitlePageText();
+                // looked for once the title screen loads (before anyone can click Credits), then now and then
+                if (NetworkClient.active || (Time.frameCount % 15 != 0 && SceneManager.GetActiveScene() == _titleSearchedIn)) return;
+                _titleSearchedIn = SceneManager.GetActiveScene();
+                FindTitleCreditsPage();
+                if (_titleCreditsPage == null) return;
+                _titlePageWasOpen = false;
             }
             bool open = _titleCreditsPage.activeInHierarchy;
-            if (open && !_titlePageWasOpen && !_showing) PlayCredits();
+            if (open && !_titlePageWasOpen && !_showing)
+            {
+                PlayCredits();
+                _fromTitlePage = true;
+            }
+            else if (!open && _titlePageWasOpen && _showing && _fromTitlePage) Finish(); // they left the page
             _titlePageWasOpen = open;
         }
+
+        /// <summary>
+        /// Finds the title menu's "Screen - Credits" page (switched off or not) and hides the old placeholder text on it,
+        /// if an older build of the menu still has some: the rolling credits replace it.
+        /// </summary>
+        private void FindTitleCreditsPage()
+        {
+            foreach (DonkaPhiPisa.TitleScreen.TitleMenu menu in
+                     FindObjectsByType<DonkaPhiPisa.TitleScreen.TitleMenu>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (Transform t in menu.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "Screen - Credits")
+                    {
+                        _titleMenu = menu;
+                        _titleCreditsPage = t.gameObject;
+                        foreach (Transform text in t.GetComponentsInChildren<Transform>(true))
+                            if (text.name == "Credits Text") text.gameObject.SetActive(false);
+                        return;
+                    }
+        }
+
+        private DonkaPhiPisa.TitleScreen.TitleMenu _titleMenu;
+        private Scene _titleSearchedIn;
+        private bool _fromTitlePage;
 
         /// <summary>Rolls the credits only, on this screen.</summary>
         public static void PlayCredits()
@@ -241,14 +273,6 @@ namespace DonkaPhiPisa.Levels
             Credits.Load();
             e.StartPart(Part.Credits);
         }
-
-        private static string TitlePageText() =>
-            "Donka Phi Pisa  -  CS 180, Team Friendslop\n\n" +
-            "Aaron  -  Network Programmer & Audio Designer\n" +
-            "Anita  -  Level Designer & AI Programmer\n" +
-            "Arman  -  Character Artist & Animator\n" +
-            "Moustafa  -  Gameplay Programmer & Environment Artist\n" +
-            "Paolo  -  Gameplay Programmer & Game Designer";
 
         private void Begin(RunEndMessage msg)
         {
@@ -387,6 +411,12 @@ namespace DonkaPhiPisa.Levels
             _showing = false;
             AudioListener.pause = false;
             if (_blockedEvents != null) { _blockedEvents.enabled = true; _blockedEvents = null; }
+            // rolled from the title menu's Credits page: back to Main (only if the page is still up)
+            if (_fromTitlePage)
+            {
+                _fromTitlePage = false;
+                if (_titleMenu != null && _titleCreditsPage != null && _titleCreditsPage.activeInHierarchy) _titleMenu.Back();
+            }
         }
 
         private static bool SkipPressed()
