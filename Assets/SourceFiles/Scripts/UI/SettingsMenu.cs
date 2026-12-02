@@ -201,9 +201,6 @@ namespace DonkaPhiPisa.UI
 
             bool wanted = GUILayout.Toggle(_pushToTalk, $"  Push to Talk  (hold {Keybinds.KeyName(GameAction.PushToTalk)})", MenuTheme.Toggle(16));
             if (wanted != _pushToTalk) PlayerVoice.PushToTalk = wanted;
-            bool mimic = PlayerVoice.AllowMimic;
-            bool mimicWanted = GUILayout.Toggle(mimic, "  Let monsters use my voice  (Were-Donkey)", MenuTheme.Toggle(16));
-            if (mimicWanted != mimic) PlayerVoice.AllowMimic = mimicWanted;
             if (!_pushToTalk)
                 Slider("Mic Sensitivity", ref GameSettings.MicSensitivity, 0.25f, 4f, $"x{GameSettings.MicSensitivity:0.0}");
 
