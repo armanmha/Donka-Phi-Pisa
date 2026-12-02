@@ -24,6 +24,9 @@ namespace DonkaPhiPisa.Junk.EditorTools
             public string tint;    // only tint this material (by name), e.g. the bottle's plastic, not its cap
             public Color colour;   // its tint
             public System.Action<Transform> dress; // anything added on top, once it's placed (the energy drink's label)
+            public string child;    // only this part of the source (the wallet, out of the tabletop pack's display)
+            public bool copyMeshes; // keep copies of its meshes, so the (big) source file can go
+            public bool longAlongZ; // turn it so its longest side runs along Z (a rocket, flying forward)
         }
 
         // item id -> model
@@ -38,6 +41,9 @@ namespace DonkaPhiPisa.Junk.EditorTools
             { "trophy", new Look { path = "Assets/TrophyCups/Prefabs/Gold/Gold Cup (Low Poly).prefab", size = 0.34f } },
             { JunkCatalog.PaddleTapeId, new Look { path = "Assets/Survival Tools/Prefabs/tape.prefab", size = 0.11f } },
             { JunkCatalog.WalkieTalkieId, new Look { path = "Assets/Survival Tools/Prefabs/walkie.prefab", size = 0.2f } },
+            { "someones_wallet", new Look { path = "Assets/Smiley's Low Poly Tabletop Items/DemoScene/DisplayPrefab/Display.prefab",
+                child = "Wallet", copyMeshes = true, size = 0.11f } },
+            { JunkCatalog.FireworkId, new Look { path = "Assets/Marpa Studio/Built-In/Prefab/RPGDONE.prefab", size = 1f } }, // the launcher
         };
 
         // items that were made before the party junk (by hand): their "Model" gets the real model too
@@ -45,6 +51,11 @@ namespace DonkaPhiPisa.Junk.EditorTools
         {
             ("Assets/Prefabs/Items/Battery_Dropped.prefab", new Look { path = "Assets/Survival Tools/Prefabs/battery.prefab", size = 0.07f }),
             ("Assets/Prefabs/Items/Flashlight_Dropped.prefab", new Look { path = "Assets/Survival Tools/Prefabs/flashlight.prefab", size = 0.22f }),
+            ("Assets/Prefabs/Items/TP Roll_Dropped.prefab", new Look { path = "Assets/Bitgem/Toilet Paper - Proto Series/Prefabs/tp_roll_01.prefab", size = 0.12f }),
+            ("Assets/Prefabs/Items/Basketball_Dropped.prefab", new Look { path = "Assets/TierrasDeRol/Basketball/URP/Prefabs/URPOrange.prefab", size = 0.24f }),
+            ("Assets/Prefabs/Items/Flare_Dropped.prefab", new Look { path = "Assets/MOQAM - Flares/Prefabs/Flare.prefab", size = 0.3f }),
+            ("Assets/Prefabs/Items/Basement Key_Dropped.prefab", new Look { path = "Assets/Smiley's Low Poly Tabletop Items/Prefabs/KeyRing.prefab", size = 0.09f }),
+            ("Assets/Prefabs/Items/Fermented Donkey Juice_Dropped.prefab", new Look { path = "Assets/GPVFX_POTIONS PACK/3D/3D PREFABS/GPVFX_POTION A.prefab", size = 0.2f }),
         };
 
         /// <summary>Builds the item's model under <paramref name="model"/> from its pack model. False if it has none.</summary>
@@ -62,8 +73,9 @@ namespace DonkaPhiPisa.Junk.EditorTools
                 if (root == null) continue;
                 try
                 {
-                    Transform model = root.transform.Find("Model");
-                    if (model == null) continue;
+                    Transform model = root.transform.Find("Model") ?? root.transform.Find("Model (placeholder)");
+                    if (model == null) { Debug.LogWarning($"[Junk] {prefabPath} has no Model to replace."); continue; }
+                    model.name = "Model";
                     // the old look: a Unity shape on "Model" itself, plus anything already under it
                     foreach (Transform child in model) Object.DestroyImmediate(child.gameObject);
                     foreach (Collider c in model.GetComponents<Collider>()) Object.DestroyImmediate(c);
@@ -72,11 +84,16 @@ namespace DonkaPhiPisa.Junk.EditorTools
                     model.localScale = Vector3.one;
                     model.localRotation = Quaternion.identity;
                     if (!Place(look, model)) continue;
-                    // a box around the new look, for physics (in the model's space)
-                    Bounds b = LocalBounds(model);
-                    var box = model.gameObject.AddComponent<BoxCollider>();
-                    box.center = b.center;
-                    box.size = b.size;
+                    // a box around the new look for physics, unless the item has its own (the basketball's ball rolls)
+                    bool hasOwn = false;
+                    foreach (Collider c in root.GetComponents<Collider>()) if (!c.isTrigger) hasOwn = true;
+                    if (!hasOwn)
+                    {
+                        Bounds b = LocalBounds(model);
+                        var box = model.gameObject.AddComponent<BoxCollider>();
+                        box.center = b.center;
+                        box.size = b.size;
+                    }
                     PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
                     Debug.Log($"[Junk] {System.IO.Path.GetFileNameWithoutExtension(prefabPath)} now uses {System.IO.Path.GetFileNameWithoutExtension(look.path)}.");
                 }
@@ -94,7 +111,31 @@ namespace DonkaPhiPisa.Junk.EditorTools
             }
             GameObject copy = (GameObject)Object.Instantiate(source, model, false);
             copy.name = "Mesh";
+            if (look.child != null)
+            {
+                // just one part of it (the wallet out of the tabletop display)
+                Transform part = FindDeep(copy.transform, look.child);
+                if (part == null)
+                {
+                    Object.DestroyImmediate(copy);
+                    Debug.LogWarning($"[Junk] No '{look.child}' in {look.path}: using the made-from-shapes one.");
+                    return false;
+                }
+                part.SetParent(model, true);
+                Object.DestroyImmediate(copy);
+                copy = part.gameObject;
+                copy.name = "Mesh";
+                copy.transform.localPosition = Vector3.zero;
+                copy.transform.localRotation = Quaternion.identity;
+            }
             LooksOnly(copy);
+            if (look.copyMeshes) KeepMeshCopies(copy, look.child ?? source.name);
+            if (look.longAlongZ)
+            {
+                Bounds lb = LocalBounds(model);
+                if (lb.size.x >= lb.size.y && lb.size.x >= lb.size.z) copy.transform.localRotation = Quaternion.Euler(0f, 90f, 0f) * copy.transform.localRotation;
+                else if (lb.size.y >= lb.size.z) copy.transform.localRotation = Quaternion.Euler(90f, 0f, 0f) * copy.transform.localRotation;
+            }
             foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
@@ -249,6 +290,140 @@ namespace DonkaPhiPisa.Junk.EditorTools
             return Vector2.Distance(p, a + ab * t);
         }
 
+        // =====================================================================
+        // The firework launcher's rocket and bursts (Resources/Items/Visuals, loaded when one's fired)
+        // =====================================================================
+
+        public const string VisualsFolder = "Assets/SourceFiles/Resources/Items/Visuals";
+
+        private static readonly string[] BurstSources =
+        {
+            "Assets/NamuFX/Simiple Firework/Prefabs/SF_Rainbow.prefab",
+            "Assets/NamuFX/Simiple Firework/Prefabs/SF_Basic.prefab",
+            "Assets/NamuFX/Simiple Firework/Prefabs/SF_1.prefab",
+        };
+
+        /// <summary>
+        /// The rocket that flies out of the launcher (Marpa's Bullet, pointing along Z) and three firework bursts made from
+        /// NamuFX's shows: each show launches its own spark and bursts at the top, so here the launch is cut to nothing
+        /// (one spark that dies on the spot) and the burst happens right where it's put. URP particle materials.
+        /// </summary>
+        public static void BuildFireworkVisuals()
+        {
+            EnsureFolder(VisualsFolder);
+            var rocket = new GameObject("Firework Rocket");
+            try
+            {
+                if (Place(new Look { path = "Assets/Marpa Studio/Built-In/Prefab/Bullet.prefab", size = 0.45f, longAlongZ = true }, rocket.transform))
+                {
+                    // centred on its middle, not stood on the ground: it flies
+                    Bounds b = LocalBounds(rocket.transform);
+                    foreach (Transform c in rocket.transform) c.localPosition -= b.center;
+                    PrefabUtility.SaveAsPrefabAsset(rocket, $"{VisualsFolder}/Firework Rocket.prefab");
+                }
+            }
+            finally { Object.DestroyImmediate(rocket); }
+
+            for (int i = 0; i < BurstSources.Length; i++)
+            {
+                GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(BurstSources[i]);
+                if (source == null) continue;
+                GameObject burst = (GameObject)Object.Instantiate(source);
+                try
+                {
+                    burst.name = $"Firework Burst {i + 1}";
+                    burst.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    // the show's own launch: one spark that dies at once, so its bursts go off right here, once
+                    if (burst.TryGetComponent(out ParticleSystem launch))
+                    {
+                        ParticleSystem.MainModule main = launch.main;
+                        main.loop = false;
+                        main.startSpeed = 0f;
+                        main.startLifetime = 0.02f;
+                        main.duration = 0.1f;
+                        ParticleSystem.EmissionModule em = launch.emission;
+                        em.rateOverTime = 0f;
+                        em.rateOverDistance = 0f;
+                        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
+                    }
+                    foreach (ParticleSystem ps in burst.GetComponentsInChildren<ParticleSystem>(true))
+                    {
+                        ParticleSystem.MainModule m = ps.main;
+                        m.loop = false;
+                        m.playOnAwake = ps.gameObject == burst; // the rest go off as its sub-emitters
+                        var r = ps.GetComponent<ParticleSystemRenderer>();
+                        if (r == null) continue;
+                        r.sharedMaterial = UrpParticle(r.sharedMaterial);
+                        if (r.trailMaterial != null) r.trailMaterial = UrpParticle(r.trailMaterial);
+                    }
+                    PrefabUtility.SaveAsPrefabAsset(burst, $"{VisualsFolder}/Firework Burst {i + 1}.prefab");
+                }
+                finally { Object.DestroyImmediate(burst); }
+            }
+            Debug.Log("[Junk] Built the firework rocket and bursts (Resources/Items/Visuals).");
+        }
+
+        /// <summary>A URP particle copy of an old particle material (its texture, colour and how it blends: glowing or see-through).</summary>
+        private static Material UrpParticle(Material source)
+        {
+            if (source == null) return null;
+            if (source.shader != null && source.shader.name.StartsWith("Universal Render Pipeline")) return source;
+            EnsureFolder(Converted);
+            string path = $"{Converted}/{source.name}_Particle.mat";
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shaderKeywords = new string[0];
+            Texture tex = source.HasProperty("_MainTex") ? source.GetTexture("_MainTex") : null;
+            m.SetTexture("_BaseMap", tex);
+            Color c = source.HasProperty("_TintColor") ? source.GetColor("_TintColor") * 2f
+                    : source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white;
+            m.SetColor("_BaseColor", c);
+            // the old Standard Particle shader: _Mode 4 = additive (glowing); legacy "Additive" shaders by name
+            bool additive = (source.HasProperty("_Mode") && Mathf.RoundToInt(source.GetFloat("_Mode")) == 4) ||
+                            (source.shader != null && source.shader.name.Contains("Additive"));
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", additive ? 2f : 0f);
+            m.SetFloat("_SrcBlend", additive ? (float)BlendMode.SrcAlpha : (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            if (additive) m.EnableKeyword("_BLENDMODE_ADD");
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+                if (FindDeep(c, name) is Transform found) return found;
+            return null;
+        }
+
+        /// <summary>Saves copies of its meshes as the project's own assets, so the big file they came from can be deleted.</summary>
+        private static void KeepMeshCopies(GameObject go, string label)
+        {
+            string folder = Converted + "/Meshes";
+            EnsureFolder(folder);
+            int i = 0;
+            foreach (MeshFilter mf in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                string path = $"{folder}/{label}_{i++}_{mf.sharedMesh.name}.asset".Replace(":", "_");
+                Mesh copy = Object.Instantiate(mf.sharedMesh);
+                copy.name = mf.sharedMesh.name;
+                Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                if (existing == null) { AssetDatabase.CreateAsset(copy, path); mf.sharedMesh = copy; }
+                else { EditorUtility.CopySerialized(copy, existing); Object.DestroyImmediate(copy); mf.sharedMesh = existing; }
+            }
+        }
+
         /// <summary>Keeps only what it looks like: the pack's colliders, scripts, lights and LODs go.</summary>
         private static void LooksOnly(GameObject go)
         {
@@ -290,7 +465,9 @@ namespace DonkaPhiPisa.Junk.EditorTools
         /// </summary>
         public static Material Urp(Material source, Color? tint)
         {
-            bool isUrp = source.shader != null && source.shader.name.StartsWith("Universal Render Pipeline");
+            bool isUrp = source.shader != null && (source.shader.name.StartsWith("Universal Render Pipeline") ||
+                                                   source.shader.name.StartsWith("Shader Graphs/"));
+            if (source.shader != null && source.shader.name.StartsWith("Shader Graphs/") && tint == null) return source;
             if (isUrp && tint == null) return source;
             EnsureFolder(Converted);
             string path = $"{Converted}/{source.name}{(tint != null ? "_Tinted" : "")}.mat";
