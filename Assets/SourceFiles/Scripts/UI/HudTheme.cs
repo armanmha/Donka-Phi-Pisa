@@ -108,6 +108,9 @@ namespace DonkaPhiPisa.UI
             if (Styles.TryGetValue(key, out GUIStyle style)) return style;
 
             style = new GUIStyle(GUI.skin.label) { font = font, fontSize = px, alignment = anchor, richText = true, wordWrap = false, clipping = TextClipping.Overflow };
+            // HUD text isn't clickable: with the cursor over it, the hover state's own colour was used for both the
+            // shadow and the text (a doubled "echo"). Share one state so it always draws the colour asked for.
+            style.hover = style.active = style.focused = style.normal;
             Styles[key] = style;
             return style;
         }

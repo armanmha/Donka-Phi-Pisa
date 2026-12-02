@@ -243,6 +243,7 @@ namespace DonkaPhiPisa.NPC
             if (_stars == null) _stars = DazedStars.On(transform, 2.05f);
             _stars.show = dazed;
             if (!isServer || !_ready) return;
+            if (DonkaPhiPisa.UI.NPCFreeze.Hold(_agent, Frozen || DonkaPhiPisa.UI.NPCFreeze.All, ref _frozen)) return; // debug: frozen
 
             _stateTime += Time.deltaTime;
             if (dazed)
@@ -343,7 +344,7 @@ namespace DonkaPhiPisa.NPC
             float closestSpotter = float.MaxValue;
             bool busy = IsBusy;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 Vector3 pos = p.transform.position;
@@ -407,7 +408,7 @@ namespace DonkaPhiPisa.NPC
             _lastSensed = Time.time;
 
             var candidates = new List<PlayerHazing>();
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 if (p != null && p.IsAlive && p.state == HazeState.None &&
                     !(_escapedUntil.TryGetValue(p, out float until) && Time.time < until)) candidates.Add(p);
             if (candidates.Count == 0) return;
@@ -634,7 +635,7 @@ namespace DonkaPhiPisa.NPC
         {
             if (IsBusy || Time.time < _bumpAllowedAt) return false;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.ServerCanBeHazed) continue;
                 Vector3 d = p.transform.position - transform.position;
@@ -857,7 +858,7 @@ namespace DonkaPhiPisa.NPC
             if (!isServer || !_ready) { Debug.LogWarning("[FratBrother] Enter Play mode as host first."); return; }
             PlayerHazing nearest = null;
             float best = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.ServerCanBeHazed) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
@@ -870,27 +871,39 @@ namespace DonkaPhiPisa.NPC
             StartJumpScare();
         }
 
-        private GUIStyle _debugStyle;
+        /// <summary>Every frat brother in this game right now (server and clients).</summary>
+        public static readonly List<FratBrotherNPC> Active = new List<FratBrotherNPC>();
 
-        /// <summary>The state label over each brother: off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
-        private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get("fratbros.labels", "Show frat bros", false, "Frat Brothers");
+        private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        private void OnDisable() => Active.Remove(this);
 
-        /// <summary>Puts the checkbox in the debug menu from the start.</summary>
+        private const string LabelsKey = "fratbros.labels", LabelsText = "Show frat bros", DebugGroup = "NPCs/Frat Brothers";
+
+        /// <summary>A waypoint over every brother (state, what he's doing, distance), pinned to the screen edge when he's
+        /// off screen. Off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
+        private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get(LabelsKey, LabelsText, false, DebugGroup);
+
+        private const string FreezeKey = "fratbros.freeze", FreezeText = "Freeze frat bros (host only)";
+        private static bool Frozen => DonkaPhiPisa.UI.DebugOptions.Get(FreezeKey, FreezeText, false, DebugGroup, ignoreMaster: true);
+        private bool _frozen;
+
+        /// <summary>Puts the checkbox in the debug menu from the start, greyed out until a brother has spawned
+        /// (on the forest maps they come out 25-40 s in: Frat Brother Spawning > First Delay).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void RegisterDebugOption() => _ = ShowLabels;
+        private static void RegisterDebugOption()
+        {
+            Active.Clear();
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(LabelsKey, LabelsText, false, DebugGroup,
+                () => Active.Count > 0, "none spawned yet");
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(FreezeKey, FreezeText, false, DebugGroup,
+                () => Active.Count > 0, "none spawned yet", ignoreMaster: true);
+        }
 
         private void OnGUI()
         {
-            if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!showDebug || !Debug.isDebugBuild || !ShowLabels) return;
-            Camera cam = Camera.main;
-            if (cam == null) return;
-            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.3f);
-            if (screen.z < 0f) return;
-            _debugStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
-            _debugStyle.normal.textColor = Color.yellow;
-            string text = (testMode ? "[TEST] " : "") + state + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo);
-            GUI.Label(new Rect(screen.x - 150f, Screen.height - screen.y - 30f, 300f, 60f), text, _debugStyle);
+            string text = "Frat Bro: " + (testMode ? "[TEST] " : "") + state + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo);
+            DonkaPhiPisa.UI.DebugWaypoint.Draw(transform.position + Vector3.up * 2.3f, text, Color.yellow);
         }
 
         private void OnDrawGizmosSelected()

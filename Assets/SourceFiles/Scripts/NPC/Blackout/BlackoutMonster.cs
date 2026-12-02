@@ -215,6 +215,7 @@ namespace DonkaPhiPisa.NPC
             UpdateSounds();
             UpdateAnimation();
 
+            if (isServer && _ready && DonkaPhiPisa.UI.NPCFreeze.Hold(_agent, Frozen || DonkaPhiPisa.UI.NPCFreeze.All, ref _frozen)) return; // debug: frozen
             if (isServer && _ready && Time.time >= _nextThink)
             {
                 _nextThink = Time.time + ThinkInterval;
@@ -325,7 +326,7 @@ namespace DonkaPhiPisa.NPC
             PlayerHazing best = null;
             bestLevel = 0f;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive)
                 {
@@ -510,7 +511,7 @@ namespace DonkaPhiPisa.NPC
         private bool UpdateStare()
         {
             bool staring = false;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (IsStaringAtMe(p))
                 {
@@ -802,20 +803,37 @@ namespace DonkaPhiPisa.NPC
         }
 
 
-        private GUIStyle _debugStyle;
+        /// <summary>Every Blackout in this game right now (server and clients).</summary>
+        public static readonly System.Collections.Generic.List<BlackoutMonster> Active = new System.Collections.Generic.List<BlackoutMonster>();
+
+        private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        private void OnDisable() => Active.Remove(this);
+
+        private const string LabelKey = "blackout.label", LabelText = "Show Blackout", DebugGroup = "NPCs/Blackout";
+
+        /// <summary>A waypoint over it (what it's doing, distance), pinned to the screen edge when it's off screen.
+        /// Off unless "Show Blackout" is ticked in the debug menu (` key).</summary>
+        private static bool ShowLabel => DonkaPhiPisa.UI.DebugOptions.Get(LabelKey, LabelText, false, DebugGroup);
+
+        private const string FreezeKey = "blackout.freeze", FreezeText = "Freeze Blackout (host only)";
+        private static bool Frozen => DonkaPhiPisa.UI.DebugOptions.Get(FreezeKey, FreezeText, false, DebugGroup, ignoreMaster: true);
+        private bool _frozen;
+
+        /// <summary>The checkbox is in the debug menu from the start, greyed out until it has spawned.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegisterDebugOption()
+        {
+            Active.Clear();
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(LabelKey, LabelText, false, DebugGroup, () => Active.Count > 0, "not spawned yet");
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(FreezeKey, FreezeText, false, DebugGroup, () => Active.Count > 0, "not spawned yet",
+                ignoreMaster: true);
+        }
 
         private void OnGUI()
         {
-            if (!showDebug || !Debug.isDebugBuild) return;
-            Camera cam = Camera.main;
-            if (cam == null) return;
-
-            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.9f);
-            if (screen.z < 0f) return; // behind the camera
-
-            _debugStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
-            _debugStyle.normal.textColor = new Color(0.7f, 0.5f, 1f); // purple, so it's not confused with the frat brother's yellow
-            GUI.Label(new Rect(screen.x - 150f, Screen.height - screen.y - 30f, 300f, 40f), "[Blackout] " + debugInfo, _debugStyle);
+            if (!showDebug || !Debug.isDebugBuild || !ShowLabel) return;
+            DonkaPhiPisa.UI.DebugWaypoint.Draw(transform.position + Vector3.up * 2.9f,
+                "Blackout" + (string.IsNullOrEmpty(debugInfo) ? "" : "\n" + debugInfo), new Color(0.7f, 0.5f, 1f));
         }
     }
 }

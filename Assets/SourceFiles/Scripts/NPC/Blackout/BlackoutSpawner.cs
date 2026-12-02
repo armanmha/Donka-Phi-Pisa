@@ -124,7 +124,7 @@ namespace DonkaPhiPisa.NPC
         private static bool SeenbyDrunk(Vector3 spot, float buzzedLevel)
         {
             Vector3 body = spot + Vector3.up * 1.3f;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive || DrunkLevel(p) < buzzedLevel)
                 {
@@ -151,7 +151,7 @@ namespace DonkaPhiPisa.NPC
         {
             PlayerHazing best = null;
             float bestLevel = buzzedLevel;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive)
                 {
@@ -177,7 +177,7 @@ namespace DonkaPhiPisa.NPC
         private static float NearestPlayer(Vector3 point)
         {
             float d = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p != null && p.IsAlive)
                 {
