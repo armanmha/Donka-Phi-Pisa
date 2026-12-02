@@ -10,6 +10,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 using DonkaPhiPisa.UI;
+
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem.UI;
 #endif
@@ -116,6 +117,7 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             // screens
             Transform main = NewScreen("Screen - Main", root);
             Transform play = NewScreen("Screen - Play", root);
+            Transform mode = NewScreen("Screen - Game Mode", root);
             Transform joinIp = NewScreen("Screen - Join IP", root);
             Transform credits = NewScreen("Screen - Credits", root);
             Transform lobbies = NewScreen("Screen - Lobbies", root);
@@ -143,13 +145,32 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             // Play
             var playItems = new List<Selectable>
             {
-                Button(play, "Host Online", Row(0), b => UnityEventTools.AddPersistentListener(b.onClick, actions.HostOnline)),
-                Button(play, "Host on Wi-Fi", Row(1), b => UnityEventTools.AddPersistentListener(b.onClick, actions.HostWifi)),
+                Button(play, "Host Online", Row(0), b=>
+                {
+                    UnityEventTools.AddPersistentListener(b.onClick, actions.ChooseOnline);
+                    UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, mode.gameObject);
+
+                }),
+                Button(play, "Host on Wi-Fi", Row(1), b=>
+                {
+                    UnityEventTools.AddPersistentListener(b.onClick, actions.ChooseWifi);
+                    UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, mode.gameObject);
+                }),
                 Button(play, "Browse Lobbies", Row(2), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, lobbies.gameObject)),
                 Button(play, "Join by IP", Row(3), b => UnityEventTools.AddObjectPersistentListener(b.onClick, menu.OpenScreen, joinIp.gameObject)),
                 BackButton(play, menu),
-            };
+        };
             LinkVertically(playItems);
+
+            // Game Mode: where hosting takes everyone
+            var modeItems = new List <Selectable>
+            {
+                Button(mode, "Tutorial", Row(0), b => UnityEventTools.AddPersistentListener(b.onClick, actions.PlayTutorial)),
+                Button(mode, "Forest", Row(1), b => UnityEventTools.AddPersistentListener(b.onClick, actions.PlayForest)),
+                Button(mode, "Demo", Row(2), b => UnityEventTools.AddPersistentListener(b.onClick, actions.PlayDemo)),
+                BackButton(mode, menu),
+            };
+            LinkVertically(modeItems);
 
             // Join by IP
             TMP_InputField field = TextBox(joinIp, "IP Address", Row(0), "192.168.1.24");
