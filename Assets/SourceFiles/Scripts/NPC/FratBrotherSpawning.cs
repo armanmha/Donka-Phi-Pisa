@@ -15,14 +15,16 @@ namespace DonkaPhiPisa.NPC
         public GameObject prefab;
 
         [Header("How many")]
-        [Tooltip("Brothers per living player, at least. The count is re-rolled between this and Max Per Player.")]
-        [Min(0)] public int minPerPlayer = 1;
-        [Tooltip("Brothers per living player, at most.")]
-        [Min(0)] public int maxPerPlayer = 2;
-        [Tooltip("Never more than this on a map at once.")]
-        [Min(1)] public int maxBrothers = 8;
-        [Tooltip("Seconds between re-rolls of how many there should be (so the count keeps changing).")]
-        public Vector2 rerollEvery = new Vector2(90f, 180f);
+        [Tooltip("Brothers on every forest map, however many pledges are playing: one of each frat bro model, so no two " +
+                 "look the same. Capped at the number of models the prefab has (Frat Brother NPC > Add Missing Frat Bro Looks).")]
+        [Min(1)] public int count = 4;
+
+        [Header("Fair play (so they don't gang up on one pledge, see FratBrotherDirector)")]
+        [Tooltip("Seconds after a pledge is let go from a scare or hazing before any brother may grab them again (random " +
+                 "between x and y). They can still be stalked in the meantime.")]
+        public Vector2 personalBreather = new Vector2(45f, 70f);
+        [Tooltip("Seconds between any two jump scares across the whole team.")]
+        public float teamGap = 12f;
 
         [Header("When")]
         [Tooltip("Seconds into the map before the first one shows up (a calm start).")]

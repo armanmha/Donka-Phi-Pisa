@@ -9,10 +9,10 @@ namespace DonkaPhiPisa.NPC.EditorTools
     /// <summary>
     /// Tools > Donka Phi Pisa > Frat Brother NPC > Apply Frat Bro Models + Animations
     ///
-    /// Swaps the frat brother's placeholder capsule for the real frat bro models (FratBro1, 2 and 3) and animates them:
+    /// Swaps the frat brother's placeholder capsule for the real frat bro models (FratBro1, 2, 3 and the frat leader) and animates them:
     ///   - an Animator Controller (Assets/SourceFiles/Characters/NPC/FratBrother.controller): the pledges' Idle / Walk /
     ///     Run blended by speed, Cheer as the jump scare lunge, Laugh while hazing or watching you drink;
-    ///   - all three models under "Looks" in the FratBrother prefab, each scaled to a frat guy's height and stood on the
+    ///   - all four models under "Looks" in the FratBrother prefab, each scaled to a frat guy's height and stood on the
     ///     ground; FratBrotherLook shows one (picked at random per brother) and drives the animation.
     /// Every frat brother made from the prefab updates, including the ones in the frat house tutorial. Safe to run again.
     /// </summary>
@@ -28,14 +28,15 @@ namespace DonkaPhiPisa.NPC.EditorTools
             "Assets/SourceFiles/Characters/NPC/FratBro1/fratguynpc1rigged.fbx",
             "Assets/SourceFiles/Characters/NPC/FratBro2/fratguynpc2RIGGED.fbx",
             "Assets/SourceFiles/Characters/NPC/FratBro3/fratnpc3rigged.fbx",
+            "Assets/SourceFiles/Characters/NPC/FratLeader/fratleadernpcRIGGED.fbx",
         };
-        private static readonly float[] Heights = { 1.86f, 1.9f, 1.83f }; // not all the same build
+        private static readonly float[] Heights = { 1.86f, 1.9f, 1.83f, 1.88f }; // not all the same build
 
         // walking and running speeds (m/s) the Walk and Run clips line up with
         private const float WalkSpeed = 1.6f, RunSpeed = 5.5f;
 
         /// <summary>
-        /// The menu item: builds the controller, swaps the prefab's placeholder (or old Looks) for the three sized models
+        /// The menu item: builds the controller, swaps the prefab's placeholder (or old Looks) for the four sized models
         /// under a new "Looks", wires up FratBrotherLook, saves, and makes sure the forest spawning settings exist.
         /// </summary>
         [MenuItem(Menu + "Apply Frat Bro Models + Animations", priority = 40)]
@@ -73,29 +74,8 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 var looks = new List<GameObject>();
                 for (int i = 0; i < Models.Length; i++)
                 {
-                    var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Models[i]);
-                    if (asset == null) { Debug.LogWarning($"[FratBrother] Missing model {Models[i]}; skipped."); continue; }
-                    var model = (GameObject)PrefabUtility.InstantiatePrefab(asset, looksRoot);
-                    model.name = $"FratBro{i + 1}";
-                    model.transform.localPosition = Vector3.zero;
-                    model.transform.localRotation = Quaternion.identity;
-                    model.transform.localScale = Vector3.one;
-
-                    Animator animator = model.GetComponent<Animator>();
-                    if (animator == null) animator = model.AddComponent<Animator>();
-                    animator.runtimeAnimatorController = controller;
-                    animator.applyRootMotion = false;
-                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; // the jump scare camera follows his head
-                    foreach (Collider c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-
-                    // a frat guy's height, feet on the ground
-                    Bounds b = Measure(model);
-                    if (b.size.y > 0.01f)
-                    {
-                        model.transform.localScale = Vector3.one * (Heights[i] / b.size.y);
-                        b = Measure(model);
-                        model.transform.position += Vector3.up * (root.transform.position.y - b.min.y);
-                    }
+                    GameObject model = AddLook(root, looksRoot, i, controller);
+                    if (model == null) continue;
                     model.SetActive(i == 0);
                     looks.Add(model);
                 }
@@ -108,6 +88,86 @@ namespace DonkaPhiPisa.NPC.EditorTools
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 Debug.Log($"[FratBrother] {looks.Count} frat bro models + animations on {PrefabPath}. Every frat brother uses them now, the tutorial's too.");
                 EnsureSpawningSettings();
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>
+        /// Adds model <paramref name="i"/> under Looks, named FratBro{i+1}, animated by <paramref name="controller"/>, with no
+        /// colliders, scaled to its frat guy height with its feet on the ground. Null (with a warning) if the model's missing.
+        /// </summary>
+        private static GameObject AddLook(GameObject root, Transform looksRoot, int i, RuntimeAnimatorController controller)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Models[i]);
+            if (asset == null) { Debug.LogWarning($"[FratBrother] Missing model {Models[i]}; skipped."); return null; }
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(asset, looksRoot);
+            model.name = $"FratBro{i + 1}";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
+
+            Animator animator = model.GetComponent<Animator>();
+            if (animator == null) animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; // the jump scare camera follows his head
+            foreach (Collider c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+            // a frat guy's height, feet on the ground
+            Bounds b = Measure(model);
+            if (b.size.y > 0.01f)
+            {
+                model.transform.localScale = Vector3.one * (Heights[i] / b.size.y);
+                b = Measure(model);
+                model.transform.position += Vector3.up * (root.transform.position.y - b.min.y);
+            }
+            return model;
+        }
+
+        /// <summary>
+        /// Tools > Donka Phi Pisa > Frat Brother NPC > Add Missing Frat Bro Looks: adds any of the four frat bro models the
+        /// prefab doesn't have yet (e.g. the frat leader, the 4th look) under Looks, leaving the ones already there and
+        /// their tweaks alone, and lists all of them in FratBrotherLook. Four looks = four different brothers in the forest.
+        /// </summary>
+        [MenuItem(Menu + "Add Missing Frat Bro Looks", priority = 42)]
+        public static void AddMissingLooks()
+        {
+            if (Application.isPlaying) { Debug.LogWarning("[FratBrother] Leave Play mode first."); return; }
+            GameObject root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            if (root == null) { Debug.LogError($"[FratBrother] Couldn't open {PrefabPath}."); return; }
+            try
+            {
+                Transform looksRoot = root.transform.Find("Looks");
+                FratBrotherLook look = root.GetComponent<FratBrotherLook>();
+                if (looksRoot == null || look == null)
+                {
+                    Debug.LogError("[FratBrother] The prefab has no Looks yet: run Apply Frat Bro Models + Animations instead.");
+                    return;
+                }
+                // the controller the existing looks use
+                RuntimeAnimatorController controller = null;
+                foreach (Animator a in looksRoot.GetComponentsInChildren<Animator>(true))
+                    if (a.runtimeAnimatorController != null) { controller = a.runtimeAnimatorController; break; }
+                if (controller == null) controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath);
+
+                var looks = new List<GameObject>();
+                int added = 0;
+                for (int i = 0; i < Models.Length; i++)
+                {
+                    Transform existing = looksRoot.Find($"FratBro{i + 1}");
+                    GameObject model = existing != null ? existing.gameObject : AddLook(root, looksRoot, i, controller);
+                    if (model == null) continue;
+                    if (existing == null) { model.SetActive(false); added++; }
+                    looks.Add(model);
+                }
+                look.looks = looks.ToArray();
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+                Debug.Log(added > 0
+                    ? $"[FratBrother] Added {added} look(s); the frat brother now has {looks.Count} different models."
+                    : $"[FratBrother] Nothing to add: the frat brother already has all {looks.Count} models.");
             }
             finally
             {

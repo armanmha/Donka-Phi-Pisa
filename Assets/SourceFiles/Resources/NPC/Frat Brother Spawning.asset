@@ -13,10 +13,9 @@ MonoBehaviour:
   m_Name: Frat Brother Spawning
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.NPC.FratBrotherSpawning
   prefab: {fileID: 4404790500811186033, guid: 0f5c53567ddc741e090339e95945e71a, type: 3}
-  minPerPlayer: 1
-  maxPerPlayer: 2
-  maxBrothers: 8
-  rerollEvery: {x: 90, y: 180}
+  count: 4
+  personalBreather: {x: 45, y: 70}
+  teamGap: 12
   firstDelay: {x: 25, y: 40}
   spawnGap: {x: 12, y: 25}
   spawnDistance: {x: 30, y: 45}

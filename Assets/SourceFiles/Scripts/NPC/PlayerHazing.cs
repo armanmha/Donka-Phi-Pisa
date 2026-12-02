@@ -184,6 +184,7 @@ namespace DonkaPhiPisa.NPC
         {
             state = HazeState.None;
             _hazer = null;
+            FratBrotherDirector.ServerEncounterEnded(this); // their breather starts now
             TargetRelease();
         }
 
