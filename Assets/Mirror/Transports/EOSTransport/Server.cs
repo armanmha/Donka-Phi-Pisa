@@ -71,6 +71,17 @@ namespace EpicTransport {
                         return;
                     }
 
+                    // Donka Phi Pisa: the same player connecting again (they left, or dropped, and came back) while we still
+                    // have their old connection: let the old one go first. Adding them twice used to throw here, half
+                    // way through accepting them, so their game waited and then said "Couldn't connect".
+                    if (epicToMirrorIds.TryGetValue(clientUserId, out int oldConnection)) {
+                        Debug.Log($"Client reconnected; dropping their old connection {oldConnection} first.");
+                        epicToMirrorIds.Remove(clientUserId);
+                        epicToSocketIds.Remove(clientUserId);
+                        OnDisconnected.Invoke(oldConnection);
+                    }
+                    epicToSocketIds.Remove(clientUserId);
+
                     SendInternal(clientUserId, socketId, InternalMessages.ACCEPT_CONNECT);
 
                     int connectionId = nextConnectionID++;
@@ -83,6 +94,9 @@ namespace EpicTransport {
                     Debug.Log($"Client with Product User ID {clientUserIdString} connected. Assigning connection id {connectionId}");
                     break;
                 case InternalMessages.DISCONNECT:
+                    if (!IsCurrentSocket(clientUserId, socketId)) {
+                        break; // a goodbye from a connection they've already replaced
+                    }
                     if (epicToMirrorIds.TryGetValue(clientUserId, out int connId)) {
                         OnDisconnected.Invoke(connId);
                         //CloseP2PSessionWithUser(clientUserId, socketId);
@@ -172,12 +186,23 @@ namespace EpicTransport {
             }
         }
 
+        /// <summary>The socket we're using with this player now is <paramref name="socketId"/> (or we don't know of one).</summary>
+        protected override bool IsCurrentSocket(ProductUserId remoteId, SocketId? socketId) {
+            if (remoteId == null || socketId == null || !epicToSocketIds.TryGetValue(remoteId, out SocketId current)) {
+                return true;
+            }
+            return (string)current.SocketName == (string)socketId.Value.SocketName;
+        }
+
         protected override void OnConnectionFailed(ProductUserId remoteId) {
             if (ignoreAllMessages) {
                 return;
             }
 
-            int connectionId = epicToMirrorIds.TryGetValue(remoteId, out int connId) ? connId : nextConnectionID++;
+            // only a player we actually have (it used to make up a new connection id to "disconnect" otherwise)
+            if (!epicToMirrorIds.TryGetValue(remoteId, out int connectionId)) {
+                return;
+            }
             OnDisconnected.Invoke(connectionId);
 
             Debug.LogWarning("Connection Failed, removing user");
