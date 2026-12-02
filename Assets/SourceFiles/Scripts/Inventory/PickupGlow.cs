@@ -6,6 +6,7 @@ namespace DonkaPhiPisa.Inventory
     /// Makes an item lying on the ground easy to spot in the dark. Added by <see cref="WorldItem"/> on every game; purely visual.
     ///   - Every item (TP rolls, paddle pieces, junk, the lighter...): a small, steady, warm pool of light around it, like
     ///     a firefly sitting on it (no flicker, no particles). <see cref="SteadyIntensity"/> / <see cref="SteadyRange"/>.
+    ///   - Anything that can't be picked up any more (a thrown TP roll lying about) stops glowing.
     ///   - The items in <see cref="Glowing"/> (batteries): their own colour, pulsing, with the item itself lit up too, so
     ///     a player whose flashlight is dying can find one.
     /// </summary>
@@ -17,9 +18,9 @@ namespace DonkaPhiPisa.Inventory
             ("battery", new Color(0.45f, 1f, 0.35f)), // charged green
         };
 
-        /// <summary>The steady glow on every other item: warm firefly yellow, not too bright.</summary>
-        public static readonly Color FireflyColour = new Color(1f, 0.86f, 0.45f);
-        public const float SteadyIntensity = 5f, SteadyRange = 2f;
+        /// <summary>The steady glow on every other item: a soft orange, dim but spread wide so you notice it from further off.</summary>
+        public static readonly Color FireflyColour = new Color(1f, 0.5f, 0.12f);
+        public const float SteadyIntensity = 2.5f, SteadyRange = 4f;
         /// <summary>How much the item itself glows from within with the steady glow (0 = not at all, 1 = full colour).</summary>
         public const float SteadyEmission = 0.3f;
 
@@ -28,7 +29,7 @@ namespace DonkaPhiPisa.Inventory
         private static readonly System.Collections.Generic.Dictionary<string, (float intensity, float emission)> Softer =
             new System.Collections.Generic.Dictionary<string, (float, float)>
             {
-                { "tp_roll", (1.5f, 0.12f) },
+                { "tp_roll", (1f, 0.12f) },
             };
 
         private float _steadyIntensity = SteadyIntensity, _steadyEmission = SteadyEmission;
@@ -41,6 +42,8 @@ namespace DonkaPhiPisa.Inventory
 
         private Light _light;
         private Material[] _lit;
+        private WorldItem _item;
+        private bool _on = true;
         private float _offset;
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
@@ -65,6 +68,7 @@ namespace DonkaPhiPisa.Inventory
         private void Start()
         {
             _offset = Random.value * pulse; // several lying together don't pulse in step
+            _item = GetComponent<WorldItem>();
 
             var go = new GameObject("Glow");
             go.transform.SetParent(transform, false);
@@ -115,7 +119,18 @@ namespace DonkaPhiPisa.Inventory
 
         private void Update()
         {
-            if (_light == null || !pulsing) return;
+            if (_light == null) return;
+
+            // used up (e.g. a thrown TP roll: it stays in the world but can't be picked up any more): stop glowing
+            bool on = _item == null || _item.pickable;
+            if (on != _on)
+            {
+                _on = on;
+                _light.enabled = on;
+                Color inner = on && !pulsing ? colour * _steadyEmission : Color.black;
+                foreach (Material m in _lit) if (m != null) m.SetColor(EmissionColor, inner);
+            }
+            if (!on || !pulsing) return;
             float k = 0.5f + 0.5f * Mathf.Sin((Time.time + _offset) / pulse * Mathf.PI * 2f); // 0..1
             _light.intensity = Mathf.Lerp(0.5f, 1.6f, k);
             Color glow = colour * Mathf.Lerp(0.25f, 0.9f, k);
