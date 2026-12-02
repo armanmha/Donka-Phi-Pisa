@@ -16,7 +16,8 @@ namespace DonkaPhiPisa.Junk
         private static Material _paper;
 
         // where each of the goods goes, in the van's own space: the front of the counter, the shelf, the pegs on the wall
-        private const float CounterY = 0.95f, CounterZ = -2.55f, ShelfY = 1.42f, ShelfZ = -2.40f, PegY = 1.78f, PegZ = -2.32f;
+        private const float CounterY = 0.95f, CounterZ = -2.55f, ShelfY = 1.42f, ShelfZ = -2.40f, PegY = 1.78f, PegZ = -2.32f,
+            WallZ = -2.27f; // the back wall's face, for things hung on it
         private static readonly System.Collections.Generic.Dictionary<string, Vector3> Layout =
             new System.Collections.Generic.Dictionary<string, Vector3>
             {
@@ -26,7 +27,7 @@ namespace DonkaPhiPisa.Junk
                 { "tp_roll", new Vector3(0.55f, CounterY, CounterZ) },
                 { JunkCatalog.BetterFlashlightId, new Vector3(-0.5f, ShelfY, ShelfZ) },
                 { JunkCatalog.WalkieTalkieId, new Vector3(-0.05f, ShelfY, ShelfZ) },
-                { JunkCatalog.FireworkId, new Vector3(0.42f, ShelfY, ShelfZ) },
+                { JunkCatalog.FireworkId, new Vector3(0.45f, ShelfY + 0.17f, WallZ) }, // hung on the wall above the shelf
                 { JunkCatalog.FoundersPaddleId, new Vector3(0f, PegY, PegZ) },
             };
 
@@ -81,6 +82,8 @@ namespace DonkaPhiPisa.Junk
         {
             // hangs on the pegs: the Founder's Paddle (the revive paddle's look, if it hasn't been built yet)
             bool paddle = entry.itemId == JunkCatalog.FoundersPaddleId;
+            // hangs sideways on two hooks on the wall, like a gun on a rack: the firework launcher
+            bool hung = entry.itemId == JunkCatalog.FireworkId;
             ItemData item = ItemDatabase.Find(entry.looksLike ?? entry.itemId);
             if (item == null && paddle) item = ItemDatabase.Find(DonkaPhiPisa.Revive.RevivePaddleItem.BaseId);
             Transform holder = Unstretched(slot);
@@ -119,16 +122,27 @@ namespace DonkaPhiPisa.Junk
                 b = new Bounds(Vector3.zero, box.transform.localScale);
             }
 
+            // hung things turn so their long side runs along the wall (you see them side-on)
+            Quaternion turn = Quaternion.identity;
+            if (hung)
+            {
+                if (b.size.z >= b.size.x && b.size.z >= b.size.y) turn = Quaternion.Euler(0f, 90f, 0f);
+                else if (b.size.y >= b.size.x) turn = Quaternion.Euler(0f, 0f, 90f);
+                display.localRotation = turn;
+            }
+            Bounds seen = hung ? TransformBounds(Matrix4x4.Rotate(turn), b) : b; // its size as it hangs
+
             // sized to fit its spot: small things as they are, the rope and the paddle no bigger than the shelf allows
-            float limit = paddle ? 0.85f : 0.3f;
+            float limit = paddle ? 0.85f : hung ? 0.55f : 0.3f;
             float biggest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
             float scale = biggest > limit ? limit / biggest : 1f;
             display.localScale = Vector3.one * scale;
-            // stood on the spot (the paddle hangs centred on its pegs, letters out)
+            // stood on the spot (the paddle hangs centred on its pegs, letters out; the launcher centred on its hooks)
             Vector3 centre = b.center * scale;
-            display.localPosition = paddle
-                ? -centre
+            display.localPosition = paddle ? -centre
+                : hung ? -(turn * centre) + new Vector3(0f, 0f, -(seen.size.z * scale * 0.5f + 0.01f)) // its back just off the wall
                 : new Vector3(-centre.x, -b.min.y * scale + 0.002f, -centre.z);
+            if (hung) Hooks(holder, seen.size * scale);
 
             // look at it and press E to buy it
             var col = display.gameObject.AddComponent<BoxCollider>();
@@ -139,10 +153,28 @@ namespace DonkaPhiPisa.Junk
             buy.entry = entry;
 
             // the price tag, propped in front
-            Vector3 tagAt = paddle ? new Vector3(0f, -b.size.y * scale * 0.5f - 0.06f, -0.02f) : new Vector3(0f, 0.035f, -0.11f);
+            Vector3 tagAt = paddle ? new Vector3(0f, -b.size.y * scale * 0.5f - 0.06f, -0.02f)
+                : hung ? new Vector3(0f, -0.17f + 0.035f, ShelfZ - 0.11f - WallZ) // propped on the shelf below it
+                : new Vector3(0f, 0.035f, -0.11f);
             Card(holder, tagAt, new Vector2(0.15f, 0.07f), new Color(0.86f, 0.82f, 0.7f));
             Label(holder, $"{entry.name}\n<b>{entry.price} rep</b>", tagAt + new Vector3(0f, 0f, -0.002f), new Vector2(0.14f, 0.062f),
                 new Color(0.14f, 0.1f, 0.08f), title: false);
+        }
+
+        /// <summary>Two dark hooks sticking out of the wall, under each end of something hung there (size: as it hangs).</summary>
+        private static void Hooks(Transform holder, Vector3 size)
+        {
+            float reach = size.z + 0.03f; // from the wall to just past its front
+            foreach (int side in new[] { -1, 1 })
+            {
+                GameObject hook = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                hook.name = "Hook";
+                Destroy(hook.GetComponent<Collider>());
+                hook.transform.SetParent(holder, false);
+                hook.transform.localPosition = new Vector3(side * size.x * 0.3f, -size.y * 0.5f - 0.01f, -reach * 0.5f);
+                hook.transform.localScale = new Vector3(0.02f, 0.02f, reach);
+                Paint(hook.GetComponent<Renderer>(), new Color(0.08f, 0.08f, 0.08f));
+            }
         }
 
         private static Bounds TransformBounds(Matrix4x4 m, Bounds local)
@@ -166,6 +198,13 @@ namespace DonkaPhiPisa.Junk
             quad.transform.localPosition = at;
             quad.transform.localScale = new Vector3(size.x, size.y, 1f);
             Renderer r = quad.GetComponent<Renderer>();
+            Paint(r, colour);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>A plain matte colour (one shared material, coloured per object).</summary>
+        private static void Paint(Renderer r, Color colour)
+        {
             if (_paper == null)
             {
                 Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
@@ -177,7 +216,6 @@ namespace DonkaPhiPisa.Junk
             block.SetColor("_Color", colour);
             r.sharedMaterial = _paper;
             r.SetPropertyBlock(block);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         private static void Label(Transform parent, string text, Vector3 at, Vector2 size, Color colour, bool title)

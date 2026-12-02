@@ -106,8 +106,8 @@ namespace DonkaPhiPisa.Props
             GUI.depth = -10000;
             float open = Openness(t);
             float w = Screen.width, h = Screen.height;
-            _lidTop ??= MakeLid(blackAtTop: true);
-            _lidBottom ??= MakeLid(blackAtTop: false);
+            if (_lidTop == null) _lidTop = MakeLid(blackAtTop: true); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
+            if (_lidBottom == null) _lidBottom = MakeLid(blackAtTop: false); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
 
             // the room swims a little dark until you're properly awake
             Color old = GUI.color;

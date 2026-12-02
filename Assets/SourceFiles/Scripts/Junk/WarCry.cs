@@ -51,7 +51,7 @@ namespace DonkaPhiPisa.Junk
 
         private void OnWarCry(WarCryMessage msg)
         {
-            _slam ??= MakeSlam();
+            if (_slam == null) _slam = MakeSlam(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             AudioSource.PlayClipAtPoint(_slam, msg.at, 1f);
             if (Camera.main != null && Vector3.Distance(Camera.main.transform.position, msg.at) < 40f)
                 CameraKick.Kick(new Vector3(4f, Random.Range(-1.5f, 1.5f), Random.Range(-2f, 2f)));

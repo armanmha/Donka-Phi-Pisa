@@ -227,7 +227,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private static void PlayPlace(Vector3 at)
         {
-            _placeSound ??= MakePlaceSound();
+            if (_placeSound == null) _placeSound = MakePlaceSound(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var go = new GameObject("PiecePlaced");
             go.transform.position = at;
             AudioSource src = go.AddComponent<AudioSource>();
@@ -318,7 +318,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private static void PlayIgnite(Vector3 at)
         {
-            _igniteSound ??= MakeIgniteSound();
+            if (_igniteSound == null) _igniteSound = MakeIgniteSound(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var go = new GameObject("CandleIgnite");
             go.transform.position = at;
             AudioSource src = go.AddComponent<AudioSource>();
@@ -594,6 +594,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             DrawRitualOverlay();
             if (!PaddlePiece.ShowTestMarkers || !Debug.isDebugBuild) return;
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return;
+            if (!ObjectiveTestMarker.ObjectiveShown(PaddlePieceSpawner.ObjectiveId)) return; // only when the paddle is the objective
             Camera cam = Camera.main;
             if (cam == null) return;
 

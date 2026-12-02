@@ -43,6 +43,9 @@ namespace DonkaPhiPisa.Inventory
 
         private bool _taken; // server only: stops two players grabbing the same item in the same frame
 
+        // batteries (and any other PickupGlow item) glow on the ground so they can be found in the dark
+        public override void OnStartClient() => PickupGlow.AddIfGlows(this);
+
         public string GetPrompt(PlayerInteractor player)
         {
             ItemData it = Item;

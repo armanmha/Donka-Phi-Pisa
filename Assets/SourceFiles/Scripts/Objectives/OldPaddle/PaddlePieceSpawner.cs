@@ -168,9 +168,11 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.FratCooler.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Props.PledgeVan.PrefabResource));
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Revive.PaddleTreeSpawner.PrefabResource));
+            Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Flashlight.RechargeStationSpawner.PrefabResource));
             DonkaPhiPisa.NPC.FratBrotherSpawning brothers = DonkaPhiPisa.NPC.FratBrotherSpawner.Settings;
             if (brothers != null) Register(manager, brothers.prefab);
             Register(manager, DonkaPhiPisa.NPC.BlackoutSpawner.Prefab);
+            Register(manager, DonkaPhiPisa.Monsters.RakeSpawner.Prefab);
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Objectives.TPTrees.TPTreeMark.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
@@ -259,10 +261,16 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             // the Paddle Tree (where dead teammates are revived): somewhere new on every forest map, away from both
             if (forestMap) DonkaPhiPisa.Revive.PaddleTreeSpawner.ServerSpawn();
 
+            // flashlight recharge stations out in the woods (lamp posts with a beam into the sky), after the van and the tree
+            if (forestMap) DonkaPhiPisa.Flashlight.RechargeStationSpawner.ServerSpawn();
+
             // the frat brothers: 1-2 per pledge, on every forest map (runs until the next map loads)
             if (forestMap) StartCoroutine(DonkaPhiPisa.NPC.FratBrotherSpawner.ServerRun());
 
             if (forestMap) StartCoroutine(DonkaPhiPisa.NPC.BlackoutSpawner.ServerRun());
+
+            // the Rake (the Wendigo AI in the Rake's body): one per forest map, once the van has driven off
+            if (forestMap) StartCoroutine(DonkaPhiPisa.Monsters.RakeSpawner.ServerRun());
 
             // party junk around the landmarks, and the brothers' wanted list for tonight (on the cooler)
             if (forestMap) DonkaPhiPisa.Junk.JunkSpawner.ServerSpawn();

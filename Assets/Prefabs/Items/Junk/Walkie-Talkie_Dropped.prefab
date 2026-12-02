@@ -14,8 +14,8 @@ GameObject:
   - component: {fileID: 2699580002217738293}
   - component: {fileID: 5034018111885509062}
   - component: {fileID: 3754071298625217322}
-  - component: {fileID: 3557348996995682599}
-  - component: {fileID: 5281292940119253581}
+  - component: {fileID: 2531646509607427033}
+  - component: {fileID: 5950585226779876205}
   m_Layer: 0
   m_Name: Walkie-Talkie_Dropped
   m_TagString: Untagged
@@ -144,7 +144,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &3557348996995682599
+--- !u!114 &2531646509607427033
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -157,7 +157,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &5281292940119253581
+--- !u!114 &5950585226779876205
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

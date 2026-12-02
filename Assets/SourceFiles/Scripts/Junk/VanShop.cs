@@ -242,10 +242,17 @@ namespace DonkaPhiPisa.Junk
             if (van != null) DonkaPhiPisa.Sound.SoundBank.Play("Shop/CashRegister", van.ShopPoint, 0.8f, 2f, 30f, delay: 0.15f);
         }
 
+        // (a mistake in a message handler makes Mirror drop the connection: on the host, your own game)
         private static void OnSwat(ShopSwatMessage msg)
         {
+            try { Swat(); }
+            catch (System.Exception e) { Debug.LogException(e); }
+        }
+
+        private static void Swat()
+        {
             _flashAt = Time.unscaledTime;
-            _crack ??= MakeCrack();
+            if (_crack == null) _crack = MakeCrack(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             AudioSource.PlayClipAtPoint(_crack, Camera.main != null ? Camera.main.transform.position : Vector3.zero, 1f);
         }
 

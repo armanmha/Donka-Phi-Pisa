@@ -254,6 +254,7 @@ namespace DonkaPhiPisa.Junk
                     MapCarryOver.ServerReset();
                     VanShop.ServerReset();
                     FlashlightUpgrades.ServerReset();
+                    DonkaPhiPisa.Monsters.RakeSpawner.ServerResetRun(); // the next run gets the Rake's first encounter again
                 }
                 return;
             }

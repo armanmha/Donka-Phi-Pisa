@@ -49,7 +49,7 @@ namespace DonkaPhiPisa.Junk
         [ClientRpc]
         private void RpcFuse()
         {
-            _whistle ??= MakeWhistle();
+            if (_whistle == null) _whistle = MakeWhistle(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var src = gameObject.AddComponent<AudioSource>();
             src.clip = _whistle;
             src.spatialBlend = 1f;
@@ -61,11 +61,19 @@ namespace DonkaPhiPisa.Junk
         [ClientRpc]
         private void RpcBurst(Vector3 at) => Burst(at);
 
+        /// <summary>The fuse fizzing and the rising shriek (the launcher's rocket uses it too).</summary>
+        public static AudioClip Whistle => _whistle != null ? _whistle : _whistle = MakeWhistle();
+
         /// <summary>Every game: the bang, a few bursts of coloured light and sparks, a few metres up.</summary>
-        private static void Burst(Vector3 at)
+        private static void Burst(Vector3 at) => Burst(at + Vector3.up * 4f, sparks: true);
+
+        /// <summary>
+        /// Every game: the bang and the flashing coloured light at <paramref name="sky"/>, with this script's own simple
+        /// sparks if asked (the launcher puts a proper firework burst there instead). Returns the burst's object.
+        /// </summary>
+        public static GameObject Burst(Vector3 sky, bool sparks)
         {
-            _bang ??= MakeBang();
-            Vector3 sky = at + Vector3.up * 4f;
+            if (_bang == null) _bang = MakeBang(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var go = new GameObject("Firework Burst");
             go.transform.position = sky;
             var src = go.AddComponent<AudioSource>();
@@ -76,8 +84,9 @@ namespace DonkaPhiPisa.Junk
             src.rolloffMode = AudioRolloffMode.Logarithmic;
             src.Play();
             go.AddComponent<FireworkLights>();
-            Sparks(go.transform);
+            if (sparks) Sparks(go.transform);
             Destroy(go, Mathf.Max(_bang.length, 3.5f) + 0.5f);
+            return go;
         }
 
         private static void Sparks(Transform at)

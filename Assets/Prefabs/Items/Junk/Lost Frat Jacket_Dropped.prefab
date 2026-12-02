@@ -773,8 +773,8 @@ GameObject:
   - component: {fileID: 955695385877527420}
   - component: {fileID: 7927802990754824740}
   - component: {fileID: 1050441213960048194}
-  - component: {fileID: 8584868582694070649}
-  - component: {fileID: 7531846331537838018}
+  - component: {fileID: 7482736898951789552}
+  - component: {fileID: 7116207210607072686}
   m_Layer: 0
   m_Name: Lost Frat Jacket_Dropped
   m_TagString: Untagged
@@ -903,7 +903,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &8584868582694070649
+--- !u!114 &7482736898951789552
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -916,7 +916,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &7531846331537838018
+--- !u!114 &7116207210607072686
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

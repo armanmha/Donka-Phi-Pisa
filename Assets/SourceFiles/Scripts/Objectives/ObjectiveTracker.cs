@@ -205,6 +205,10 @@ namespace DonkaPhiPisa.Objectives
             var all = new List<ObjectiveDefinition>(pool.objectives);
             foreach (ObjectiveDefinition d in CodePool)
                 if (!all.Exists(x => x != null && x.id == d.id)) all.Add(d);
+            // the demo run always plays the same objective on each map (DemoRun)
+            string forced = DonkaPhiPisa.Levels.DemoRun.ObjectiveForThisMap();
+            if (!string.IsNullOrEmpty(forced) && all.Exists(x => x != null && x.id == forced))
+                all.RemoveAll(x => x == null || x.id != forced || x.optional);
             PickFrom(all.ToArray(), false, OneObjectivePerMap ? 1 : randomCount, last, picked);
             PickFrom(all.ToArray(), true, OneObjectivePerMap ? 0 : optionalCount, last, picked);
             Debug.Log($"[Objectives] This map rolled: {string.Join(", ", picked)}.");

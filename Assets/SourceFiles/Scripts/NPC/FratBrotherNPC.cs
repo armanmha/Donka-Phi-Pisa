@@ -166,6 +166,15 @@ namespace DonkaPhiPisa.NPC
 
         private NavMeshAgent _agent;
         private bool _ready;
+
+        [Header("Fireworks")]
+        [Tooltip("Seconds he's knocked dazed when a firework rocket hits him (or bursts right by him). Then he runs off.")]
+        public float stunSeconds = 4f;
+        /// <summary>Dazed by a firework: stood still, stars round his head (synced so everyone sees it).</summary>
+        [SyncVar] public bool dazed;
+        private float _dazedUntil;
+        private Vector3 _dazedBy;
+        private DazedStars _stars;
         private float _stateTime, _nextThink, _lurkUntil, _cooldownUntil;
         private const float ThinkInterval = 0.2f;
 
@@ -187,6 +196,9 @@ namespace DonkaPhiPisa.NPC
             _agent = GetComponent<NavMeshAgent>();
             _agent.enabled = false; // only the server walks him around
             if (face == null) face = transform;
+            // his footsteps, on every game (quiet when he sneaks, loud when he runs at you)
+            if (!TryGetComponent(out Sound.WalkerFootsteps steps)) steps = gameObject.AddComponent<Sound.WalkerFootsteps>();
+            steps.runSpeed = runSpeed;
         }
 
         public override void OnStartServer()
@@ -228,9 +240,19 @@ namespace DonkaPhiPisa.NPC
 
         private void Update()
         {
+            if (_stars == null) _stars = DazedStars.On(transform, 2.05f);
+            _stars.show = dazed;
             if (!isServer || !_ready) return;
 
             _stateTime += Time.deltaTime;
+            if (dazed)
+            {
+                if (Time.time < _dazedUntil) return; // seeing stars: no thinking, no walking
+                dazed = false;
+                if (_agent.isOnNavMesh) _agent.isStopped = false;
+                Flee(_dazedBy); // and off he goes, away from whoever shot him
+                return;
+            }
             if (Time.time >= _nextThink)
             {
                 _nextThink = Time.time + ThinkInterval;
@@ -547,6 +569,26 @@ namespace DonkaPhiPisa.NPC
             return f.sqrMagnitude > 0.001f ? Quaternion.LookRotation(f) : Quaternion.identity;
         }
 
+        /// <summary>
+        /// Server: hit by a firework rocket (FireworkLauncher). He's dazed for stunSeconds (stood still, stars round his
+        /// head), letting go of anyone he was hazing, then runs away from <paramref name="from"/>.
+        /// </summary>
+        [Server]
+        public void ServerStun(Vector3 from)
+        {
+            if (!_ready) return;
+            if ((state == State.Hazing || state == State.JumpScaring) && _target != null && _target.state != HazeState.None)
+                _target.ServerRelease();
+            dazed = true;
+            _dazedUntil = Time.time + stunSeconds;
+            _dazedBy = from;
+            if (_agent.isOnNavMesh)
+            {
+                _agent.ResetPath();
+                _agent.isStopped = true;
+            }
+        }
+
         private void Flee(Vector3 threat)
         {
             if (scriptedOnly) { WalkToRest(); return; } // done with this pledge: off to his corner
@@ -830,10 +872,17 @@ namespace DonkaPhiPisa.NPC
 
         private GUIStyle _debugStyle;
 
+        /// <summary>The state label over each brother: off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
+        private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get("fratbros.labels", "Show frat bros", false, "Frat Brothers");
+
+        /// <summary>Puts the checkbox in the debug menu from the start.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegisterDebugOption() => _ = ShowLabels;
+
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
-            if (!showDebug || !Debug.isDebugBuild) return;
+            if (!showDebug || !Debug.isDebugBuild || !ShowLabels) return;
             Camera cam = Camera.main;
             if (cam == null) return;
             Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.3f);

@@ -105,8 +105,8 @@ GameObject:
   - component: {fileID: 5213431432905266980}
   - component: {fileID: 311320792653444602}
   - component: {fileID: 1094422414741866518}
-  - component: {fileID: 6943969094404882461}
-  - component: {fileID: 2608065060096647382}
+  - component: {fileID: 7181082154254708239}
+  - component: {fileID: 5697029577716146557}
   m_Layer: 0
   m_Name: Gatorade_Dropped
   m_TagString: Untagged
@@ -235,7 +235,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &6943969094404882461
+--- !u!114 &7181082154254708239
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -248,7 +248,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &2608065060096647382
+--- !u!114 &5697029577716146557
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

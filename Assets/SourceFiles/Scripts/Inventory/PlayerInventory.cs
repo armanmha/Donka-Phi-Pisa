@@ -47,6 +47,12 @@ namespace DonkaPhiPisa.Inventory
 
         public ItemData SelectedItem => SelectedSlotData.Item;
 
+        public override void OnStartClient()
+        {
+            // the selected item in this player's hands, on every game
+            if (!TryGetComponent(out HeldItemView _)) gameObject.AddComponent<HeldItemView>();
+        }
+
         public override void OnStartServer()
         {
             // walking into / stepping on items nudges them (host-side, works for every player)

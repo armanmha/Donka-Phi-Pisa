@@ -757,7 +757,7 @@ namespace DonkaPhiPisa.Props
                 return;
             }
             AudioClip idle = DonkaPhiPisa.Sound.SoundBank.Get("Van/VanIdle");
-            _engineClip ??= idle != null ? idle : MakeEngine();
+            if (_engineClip == null) _engineClip = idle != null ? idle : MakeEngine(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             _engine = gameObject.AddComponent<AudioSource>();
             _engine.clip = _engineClip;
             _engine.loop = true;
@@ -813,7 +813,11 @@ namespace DonkaPhiPisa.Props
             // so the Camp's exit sends the team to the other forest next
             DonkaPhiPisa.Levels.LevelExitZone.NoteLeft(gameObject.scene.name);
             // a few seconds in the dark van: the night's rep ticks up, then the next map
-            if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(nextScene)) NetworkManager.singleton.ServerChangeScene(nextScene);
+            if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(nextScene))
+            {
+                if (DonkaPhiPisa.Levels.DemoRun.EndsHere) DonkaPhiPisa.Levels.DemoRun.ServerFinish(); // no ride: end the demo straight away
+                else NetworkManager.singleton.ServerChangeScene(nextScene);
+            }
         }
 
         [ClientRpc]
