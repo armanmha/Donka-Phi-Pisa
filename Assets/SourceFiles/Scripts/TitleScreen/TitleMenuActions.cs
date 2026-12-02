@@ -97,7 +97,13 @@ namespace DonkaPhiPisa.TitleScreen
 
         public void PlayTutorial() => StartGame(GameMode.Mode.Tutorial);
         public void PlayForest() => StartGame(GameMode.Mode.Forest);
-        public void PlayDemo() => StartGame(GameMode.Mode.Demo);
+
+        /// <summary> Forest1, Forest2, then Demo Complete, and back to the menu </summary>
+        public void PlayDemo()
+        {
+            GameMode.Current = GameMode.Mode.Demo;
+            HostDemo();
+        }
 
         private void StartGame(GameMode.Mode mode)
         {
