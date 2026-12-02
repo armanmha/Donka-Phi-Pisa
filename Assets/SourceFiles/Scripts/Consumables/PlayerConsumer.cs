@@ -215,7 +215,7 @@ namespace DonkaPhiPisa.Consumables
             if (drinkCount >= lethalDrinks - epsilon)
             {
                 _inventory.TargetShowMessage("You drank yourself to death.");
-                if (_health != null) _health.TakeDamage(_health.health);
+                if (_health != null) _health.TakeDamage(_health.health, "drink");
                 else Debug.LogWarning("[PlayerConsumer] No PlayerHealth on this player, so drinking can't kill them.");
             }
             else if (before < lethalDrinks - 1 - epsilon && drinkCount >= lethalDrinks - 1 - epsilon)

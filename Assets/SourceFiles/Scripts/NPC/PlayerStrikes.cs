@@ -158,7 +158,7 @@ namespace DonkaPhiPisa.NPC
         {
             _dropPending = false;
             strikes = 0; // fresh card for when you're revived
-            if (_health != null && !_health.isDead) _health.TakeDamage(_health.health);
+            if (_health != null && !_health.isDead) _health.TakeDamage(_health.health, "frat");
         }
 
         // =====================================================================

@@ -193,8 +193,8 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             var creditsText = Text(credits, "Credits Text", ListX, Row(0) - 20f, 1000f, 330f, _vcr, 28f, Bone, TextAlignmentOptions.TopLeft);
             creditsText.rectTransform.pivot = new Vector2(0f, 1f);
             creditsText.text =
-                "Team: Friendslop  -  CS 180\n\n" +
-                "[team names here, contributions, props used, etc]";
+                "Donka Phi Pisa  -  CS 180, Team Friendslop\n\n" +
+                "(RunEnding fills this in and rolls the full credits when the page opens.)";
             LinkVertically(new List<Selectable> { BackButton(credits, menu) });
 
             BuildSettings(menu, actions, settings, audio, voice, controls, keys, video, access);

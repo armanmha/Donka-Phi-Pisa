@@ -987,7 +987,8 @@ namespace DonkaPhiPisa.Props
             // a few seconds in the dark van: the night's rep ticks up, then the next map
             if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(nextScene))
             {
-                if (DonkaPhiPisa.Levels.DemoRun.EndsHere) DonkaPhiPisa.Levels.DemoRun.ServerFinish(); // no ride: end the demo straight away
+                if (DonkaPhiPisa.Levels.RunEnding.ServerLeftMap()) { } // the second forest: the run's won
+                else if (DonkaPhiPisa.Levels.DemoRun.EndsHere) DonkaPhiPisa.Levels.DemoRun.ServerFinish(); // no ride: end the demo straight away
                 else NetworkManager.singleton.ServerChangeScene(nextScene);
             }
         }

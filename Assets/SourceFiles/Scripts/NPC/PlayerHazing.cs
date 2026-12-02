@@ -35,6 +35,8 @@ namespace DonkaPhiPisa.NPC
         /// Failing also applies a consequence (see PlayerConsequence).
         /// </summary>
         public static event Action<PlayerHazing, int, bool> ServerMinigameFinished;
+        /// <summary>Server: a frat brother jump-scared this player.</summary>
+        public static event Action<PlayerHazing> ServerScared;
 
         [Header("Jump scare")]
         [Tooltip("How hard the camera shakes during the jump scare.")]
@@ -161,6 +163,7 @@ namespace DonkaPhiPisa.NPC
         {
             state = HazeState.Scared;
             _hazer = npc;
+            ServerScared?.Invoke(this);
             TargetJumpScare(npc.netIdentity, duration);
         }
 
@@ -206,6 +209,7 @@ namespace DonkaPhiPisa.NPC
         {
             if (!FindNpc(npc)) return;
             Lock(true);
+            DonkaPhiPisa.Levels.RunFootage.OnJumpScare(this); // a snapshot of his face for the ending's tape
 
             // instant cut to his face
             SetBlend(new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f));

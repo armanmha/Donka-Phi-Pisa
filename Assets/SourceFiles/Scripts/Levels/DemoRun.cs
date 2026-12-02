@@ -95,9 +95,16 @@ namespace DonkaPhiPisa.Levels
         // Ending
         // =====================================================================
 
-        /// <summary>Server: the van left Forest2. Everyone sees "DEMO COMPLETE" on black, then goes back to the menu.</summary>
+        /// <summary>Server: the van left Forest2: the run's won (the win ending and the credits, then the menu).</summary>
         [Server]
         public static void ServerFinish()
+        {
+            RunEnding.ServerEnd(true);
+        }
+
+        /// <summary>The old ending: "DEMO COMPLETE" on black, then back to the menu. (Replaced by RunEnding.)</summary>
+        [Server]
+        public static void ServerFinishOld()
         {
             if (_finishing || _instance == null) return;
             _finishing = true;

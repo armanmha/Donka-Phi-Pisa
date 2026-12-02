@@ -252,6 +252,7 @@ namespace DonkaPhiPisa.Junk
                     Stacked.Clear();
                     _fullListPaid = false;
                     MapCarryOver.ServerReset();
+                    DonkaPhiPisa.Levels.RunStats.ServerReset(); // forests cleared, deaths, distance...
                     VanShop.ServerReset();
                     FlashlightUpgrades.ServerReset();
                     DonkaPhiPisa.Monsters.RakeSpawner.ServerResetRun(); // the next run gets the Rake's first encounter again

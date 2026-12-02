@@ -62,7 +62,7 @@ namespace DonkaPhiPisa.NPC
 
             int damage = Mathf.CeilToInt(_health.maxHealth * healthLost);
             if (!canKill) damage = Mathf.Min(damage, _health.health - 1);
-            if (damage > 0) _health.TakeDamage(damage);
+            if (damage > 0) _health.TakeDamage(damage, "frat");
 
             RpcSlap(Random.value < 0.5f ? (sbyte)-1 : (sbyte)1);
         }
