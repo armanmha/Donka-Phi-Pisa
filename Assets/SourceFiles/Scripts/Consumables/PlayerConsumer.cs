@@ -107,6 +107,13 @@ namespace DonkaPhiPisa.Consumables
             if (!held) _waitForRelease = false;
 
             ItemData item = _inventory.SelectedItem;
+            if (held && !_waitForRelease && item != null && item.consumable
+                && DonkaPhiPisa.Props.PledgeVan.ItemsBlocked(this, tried: !IsConsuming))
+            {
+                _waitForRelease = true; // let go of F first; no drinking in the van
+                Cancel();
+                return;
+            }
             if (!held || _waitForRelease || item == null || !item.consumable)
             {
                 Cancel();
@@ -278,6 +285,7 @@ namespace DonkaPhiPisa.Consumables
             if (!isLocalPlayer || Suppressed) return;
             ItemData item = _inventory.SelectedItem;
             if (item == null || !item.consumable) return;
+            if (_inventoryHud != null && _inventoryHud.Hidden) return; // dead
 
             // just above InventoryHUD's "Item   [G] Drop" line
             float s = HudTheme.Scale;

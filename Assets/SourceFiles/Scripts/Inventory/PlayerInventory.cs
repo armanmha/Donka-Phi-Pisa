@@ -346,6 +346,13 @@ namespace DonkaPhiPisa.Inventory
 
         // ---------------- server -> owning client ----------------
 
+        /// <summary>Shows a short message on this (local) player's screen, from the player's own scripts.</summary>
+        public void ShowLocalMessage(string message)
+        {
+            Message = message;
+            MessageTime = Time.time;
+        }
+
         /// <summary>Shows a short message on this player's screen only.</summary>
         [TargetRpc]
         public void TargetShowMessage(string message)

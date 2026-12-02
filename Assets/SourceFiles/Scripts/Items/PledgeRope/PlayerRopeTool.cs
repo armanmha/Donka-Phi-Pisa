@@ -125,7 +125,7 @@ namespace DonkaPhiPisa.Items
 
             FindTieTarget();
             UpdateReel(); // hold left-click on your own rope to haul it in (wins over tying a new one)
-            if (_tiePrompt != null && InputAllowed && LeftClick())
+            if (_tiePrompt != null && InputAllowed && LeftClick() && !DonkaPhiPisa.Props.PledgeVan.ItemsBlocked(this, tried: true))
                 _interactor.CmdRopeTie(_tieTarget, _tiePoint);
 
             // E on a hanging rope: climb it

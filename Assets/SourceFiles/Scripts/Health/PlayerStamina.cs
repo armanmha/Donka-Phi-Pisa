@@ -118,6 +118,7 @@ namespace DonkaPhiPisa.Health
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (!_controller.isLocalPlayer || _barAlpha <= 0f || PauseMenu.IsOpen) return;
+            if (_hud != null && _hud.Hidden) return; // dead: the hotbar's gone, so is this
 
             // right on top of the hotbar, exactly as wide as it
             float s = HudTheme.Scale;

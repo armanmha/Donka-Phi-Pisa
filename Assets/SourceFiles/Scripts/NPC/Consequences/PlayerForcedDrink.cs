@@ -149,7 +149,11 @@ namespace DonkaPhiPisa.NPC
 #endif
         }
 
-        // ---------------- the cup in your hand (placeholder: a red cup, local only) ----------------
+        // ---------------- the cup in your hand (a red cup, local only) ----------------
+
+        /// <summary>The item whose model is the handed cup (issue #259: it was a plain red cylinder).</summary>
+        private const string CupItemId = "red_cup";
+        private const float CupHeight = 0.12f; // metres
 
         /// <summary>Makes (or removes) the red cup held in front of your camera. Only you see it.</summary>
         private void ShowCup(bool show)
@@ -163,6 +167,10 @@ namespace DonkaPhiPisa.NPC
             if (_cup != null) return;
             Transform head = _fpc != null && _fpc.CinemachineCameraTarget != null ? _fpc.CinemachineCameraTarget.transform : transform;
 
+            _cup = RealCup(head);
+            if (_cup != null) { AnimateCup(); return; }
+
+            // no Red Cup model: a red cylinder instead
             _cup = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             _cup.name = "Handed drink (local)";
             Destroy(_cup.GetComponent<Collider>());
@@ -181,6 +189,28 @@ namespace DonkaPhiPisa.NPC
             }
             r.sharedMaterial = _cupMaterial;
             AnimateCup();
+        }
+
+        /// <summary>
+        /// The Red Cup item's model, 12 cm tall and centred on its middle (like the old cylinder, so it animates the
+        /// same), with no shadows. Null if the item or its model can't be found.
+        /// </summary>
+        private static GameObject RealCup(Transform head)
+        {
+            ItemData item = ItemDatabase.Find(CupItemId);
+            if (item == null || item.worldPrefab == null) return null;
+            var cup = new GameObject("Handed drink (local)");
+            cup.transform.SetParent(head, false);
+            var model = new GameObject("Model").transform;
+            model.SetParent(cup.transform, false);
+            Bounds b = DonkaPhiPisa.Inventory.HeldItemView.CopyMeshes(item.worldPrefab, model);
+            if (b.size.y <= 0.0001f) { Destroy(cup); return null; }
+            float scale = CupHeight / b.size.y;
+            model.localScale = Vector3.one * scale;
+            model.localPosition = -b.center * scale;
+            foreach (Renderer r in cup.GetComponentsInChildren<Renderer>())
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return cup;
         }
 
         /// <summary>Moves the cup from your hand up to your mouth and tips it back as the drink progress fills.</summary>

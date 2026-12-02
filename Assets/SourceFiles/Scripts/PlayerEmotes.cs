@@ -35,6 +35,21 @@ public class PlayerEmotes : NetworkBehaviour
     private RuntimeAnimatorController _emotes;
     private Animator _active; // the model Animator playing the current emote
     private Coroutine _playing;
+    private Transform _body; // "Robot": the part that actually walks around (this object, the prefab's root, stays at spawn)
+
+    /// <summary>The walking body (where the player really is), found once.</summary>
+    private Transform Body
+    {
+        get
+        {
+            if (_body == null)
+            {
+                StarterAssets.FirstPersonController fpc = GetComponentInChildren<StarterAssets.FirstPersonController>(true);
+                _body = fpc != null ? fpc.transform : transform;
+            }
+            return _body;
+        }
+    }
 
     // easing between the two Animators: a snapshot of the skeleton taken at the swap, faded out over poseBlendTime
     private Animator _bonesOf;
@@ -101,14 +116,18 @@ public class PlayerEmotes : NetworkBehaviour
     // the emote wheel's names, in its order (EmoteWheel.emotes): each has its recordings in Resources/Sounds/Voice/Emotes/<name>
     private static readonly string[] EmoteVoices = { "Wave", "Laugh", "Cheer", "Dance", "Sigh", "Scared" };
 
-    /// <summary>Every game: the emote's voice line from this player's head (unless the listener muted them in the Tab list).</summary>
+    /// <summary>
+    /// Every game: the emote's voice line from this player's head (unless the listener muted them in the Tab list).
+    /// Said by the walking body, not this root object, which stays where the player spawned (issue #280: the line used
+    /// to play back at the spawn, so only players standing there heard it).
+    /// </summary>
     private void SayEmote(int index)
     {
         try
         {
             if (index < 0 || index >= EmoteVoices.Length) return;
             if (DonkaPhiPisa.Voice.VoiceMutes.IsMuted(netIdentity)) return;
-            DonkaPhiPisa.Sound.VoiceLines.On(gameObject)?.Say("Voice/Emotes/" + EmoteVoices[index], priority: 1);
+            DonkaPhiPisa.Sound.VoiceLines.On(Body.gameObject)?.Say("Voice/Emotes/" + EmoteVoices[index], priority: 1);
         }
         catch (System.Exception e) { Debug.LogException(e); } // never let a sound break the RPC (Mirror would drop the connection)
     }
@@ -140,7 +159,7 @@ public class PlayerEmotes : NetworkBehaviour
             yield break;
         }
 
-        Vector3 start = transform.position;
+        Vector3 start = Body.position;
         for (float t = 0f; t < maxEmoteLength; t += Time.deltaTime)
         {
             // hand back the moment the emote finishes or starts leaving: the emote controller's states lead back
@@ -149,7 +168,7 @@ public class PlayerEmotes : NetworkBehaviour
             if (target.IsInTransition(0) || !info.IsName(state) || (!info.loop && info.normalizedTime >= 1f)) break;
 
             // walking away cancels the emote
-            Vector3 moved = transform.position - start;
+            Vector3 moved = Body.position - start;
             moved.y = 0f;
             if (moved.sqrMagnitude > 0.05f * 0.05f) break;
             yield return null;

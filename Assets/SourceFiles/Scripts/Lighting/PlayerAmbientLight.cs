@@ -31,6 +31,12 @@ namespace DonkaPhiPisa.Lighting
         /// <summary>Extra multiplier other features can set (0 = off, 1 = normal). Not saved.</summary>
         public float Multiplier { get; set; } = 1f;
 
+        /// <summary>Set by PlayerSpectator while you're dead and watching a teammate: the light gets bigger and brighter (issue #266).</summary>
+        public static bool Spectating { get; set; }
+
+        private const float SpectateIntensity = 2.5f; // times the map's own setting
+        private const float SpectateRange = 22f;      // metres: reaches the teammate you're watching and around them
+
         private Light _light;
         private AmbientLightSettings _settings;
         private float _current; // smoothed intensity, so switching scenes or settings fades instead of popping
@@ -71,7 +77,9 @@ namespace DonkaPhiPisa.Lighting
             bool on = NetworkClient.active && NetworkClient.localPlayer != null && cam != null
                       && (_settings == null || _settings.isActiveAndEnabled && _settings.lightOn);
 
-            float target = on ? (_settings != null ? _settings.intensity : DefaultIntensity) * Mathf.Max(0f, Multiplier) : 0f;
+            float baseIntensity = _settings != null ? _settings.intensity : DefaultIntensity;
+            if (Spectating) baseIntensity = Mathf.Max(baseIntensity, DefaultIntensity) * SpectateIntensity;
+            float target = on ? baseIntensity * Mathf.Max(0f, Multiplier) : 0f;
             _current = Mathf.MoveTowards(_current, target, Time.deltaTime * 3f);
             _light.enabled = _current > 0.001f;
             if (!_light.enabled || cam == null) return;
@@ -85,7 +93,8 @@ namespace DonkaPhiPisa.Lighting
             transform.position = t.position + yaw * offset;
 
             _light.intensity = _current;
-            _light.range = _settings != null ? _settings.range : DefaultRange;
+            float range = _settings != null ? _settings.range : DefaultRange;
+            _light.range = Spectating ? Mathf.Max(range, SpectateRange) : range;
             _light.color = _settings != null ? _settings.color : DefaultColor;
         }
     }

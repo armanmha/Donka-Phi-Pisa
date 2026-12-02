@@ -288,7 +288,7 @@ namespace DonkaPhiPisa.Inventory
         private static Quaternion YawOnly(Quaternion q) => Quaternion.Euler(0f, q.eulerAngles.y, 0f);
 
         /// <summary>Copies just the item's meshes (nothing that acts like an item) under <paramref name="into"/>; their bounds.</summary>
-        private static Bounds CopyMeshes(GameObject prefab, Transform into)
+        internal static Bounds CopyMeshes(GameObject prefab, Transform into)
         {
             Transform root = prefab.transform;
             Matrix4x4 toRoot = Matrix4x4.Scale(root.localScale) * root.worldToLocalMatrix; // the prefab's own scale counts

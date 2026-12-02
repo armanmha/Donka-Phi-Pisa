@@ -151,7 +151,8 @@ namespace DonkaPhiPisa.Inventory
             ItemData item = held.Item;
             if (item != null && item.throwable)
             {
-                if (ThrowPressed(item)) { _chargeStart = Time.time; _chargingItemId = held.itemId; }
+                if (ThrowPressed(item) && !DonkaPhiPisa.Props.PledgeVan.ItemsBlocked(this, tried: true)) { _chargeStart = Time.time; _chargingItemId = held.itemId; }
+                if (_chargeStart >= 0f && DonkaPhiPisa.Props.PledgeVan.ItemsBlocked(this)) _chargeStart = -1f; // walked into the van mid-charge
                 if (_chargeStart >= 0f && held.itemId != _chargingItemId) _chargeStart = -1f; // switched item mid-charge
                 if (_chargeStart >= 0f && ThrowReleased(item))
                 {
@@ -218,6 +219,7 @@ namespace DonkaPhiPisa.Inventory
 
             // same spot as the consumable hint: just above the held item's name
             if (_hud == null) _hud = GetComponent<InventoryHUD>();
+            if (_hud != null && _hud.Hidden) return; // dead
             float s = DonkaPhiPisa.UI.HudTheme.Scale;
             float y = _hud != null ? _hud.AboveHeldName - 30f * s : Screen.height - 160f * s;
 

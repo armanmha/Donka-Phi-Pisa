@@ -15,7 +15,7 @@ MonoBehaviour:
   itemId: firework
   displayName: Firework Launcher
   icon: {fileID: 0}
-  maxStack: 3
+  maxStack: 20
   description: 'A rocket launcher loaded with fireworks. Left-click fires one where you''re looking (right-click to aim): a loud, bright burst that sends the Wendigo running and dazes any frat brother it hits. Each one in the stack is a shot.'
   worldPrefab: {fileID: 5982970522653428294, guid: 0238e27cd12874a79884a1fc27294ec4, type: 3}
   weight: 2.5

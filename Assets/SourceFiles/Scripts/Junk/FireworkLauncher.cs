@@ -82,13 +82,15 @@ namespace DonkaPhiPisa.Junk
                 _clientHooked = true;
             }
 
-            // while holding the launcher: right-click aims, left-click (or F) fires
+            // while holding the launcher: right-click aims, left-click fires (not F: that's the flashlight / drink key)
             PlayerInventory inventory = LocalInventory();
             bool usable = inventory != null && Holding(inventory) && !PauseMenu.IsOpen && !Keybinds.Blocked &&
                           !DonkaPhiPisa.Networking.EmoteWheel.IsOpen && Cursor.lockState == CursorLockMode.Locked && !LocalDead(inventory);
-            UpdateAim(usable && MouseHeld(1));
+            bool inVan = usable && DonkaPhiPisa.Props.PledgeVan.ItemsBlocked(inventory);
+            UpdateAim(usable && !inVan && MouseHeld(1));
             if (!usable || Time.unscaledTime < _nextShot) return;
-            if (!Keybinds.Pressed(GameAction.Flashlight) && !MousePressed(0)) return;
+            if (!MousePressed(0)) return;
+            if (inVan) { DonkaPhiPisa.Props.PledgeVan.ItemsBlocked(inventory, tried: true); return; }
             Camera cam = Camera.main;
             if (cam == null) return;
             _nextShot = Time.unscaledTime + Cooldown;
@@ -146,7 +148,10 @@ namespace DonkaPhiPisa.Junk
         private static PlayerInventory LocalInventory()
         {
             NetworkIdentity me = NetworkClient.localPlayer;
-            return me != null ? me.GetComponentInChildren<PlayerInventory>() : null;
+            if (me == null) return null;
+            DonkaPhiPisa.Health.PlayerHealth health = me.GetComponentInChildren<DonkaPhiPisa.Health.PlayerHealth>();
+            if (health != null && health.isDead) return null; // dead: can't fire, no hint
+            return me.GetComponentInChildren<PlayerInventory>();
         }
 
         private static bool Holding(PlayerInventory inventory) => inventory.SelectedSlotData.itemId == JunkCatalog.FireworkId;
