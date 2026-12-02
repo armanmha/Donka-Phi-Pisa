@@ -3,6 +3,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.Video;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace DonkaPhiPisa.TitleScreen
 {
@@ -12,7 +15,9 @@ namespace DonkaPhiPisa.TitleScreen
     ///
     ///  - Once per launch for free: nothing ever loads the Boot scene again (leaving a game goes back to the title).
     ///  - The title screen is held back until the intro ends, so its music, scare loop and menu never overlap it.
-    ///  - No skipping in builds. In the editor, Tools > Donka Phi Pisa > Boot Intro > Play Intro In Editor turns it
+    ///  - Space or a click skips one part of the tape at a time (see <see cref="partStarts"/>): the VCR, the blue PLAY
+    ///    screen and static, "FRIENDSLOP Presents", then the title. Skipping during the title ends the intro.
+    ///  - In the editor, Tools > Donka Phi Pisa > Boot Intro > Play Intro In Editor turns it
     ///    off for you only (it's saved on your machine, not in git), and the Boot scene goes straight to the title.
     ///
     /// Built by Tools > Donka Phi Pisa > Boot Intro > Build Boot Scene.
@@ -38,7 +43,11 @@ namespace DonkaPhiPisa.TitleScreen
         [Tooltip("Give up waiting for the video to get ready after this many seconds (broken file, missing codec...).")]
         public float prepareTimeout = 10f;
 
+        [Tooltip("Where each part of the tape starts, in seconds (the black gaps between them). Space or a click jumps to the next one.")]
+        public float[] partStarts = { 0f, 13.45f, 19.62f, 23.22f };
+
         private bool _videoDone;
+        private float _nextSkipAllowed;
 
         private IEnumerator Start()
         {
@@ -122,7 +131,38 @@ namespace DonkaPhiPisa.TitleScreen
 
             float safety = (float)video.length + 5f; // in case the end-of-video event never comes
             for (float t = 0f; !_videoDone && t < safety; t += Time.unscaledDeltaTime)
+            {
+                if (SkipPressed()) SkipPart();
                 yield return null;
+            }
+        }
+
+        /// <summary>Space, Enter, or a click (not held: one press, one part).</summary>
+        private bool SkipPressed()
+        {
+            if (Time.unscaledTime < _nextSkipAllowed) return false;
+#if ENABLE_INPUT_SYSTEM
+            bool pressed = (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame))
+                           || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+#else
+            bool pressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetMouseButtonDown(0);
+#endif
+            if (pressed) _nextSkipAllowed = Time.unscaledTime + 0.25f; // a quick double press doesn't skip two parts
+            return pressed;
+        }
+
+        /// <summary>Jumps to the start of the next part of the tape, or ends the intro if this is the last part.</summary>
+        private void SkipPart()
+        {
+            if (video == null || !video.isPlaying || partStarts == null) { _videoDone = true; return; }
+            double now = video.time;
+            foreach (float start in partStarts)
+                if (start > now + 0.15)
+                {
+                    video.time = start;
+                    return;
+                }
+            _videoDone = true; // the last part: on to the title screen
         }
 
         private bool ShouldPlay()

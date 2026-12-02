@@ -20,6 +20,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         [Tooltip("Party junk (JunkTestMarkers sets this): hidden in the demo.")]
         public bool junk;
 
+        // Dress the Scarecrow's ids (ScarecrowObjective), written out so this compiles with or without the scarecrow code
+        private const string ScarecrowObjectiveId = "scarecrow", ScarecrowJacketId = "chapter_jacket";
+
         private string _objective;
         private bool _resolved;
 
@@ -40,13 +43,13 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
                 _resolved = true;
                 if (GetComponent<DonkaPhiPisa.Objectives.TPTrees.TPTreeMark>() != null) _objective = DonkaPhiPisa.Objectives.TPTrees.TPTreesObjective.ObjectiveId;
                 else if (GetComponent<WereDonkey>() != null) _objective = PaddlePieceSpawner.ObjectiveId;
-                else if (GetComponent<DonkaPhiPisa.Objectives.Scarecrow.Scarecrow>() != null) _objective = DonkaPhiPisa.Objectives.Scarecrow.ScarecrowObjective.ObjectiveId;
+                else if (GetComponent("Scarecrow") != null) _objective = ScarecrowObjectiveId; // by name: the scarecrow lives on its own branch
                 else if (TryGetComponent(out DonkaPhiPisa.Inventory.WorldItem item))
                 {
                     string id = item.Item != null ? item.Item.itemId : null;
                     if (id == null) _resolved = false; // not synced yet: look again next time
                     else if (id == PaddlePieceSpawner.LighterItemId) _objective = PaddlePieceSpawner.ObjectiveId;
-                    else if (id == DonkaPhiPisa.Objectives.Scarecrow.ScarecrowObjective.JacketItemId) _objective = DonkaPhiPisa.Objectives.Scarecrow.ScarecrowObjective.ObjectiveId;
+                    else if (id == ScarecrowJacketId) _objective = ScarecrowObjectiveId;
                 }
                 return _objective;
             }
