@@ -30,7 +30,7 @@ namespace DonkaPhiPisa.Health
             {
                 if (player == null || player.isDead) continue;
                 Vector3 body = player.transform.position + Vector3.up * 0.9f; // roughly the waist
-                if (IsInside(body)) player.Kill(paddleSpawnPoint);
+                if (IsInside(body)) player.Kill(paddleSpawnPoint, "ravine");
             }
         }
 

@@ -397,7 +397,7 @@ namespace DonkaPhiPisa.NPC
             {
                 PlayerHealth health = victim.GetComponent<PlayerHealth>();
                 if (health != null) {
-                    health.TakeDamage(grabDamage);
+                    health.TakeDamage(grabDamage, "blackout");
                 }
 
                 if (health != null && !health.isDead && FindDropSpot(victim.transform.position, minDragDistance, maxDragDistance, out Vector3 spot))
@@ -433,14 +433,14 @@ namespace DonkaPhiPisa.NPC
                     
                     if (hits >= 2)
                     {
-                        health.TakeDamage(health.health);
+                        health.TakeDamage(health.health, "blackout");
                         _wastedHits.Remove(victim);
                     }
 
                     else
                     {
                         _wastedHits[victim] = hits;
-                        health.TakeDamage(wastedDamage);
+                        health.TakeDamage(wastedDamage, "blackout");
                         PlayerInventory inventory = victim.GetComponent<PlayerInventory>();
                         if (inventory != null)
                         {

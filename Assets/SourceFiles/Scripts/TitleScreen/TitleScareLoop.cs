@@ -323,7 +323,7 @@ namespace DonkaPhiPisa.TitleScreen
             if (jumpscareOncePerSession && SeenThisSession) return;
 
             // in a submenu the clock stops and things settle; back on the main screen it picks up where it was
-            _paused = menu != null && !menu.AtRoot;
+            _paused = (menu != null && !menu.AtRoot) || DonkaPhiPisa.Levels.RunEnding.Showing; // (and while the end of a run / the credits are up)
             _scareWeight = Mathf.MoveTowards(_scareWeight, _paused ? 0f : 1f, Time.deltaTime / Mathf.Max(0.1f, pauseEaseTime));
             if (!_paused) _idle += Time.deltaTime;
             if (_idle >= jumpscareAt) { StartCoroutine(Jumpscare()); return; }

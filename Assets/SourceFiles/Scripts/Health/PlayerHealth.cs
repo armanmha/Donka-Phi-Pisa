@@ -62,6 +62,11 @@ namespace DonkaPhiPisa.Health
         /// <summary>Fires on every client (and host) when health changes: (oldValue, newValue).</summary>
         public event Action<int, int> HealthChanged;
 
+        /// <summary>Server: a player died, and what got them ("rake", "blackout", "ravine", "frat", "drink" or "woods").</summary>
+        public static event Action<PlayerHealth, string> ServerDied;
+        /// <summary>Server: a dead player was brought back.</summary>
+        public static event Action<PlayerHealth> ServerRevived;
+
         public float Fraction => maxHealth > 0 ? (float)health / maxHealth : 0f;
 
         /// <summary>Time.time of the last hit, for the HUD's red flash.</summary>
@@ -121,11 +126,11 @@ namespace DonkaPhiPisa.Health
         }
 
         [Server]
-        public void TakeDamage(int amount)
+        public void TakeDamage(int amount, string cause = null)
         {
             if (isDead || amount <= 0 || debugInvincible) return;
             health = Mathf.Max(0, health - amount);
-            if (health == 0) Die();
+            if (health == 0) { _cause = cause; Die(); }
         }
 
         [Server]
@@ -141,7 +146,7 @@ namespace DonkaPhiPisa.Health
         /// instead of where they died, so teammates can actually reach it.
         /// </summary>
         [Server]
-        public void Kill(Transform paddleSpawn = null)
+        public void Kill(Transform paddleSpawn = null, string cause = null)
         {
             if (isDead || debugInvincible) return;
 
@@ -158,6 +163,7 @@ namespace DonkaPhiPisa.Health
             }
 
             _paddleSpawnOverride = paddleSpawn;
+            _cause = cause;
             health = 0;
             Die();
             _paddleSpawnOverride = null;
@@ -165,6 +171,8 @@ namespace DonkaPhiPisa.Health
 
         // set by Kill() so DropPaddle() spawns the paddle somewhere other than where we died
         private Transform _paddleSpawnOverride;
+        // what's killing us, set just before Die() (for the end-of-run report)
+        private string _cause;
 
         /// <summary>
         /// Server: marks the player dead and drops anything paddle-related they had. Then either respawns them after a delay
@@ -174,6 +182,9 @@ namespace DonkaPhiPisa.Health
         private void Die()
         {
             isDead = true;
+            string cause = string.IsNullOrEmpty(_cause) ? "woods" : _cause;
+            _cause = null;
+            ServerDied?.Invoke(this, cause);
 
             // a paddle we were carrying falls where we stand
             RevivePaddle.ServerDropAllCarriedBy(netIdentity);
@@ -233,19 +244,35 @@ namespace DonkaPhiPisa.Health
             UnityEngine.SceneManagement.Scene here = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             if (_wipedScene == here) yield break;
             _wipedScene = here;
-            Debug.Log("[PlayerHealth] The whole team is dead: back to the main menu.");
+            Debug.Log("[PlayerHealth] The whole team is dead: the run is lost.");
 
+            // a few seconds on the death screen, then the lose ending (which ends the game and rolls the credits)
             yield return new WaitForSeconds(Mathf.Max(0f, teamWipeRestartDelay - WipeFadeTime));
-            RpcTeamWipeFade();
-            yield return new WaitForSeconds(WipeFadeTime + 0.3f);
+            if (!NetworkServer.active || !AllDead(ServerPlayers)) { _wipedScene = default; yield break; } // someone came back
+            DonkaPhiPisa.Levels.RunEnding.ServerLose();
+        }
 
+        /// <summary>Server: end the session, which sends everyone back to the main menu (like Leave Game).</summary>
+        public static void ServerGoToMainMenu()
+        {
             NetworkManager manager = NetworkManager.singleton;
-            if (manager == null || !NetworkServer.active) yield break;
+            if (manager == null || !NetworkServer.active) return;
             // stopping the host disconnects everyone; every game goes to the offline scene (the main menu)
             bool noMenuScene = string.IsNullOrEmpty(manager.offlineScene);
             if (NetworkClient.isConnected) manager.StopHost();
             else manager.StopServer();
             if (noMenuScene) LoadMainMenuByHand(manager);
+        }
+
+        /// <summary>
+        /// Client: when the host ends the game, go to the main menu even if this NetworkManager has no offline scene
+        /// (started from a map in the Editor).
+        /// </summary>
+        public static void ClientGoToMenuOnDisconnect()
+        {
+            if (NetworkServer.active || NetworkManager.singleton == null || !string.IsNullOrEmpty(NetworkManager.singleton.offlineScene)) return;
+            NetworkClient.OnDisconnectedEvent -= OnDisconnectedGoToMenu;
+            NetworkClient.OnDisconnectedEvent += OnDisconnectedGoToMenu;
         }
 
         private const string MainMenuScene = "TitleScreen";
@@ -292,6 +319,7 @@ namespace DonkaPhiPisa.Health
             if (!isDead) return;
             health = Mathf.Clamp(Mathf.RoundToInt(maxHealth * healthFraction), 1, maxHealth);
             isDead = false;
+            ServerRevived?.Invoke(this);
             ServerTeleport(position, rotation);
         }
 

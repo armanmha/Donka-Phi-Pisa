@@ -96,7 +96,8 @@ namespace DonkaPhiPisa.Junk
         {
             if (!_serverRiding) yield break;
             _serverRiding = false;
-            // the demo's last map: no next map, the demo's over
+            // the second forest (or the demo's last map): the run's won, no next map
+            if (DonkaPhiPisa.Levels.RunEnding.ServerLeftMap()) yield break;
             if (DonkaPhiPisa.Levels.DemoRun.EndsHere) { DonkaPhiPisa.Levels.DemoRun.ServerFinish(); yield break; }
             MapCarryOver.ServerLeavingMap(); // what everyone's holding, and their health, come along
             yield return null;

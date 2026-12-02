@@ -85,6 +85,7 @@ namespace DonkaPhiPisa.Levels
             RpcFadeOut(fadeTime);
             yield return new WaitForSeconds(fadeTime + holdBlack);
             // what everyone's holding (anything bought at the camp's van) and their health come along to the next map
+            if (RunEnding.ServerLeftMap()) yield break; // the second forest: the run's won
             DonkaPhiPisa.Junk.MapCarryOver.ServerLeavingMap();
             NetworkManager.singleton.ServerChangeScene(PickScene());
         }

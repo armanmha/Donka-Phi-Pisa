@@ -1,0 +1,63 @@
+// The credits roll at the end of a run and on the title menu's Credits page (RunEnding reads this file).
+//   # Title (title font)   ## Name (the next plain line is their role)   ### Section   - line   > the last line (types itself out)
+//   blank line = gap.  Lines starting with // are skipped.
+# DONKA PHI PISA
+A CS 180 PROJECT BY TEAM FRIENDSLOP
+
+
+
+### THE TEAM
+A-Z
+
+## Aaron
+Network Programmer & Audio Designer
+- Online play  ·  HUD & menus  ·  Sound & music
+
+## Anita
+Level Designer & AI Programmer
+- The forests & the camp  ·  Monster AI  ·  Death camera
+
+## Arman
+Character Artist & Animator
+- Characters & creatures  ·  Animation  ·  Title screen & UI
+
+## Moustafa
+Gameplay Programmer & Environment Artist
+- The Blackout  ·  Emotes & crouching  ·  The frat house exterior
+
+## Paolo
+Gameplay Programmer & Game Designer
+- Core gameplay  ·  Hazing & the frat brothers  ·  Objectives
+
+
+
+### ASSETS FROM
+- Sketchfab
+- Poly Pizza
+- Mixamo
+- MakeHuman
+- Unity Asset Store
+- Google Fonts
+- Pixabay
+- Pexels
+
+- Some of the assets we used came from creators we couldn't name here.
+- Thank you to everyone who shares their work for free.
+
+
+
+### BUILT WITH
+- Unity  ·  Mirror Networking  ·  Epic Online Services
+
+
+
+### SPECIAL THANKS
+- Our CS 180 instructor & TAs
+- Everyone who playtested
+
+
+
+
+
+# DONKA PHI PISA
+> RUSH WEEK 2005. NOW ACCEPTING PLEDGES.
