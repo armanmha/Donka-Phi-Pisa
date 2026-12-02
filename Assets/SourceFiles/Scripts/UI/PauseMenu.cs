@@ -195,7 +195,7 @@ namespace DonkaPhiPisa.UI
 /// <summary>Draws the wooden board (or the controls list behind the "?"). Skipped when the themed menu is in use.</summary>
         private void OnGUI()
         {
-            if (IsOpen && !SettingsMenu.IsOpen && !_showControls) DrawRejoin(); // under the themed menu too
+            if (IsOpen && !SettingsMenu.IsOpen && !_showControls && _skin == null) DrawRejoin(); // the themed menu shows its own
             if (!IsOpen || SettingsMenu.IsOpen || _skin != null) return; // the themed menu draws itself
             GUI.depth = -100; // on top of every HUD
 
