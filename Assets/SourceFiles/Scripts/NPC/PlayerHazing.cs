@@ -62,6 +62,27 @@ namespace DonkaPhiPisa.NPC
 
         public bool IsAlive => _health == null || !_health.isDead;
 
+        /// <summary>Debug ("Invisible" in the debug menu): the NPCs (frat brothers, Wendigo, Blackout) don't notice you.</summary>
+        [SyncVar] public bool debugHidden;
+
+        /// <summary>Local player: turn Invisible on/off (the NPCs run on the server, so it has to know).</summary>
+        [Command]
+        public void CmdSetDebugHidden(bool on)
+        {
+            if (Application.isEditor || Debug.isDebugBuild) debugHidden = on;
+        }
+
+        /// <summary>Server: every player the NPCs can notice (everyone but debug-invisible ones). NPCs and their spawners
+        /// look through this instead of ServerPlayers.</summary>
+        public static IEnumerable<PlayerHazing> NPCTargets
+        {
+            get
+            {
+                foreach (PlayerHazing p in ServerPlayers)
+                    if (p != null && !p.debugHidden) yield return p;
+            }
+        }
+
         /// <summary>Local: the frat brother hazing us right now (for his sounds).</summary>
         public FratBrotherNPC Brother { get; private set; }
 

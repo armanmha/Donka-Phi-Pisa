@@ -108,6 +108,10 @@ namespace StarterAssets
 
         /// <summary>Extra sideways push other scripts can add (m/s), e.g. drunk stumbling. Applied in the same Move() as walking.</summary>
         [HideInInspector] public Vector3 ExtraVelocity;
+        /// <summary>Debug ("Fly" in the debug menu): no gravity; move where you look, Jump to go up, Crouch to go down,
+        /// Sprint to go fast. You still bump into things.</summary>
+        [HideInInspector] public bool DebugFly;
+        public float DebugFlySpeed = 10f, DebugFlySprintSpeed = 30f;
         private Vector3 _appliedExtraVelocity;
 
         /// <summary>Scales walk/sprint/crouch speed (1 = normal). E.g. PlayerPants slows you while your pants are down.</summary>
@@ -248,10 +252,43 @@ namespace StarterAssets
                 return;
             }
 
+            if (DebugFly)
+            {
+                DebugFlyMove();
+                return;
+            }
+
             Crouch();
             JumpAndGravity();
             GroundedCheck();
             Move();
+        }
+
+        private void DebugFlyMove()
+        {
+            IsSprinting = false;
+            IsCrouching = false;
+            _input.jump = false;
+            _verticalVelocity = 0f;
+
+            Vector2 move = MoveInput;
+            Transform view = Camera.main != null ? Camera.main.transform : transform;
+            Vector3 dir = view.forward * move.y + view.right * move.x;
+            if (!InputLocked)
+            {
+                if (DonkaPhiPisa.UI.Keybinds.Held(DonkaPhiPisa.UI.GameAction.Jump)) dir += Vector3.up;
+                if (DonkaPhiPisa.UI.Keybinds.Held(DonkaPhiPisa.UI.GameAction.Crouch)) dir -= Vector3.up;
+            }
+            float speed = _input.sprint ? DebugFlySprintSpeed : DebugFlySpeed;
+            if (dir.sqrMagnitude > 0.0001f) _controller.Move(dir.normalized * (speed * Time.deltaTime));
+
+            if (_hasAnimator)
+            {
+                _animator.SetFloat(_animIDSpeed, 0f);
+                _animator.SetBool(_animIDGrounded, true);
+                _animator.SetBool(_animIDJump, false);
+                _animator.SetBool(_animIDFreeFall, false);
+            }
         }
 
         private void LateUpdate()

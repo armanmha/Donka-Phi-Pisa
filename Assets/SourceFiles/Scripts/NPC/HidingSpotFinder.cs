@@ -81,7 +81,7 @@ namespace DonkaPhiPisa.NPC
         {
             Vector3 head = spot + Vector3.up * 1.6f;
             Vector3 chest = spot + Vector3.up * 1.0f;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 Vector3 eye = p.EyePosition;

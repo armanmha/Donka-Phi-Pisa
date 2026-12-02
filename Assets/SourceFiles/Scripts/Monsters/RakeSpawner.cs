@@ -160,7 +160,7 @@ namespace DonkaPhiPisa.Monsters
             if (_rake != null) NetworkServer.Destroy(_rake.gameObject);
 
             PlayerHazing near = null;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 if (p != null && p.IsAlive && p.isLocalPlayer) near = p;
             if (near == null) near = RandomLivingPlayer();
             if (near == null) return;
@@ -188,7 +188,7 @@ namespace DonkaPhiPisa.Monsters
             if (!RuntimeNavMesh.Ensure()) { Debug.LogWarning("[Rake] Couldn't build a NavMesh here."); return; }
 
             PlayerHazing me = null;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 if (p != null && p.IsAlive && p.isLocalPlayer) me = p;
             if (me == null) me = RandomLivingPlayer();
             if (me == null) return;
@@ -242,11 +242,11 @@ namespace DonkaPhiPisa.Monsters
         {
             PlayerHazing best = null;
             isolation = -1f;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive || p.state != HazeState.None) continue;
                 float nearest = float.MaxValue;
-                foreach (PlayerHazing o in PlayerHazing.ServerPlayers)
+                foreach (PlayerHazing o in PlayerHazing.NPCTargets)
                     if (o != null && o != p && o.IsAlive) nearest = Mathf.Min(nearest, FlatDistance(o.transform.position, p.transform.position));
                 if (nearest > isolation) { isolation = nearest; best = p; }
             }
@@ -282,7 +282,7 @@ namespace DonkaPhiPisa.Monsters
         private static bool SeenByAnyone(Vector3 spot)
         {
             Vector3 body = spot + Vector3.up * 1.3f;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 Vector3 eye = p.EyePosition;
@@ -296,7 +296,7 @@ namespace DonkaPhiPisa.Monsters
         {
             int count = 0;
             PlayerHazing pick = null;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 count++;
@@ -308,7 +308,7 @@ namespace DonkaPhiPisa.Monsters
         private static float NearestPlayer(Vector3 point)
         {
             float d = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 if (p != null && p.IsAlive) d = Mathf.Min(d, FlatDistance(p.transform.position, point));
             return d;
         }

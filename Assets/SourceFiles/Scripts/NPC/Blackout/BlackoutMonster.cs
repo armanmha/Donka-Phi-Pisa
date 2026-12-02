@@ -326,7 +326,7 @@ namespace DonkaPhiPisa.NPC
             PlayerHazing best = null;
             bestLevel = 0f;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive)
                 {
@@ -511,7 +511,7 @@ namespace DonkaPhiPisa.NPC
         private bool UpdateStare()
         {
             bool staring = false;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (IsStaringAtMe(p))
                 {
@@ -809,7 +809,7 @@ namespace DonkaPhiPisa.NPC
         private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
         private void OnDisable() => Active.Remove(this);
 
-        private const string LabelKey = "blackout.label", LabelText = "Show Blackout", DebugGroup = "Blackout";
+        private const string LabelKey = "blackout.label", LabelText = "Show Blackout", DebugGroup = "NPCs/Blackout";
 
         /// <summary>A waypoint over it (what it's doing, distance), pinned to the screen edge when it's off screen.
         /// Off unless "Show Blackout" is ticked in the debug menu (` key).</summary>

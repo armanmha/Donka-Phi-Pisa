@@ -344,7 +344,7 @@ namespace DonkaPhiPisa.NPC
             float closestSpotter = float.MaxValue;
             bool busy = IsBusy;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 Vector3 pos = p.transform.position;
@@ -408,7 +408,7 @@ namespace DonkaPhiPisa.NPC
             _lastSensed = Time.time;
 
             var candidates = new List<PlayerHazing>();
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 if (p != null && p.IsAlive && p.state == HazeState.None &&
                     !(_escapedUntil.TryGetValue(p, out float until) && Time.time < until)) candidates.Add(p);
             if (candidates.Count == 0) return;
@@ -635,7 +635,7 @@ namespace DonkaPhiPisa.NPC
         {
             if (IsBusy || Time.time < _bumpAllowedAt) return false;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.ServerCanBeHazed) continue;
                 Vector3 d = p.transform.position - transform.position;
@@ -858,7 +858,7 @@ namespace DonkaPhiPisa.NPC
             if (!isServer || !_ready) { Debug.LogWarning("[FratBrother] Enter Play mode as host first."); return; }
             PlayerHazing nearest = null;
             float best = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.ServerCanBeHazed) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
@@ -877,7 +877,7 @@ namespace DonkaPhiPisa.NPC
         private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
         private void OnDisable() => Active.Remove(this);
 
-        private const string LabelsKey = "fratbros.labels", LabelsText = "Show frat bros", DebugGroup = "Frat Brothers";
+        private const string LabelsKey = "fratbros.labels", LabelsText = "Show frat bros", DebugGroup = "NPCs/Frat Brothers";
 
         /// <summary>A waypoint over every brother (state, what he's doing, distance), pinned to the screen edge when he's
         /// off screen. Off unless "Show frat bros" is ticked in the debug menu (` key).</summary>

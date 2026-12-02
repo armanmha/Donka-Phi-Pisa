@@ -243,7 +243,7 @@ namespace DonkaPhiPisa.Monsters
         /// </summary>
         private bool Targetable(PlayerHazing p)
         {
-            if (p == null || !p.IsAlive || p.state != HazeState.None) return false;
+            if (p == null || !p.IsAlive || p.state != HazeState.None || p.debugHidden) return false;
             foreach (DonkaPhiPisa.Props.PledgeVan van in _vans)
                 if (van != null && van.arrived && van.InZone(p.transform.position + Vector3.up * 0.9f)) return false;
             return true;
@@ -539,7 +539,7 @@ namespace DonkaPhiPisa.Monsters
             PlayerHazing looker = null;
             float closestSpotter = float.MaxValue;
 
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (!Targetable(p)) continue;
                 Vector3 pos = p.transform.position;
@@ -623,7 +623,7 @@ namespace DonkaPhiPisa.Monsters
             PlayerHazing brightest = null;
             if (lightWorks)
             {
-                foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+                foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 {
                     if (p == null || !p.IsAlive) continue;
                     float amount = LightFrom(p);
@@ -706,7 +706,7 @@ namespace DonkaPhiPisa.Monsters
             if (KnowsWhere(_target, out _)) return true;
             _target = null;
             float best = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (!KnowsWhere(p, out Vector3 pos)) continue;
                 float d = Vector3.Distance(transform.position, pos);
@@ -720,7 +720,7 @@ namespace DonkaPhiPisa.Monsters
         {
             PlayerHazing best = null;
             float bestD = Mathf.Min(huntRange, stalkRange); // don't go after someone it'd give up on straight away
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (!Targetable(p)) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
@@ -746,7 +746,7 @@ namespace DonkaPhiPisa.Monsters
         {
             PlayerHazing closest = null;
             float best = Mathf.Min(stalkRange, targetDistance - switchTargetMargin);
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (!Targetable(p) || p == _target) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
@@ -956,7 +956,7 @@ namespace DonkaPhiPisa.Monsters
 
             // push away from everyone nearby, closer players pushing harder
             Vector3 push = Vector3.zero;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 Vector3 away = transform.position - p.transform.position;
@@ -995,7 +995,7 @@ namespace DonkaPhiPisa.Monsters
         private static float NearestPlayerDistance(Vector3 point)
         {
             float best = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 best = Mathf.Min(best, Vector3.Distance(point, p.transform.position));
@@ -1128,7 +1128,7 @@ namespace DonkaPhiPisa.Monsters
         /// <summary>Every Wendigo in this game right now (server and clients).</summary>
         public static readonly List<Wendigo> Active = new List<Wendigo>();
 
-        private const string DebugGroup = "Wendigo";
+        private const string DebugGroup = "NPCs/Wendigo";
         private static bool ShowCompass => DebugOptions.Get("wendigo.compass", "Compass HUD", false, DebugGroup);
         private static bool ShowLabel => DebugOptions.Get("wendigo.label", "State label above it", false, DebugGroup);
         private static bool ShowColours => DebugOptions.Get("wendigo.colours", "Colour by state", false, DebugGroup);
@@ -1157,8 +1157,8 @@ namespace DonkaPhiPisa.Monsters
         public override void OnStartClient()
         {
             if (!Active.Contains(this)) Active.Add(this);
-            DebugOptions.AddInfo(this, "Wendigo", () => $"State: {StateLabel(state)}");
-            DebugOptions.AddInfo(this, "Wendigo", TargetText);
+            DebugOptions.AddInfo(this, DebugGroup, () => $"State: {StateLabel(state)}");
+            DebugOptions.AddInfo(this, DebugGroup, TargetText);
         }
 
         public override void OnStopClient()
@@ -1298,7 +1298,7 @@ namespace DonkaPhiPisa.Monsters
         {
             if (!isServer || !_ready) return;
             float best = float.MaxValue;
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
             {
                 if (p == null || !p.IsAlive) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);

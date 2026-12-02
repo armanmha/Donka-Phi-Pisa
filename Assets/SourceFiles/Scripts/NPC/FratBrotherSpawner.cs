@@ -73,16 +73,19 @@ namespace DonkaPhiPisa.NPC
 
                 if (players.Count > 0 && Spawned.Count < target && Time.time >= nextSpawn)
                 {
-                    if (TryFindSpot(settings, players, boundary, water, trees, out Vector3 spot))
+                    // all the missing brothers come out together (not one every Spawn Gap seconds)
+                    int missing = target - Spawned.Count;
+                    for (int n = 0; n < missing; n++)
                     {
+                        if (!TryFindSpot(settings, players, boundary, water, trees, out Vector3 spot)) break;
                         GameObject go = Object.Instantiate(settings.prefab, spot, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
                         if (go.TryGetComponent(out FratBrotherNPC tuned)) settings.ApplyTo(tuned); // forest numbers: bigger map, sharper senses
                         NetworkServer.Spawn(go);
                         if (go.TryGetComponent(out FratBrotherNPC npc)) Spawned.Add(npc);
-                        nextSpawn = Time.time + Range(settings.spawnGap);
                         Debug.Log($"[FratBrothers] A frat brother came out at {spot} ({Spawned.Count}/{target}).");
                     }
-                    else nextSpawn = Time.time + 5f; // nowhere hidden right now: try again soon
+                    // any that found nowhere hidden right now try again soon
+                    if (Spawned.Count < target) nextSpawn = Time.time + 5f;
                 }
                 else if (Spawned.Count > target)
                 {
@@ -206,7 +209,7 @@ namespace DonkaPhiPisa.NPC
         private static List<PlayerHazing> AlivePlayers()
         {
             var list = new List<PlayerHazing>();
-            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            foreach (PlayerHazing p in PlayerHazing.NPCTargets)
                 if (p != null && p.IsAlive) list.Add(p);
             return list;
         }

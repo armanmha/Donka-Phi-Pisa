@@ -4,6 +4,7 @@ using DonkaPhiPisa.Consumables;
 using DonkaPhiPisa.Health;
 using DonkaPhiPisa.NPC;
 using Mirror;
+using StarterAssets;
 using UnityEngine;
 
 namespace DonkaPhiPisa.UI
@@ -13,12 +14,22 @@ namespace DonkaPhiPisa.UI
     /// health, hazing, how drunk you are and for how much longer, your strikes, and every consequence on you
     /// (pants down, must drink, slapped...) with what it does to you (slower, can't sprint / jump / use items).
     /// Tick "Show my status on screen" to keep it up in the corner while you play.
+    /// Cheats for testing, also under You:
+    ///   Fly        - no gravity: move where you look, Jump = up, Crouch = down, Sprint = fast
+    ///   Invincible - no damage and no dying (the server is told, so it works for clients too)
+    ///   Invisible  - the frat brothers, the Wendigo and the Blackout don't notice you
     /// Editor and development builds only. Creates itself.
     /// </summary>
     public class PlayerStatusDebug : MonoBehaviour
     {
         private const string Group = "You";
         private const string OnScreenKey = "you.status", OnScreenLabel = "Show my status on screen";
+        private const string FlyKey = "you.fly", FlyLabel = "Fly (Jump = up, Crouch = down, Sprint = fast)";
+        private const string InvincibleKey = "you.invincible", InvincibleLabel = "Invincible";
+        private const string InvisibleKey = "you.invisible", InvisibleLabel = "Invisible (NPCs ignore you)";
+
+        private FirstPersonController _fpc;
+        private bool? _sentInvincible, _sentInvisible; // what we last asked the server for (null = nothing yet)
 
         private NetworkIdentity _owner;
         private PlayerHealth _health;
@@ -42,8 +53,11 @@ namespace DonkaPhiPisa.UI
 
         private void Start()
         {
-            DebugOptions.SetAvailability(OnScreenKey, OnScreenLabel, false, Group,
-                () => NetworkClient.localPlayer != null, "not in a game");
+            System.Func<bool> inGame = () => NetworkClient.localPlayer != null;
+            DebugOptions.SetAvailability(FlyKey, FlyLabel, false, Group, inGame, "not in a game", ignoreMaster: true);
+            DebugOptions.SetAvailability(InvincibleKey, InvincibleLabel, false, Group, inGame, "not in a game", ignoreMaster: true);
+            DebugOptions.SetAvailability(InvisibleKey, InvisibleLabel, false, Group, inGame, "not in a game", ignoreMaster: true);
+            DebugOptions.SetAvailability(OnScreenKey, OnScreenLabel, false, Group, inGame, "not in a game");
             DebugOptions.AddInfo(this, Group, () => Find() ? HealthLine() : "Not in a game");
             DebugOptions.AddInfo(this, Group, () => Find() ? HazingLine() : "");
             DebugOptions.AddInfo(this, Group, () => Find() ? DrunkLine() : "");
@@ -52,6 +66,27 @@ namespace DonkaPhiPisa.UI
         }
 
         private void OnDestroy() => DebugOptions.RemoveInfo(this);
+
+        /// <summary>Applies Fly / Invincible / Invisible to your player (and to the new one after a map change).</summary>
+        private void Update()
+        {
+            if (!Find()) return;
+            bool fly = DebugOptions.Get(FlyKey, FlyLabel, false, Group, ignoreMaster: true);
+            bool invincible = DebugOptions.Get(InvincibleKey, InvincibleLabel, false, Group, ignoreMaster: true);
+            bool invisible = DebugOptions.Get(InvisibleKey, InvisibleLabel, false, Group, ignoreMaster: true);
+
+            if (_fpc != null && _fpc.DebugFly != fly) _fpc.DebugFly = fly;
+            if (_health != null && _health.debugInvincible != invincible && _sentInvincible != invincible)
+            {
+                _health.CmdSetDebugInvincible(invincible);
+                _sentInvincible = invincible;
+            }
+            if (_hazing != null && _hazing.debugHidden != invisible && _sentInvisible != invisible)
+            {
+                _hazing.CmdSetDebugHidden(invisible);
+                _sentInvisible = invisible;
+            }
+        }
 
         /// <summary>Finds the local player's parts (again when the player object changes, e.g. a new map).</summary>
         private bool Find()
@@ -66,6 +101,8 @@ namespace DonkaPhiPisa.UI
             _consumer = me.GetComponentInChildren<PlayerConsumer>();
             _drunk = me.GetComponentInChildren<DrunkEffects>();
             _consequences = me.GetComponentInChildren<PlayerConsequences>();
+            _fpc = me.GetComponentInChildren<FirstPersonController>();
+            _sentInvincible = _sentInvisible = null; // a new player object: tell the server again
             return true;
         }
 
@@ -75,7 +112,10 @@ namespace DonkaPhiPisa.UI
         {
             string hp = _health == null ? "Health: ?" : _health.isDead ? "DEAD" : $"Health: {_health.health}/{_health.maxHealth}";
             string strikes = _strikes != null ? $"   Strikes: {_strikes.strikes}/{_strikes.maxStrikes}" : "";
-            return hp + strikes;
+            string cheats = (_fpc != null && _fpc.DebugFly ? "  [fly]" : "") +
+                            (_health != null && _health.debugInvincible ? "  [invincible]" : "") +
+                            (_hazing != null && _hazing.debugHidden ? "  [invisible]" : "");
+            return hp + strikes + cheats;
         }
 
         private string HazingLine()

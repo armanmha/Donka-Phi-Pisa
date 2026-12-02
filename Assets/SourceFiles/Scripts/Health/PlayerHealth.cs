@@ -109,10 +109,20 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- server API ----------------
 
+        /// <summary>Debug ("Invincible" in the debug menu): no damage and no dying, from anything.</summary>
+        [SyncVar] public bool debugInvincible;
+
+        /// <summary>Local player: turn Invincible on/off (the server takes the damage, so it has to know).</summary>
+        [Command]
+        public void CmdSetDebugInvincible(bool on)
+        {
+            if (DebugAllowed) debugInvincible = on;
+        }
+
         [Server]
         public void TakeDamage(int amount)
         {
-            if (isDead || amount <= 0) return;
+            if (isDead || amount <= 0 || debugInvincible) return;
             health = Mathf.Max(0, health - amount);
             if (health == 0) Die();
         }
@@ -132,7 +142,7 @@ namespace DonkaPhiPisa.Health
         [Server]
         public void Kill(Transform paddleSpawn = null)
         {
-            if (isDead) return;
+            if (isDead || debugInvincible) return;
 
             if (paddleSpawn != null)
             {

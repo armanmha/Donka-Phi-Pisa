@@ -30,6 +30,8 @@ namespace DonkaPhiPisa.UI
             /// (e.g. the monster it's about hasn't spawned yet), with <see cref="waitingNote"/> next to it.</summary>
             public Func<bool> available;
             public string waitingNote;
+            /// <summary>Set for a button (AddAction) instead of a checkbox: run when it's clicked.</summary>
+            public Action action;
             public bool Available
             {
                 get
@@ -98,6 +100,37 @@ namespace DonkaPhiPisa.UI
             Option o = ByKey[key];
             o.available = available;
             o.waitingNote = note;
+        }
+
+        /// <summary>
+        /// A button in the debug menu (not a checkbox): runs <paramref name="run"/> when clicked. Greyed out with
+        /// <paramref name="note"/> while <paramref name="available"/> returns false. Shown under group like the checkboxes.
+        /// </summary>
+        public static void AddAction(string key, string label, string group, Action run, Func<bool> available = null, string note = null)
+        {
+            if (!Allowed) return;
+            if (!ByKey.TryGetValue(key, out Option o))
+            {
+                o = new Option { key = key, group = group };
+                ByKey[key] = o;
+                Options.Add(o);
+            }
+            o.label = label;
+            o.group = group;
+            o.action = run;
+            o.available = available;
+            o.waitingNote = note;
+        }
+
+        /// <summary>Section order in the menu. A group "NPCs/Name" is listed under an "NPCs" heading as its own sub-section.</summary>
+        public static readonly string[] GroupOrder = { "World", "NPCs/Frat Brothers", "NPCs/Wendigo", "NPCs/Blackout", "You" };
+
+        public static int GroupRank(string group)
+        {
+            int i = Array.IndexOf(GroupOrder, group);
+            if (i >= 0) return i * 10;
+            if (group.StartsWith("NPCs/")) return 35;       // any other NPC: after the Blackout
+            return 50;                                      // anything else: before You
         }
 
         /// <summary>Turns an option on or off by key (registering it first if nothing has asked for it yet).</summary>
@@ -256,7 +289,7 @@ namespace DonkaPhiPisa.UI
         // ---------------- look: plain Arial everywhere, no hover effects except red on the checkboxes ----------------
 
         private static Font _arial;
-        private GUIStyle _label, _labelRight, _heading, _title;
+        private GUIStyle _label, _labelRight, _heading, _subHeading, _title, _button;
 
         internal static Font Arial
         {
@@ -269,7 +302,17 @@ namespace DonkaPhiPisa.UI
             }
         }
 
-        private static readonly Color HoverRed = new Color(1f, 0.32f, 0.28f);
+        private static readonly Color HoverRed = Color.white; // hover: text goes pure white
+        private static readonly Color OnGreen = new Color(0.55f, 1f, 0.5f);
+
+        /// <summary>An on/off switch drawn as a button: "● label" while on (pressed in, green), "○ label" while off.
+        /// Sized to its text, like the action buttons.</summary>
+        private bool Switch(float x, float y, float maxWidth, float rowHeight, bool on, string text, float s)
+        {
+            string shown = (on ? "\u25CF  " : "\u25CB  ") + text;
+            float w = Mathf.Min(maxWidth, _toggle.CalcSize(new GUIContent(shown)).x + 24f * s);
+            return GUI.Toggle(new Rect(x, y + 2f * s, w, rowHeight - 4f * s), on, shown, _toggle);
+        }
 
         private static GUIStyle MakeLabel(int size, TextAnchor anchor, FontStyle fontStyle = FontStyle.Normal)
         {
@@ -288,21 +331,26 @@ namespace DonkaPhiPisa.UI
             _label = MakeLabel(body, TextAnchor.MiddleLeft);
             _labelRight = MakeLabel(body, TextAnchor.MiddleRight);
             _heading = MakeLabel(head, TextAnchor.LowerLeft, FontStyle.Bold);
+            _subHeading = MakeLabel(Mathf.RoundToInt(17.5f * s), TextAnchor.LowerLeft, FontStyle.Bold);
+
+            _button = new GUIStyle(GUI.skin.button) { font = Arial, fontSize = body, wordWrap = false, alignment = TextAnchor.MiddleLeft };
+            _button.padding.left = _button.padding.right = Mathf.RoundToInt(10f * s);
+            _button.normal.textColor = _button.focused.textColor = HudTheme.White;
+            _button.hover.textColor = _button.active.textColor = HoverRed; // hover: just pure white text, like the switches
             _title = MakeLabel(title, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            _toggle = new GUIStyle(GUI.skin.toggle) { font = Arial, fontSize = body, wordWrap = false };
-            _toggle.padding.left = Mathf.RoundToInt(24f * s);
+            // the on/off switches look like the buttons too: a button that stays pressed in (green text) while it's on
             Color white = HudTheme.White;
-            _toggle.normal.textColor = _toggle.onNormal.textColor = white;
-            // hovering a checkbox just turns its text red (the checkbox picture itself doesn't change)
-            _toggle.hover.background = _toggle.normal.background;
-            _toggle.onHover.background = _toggle.onNormal.background;
+            _toggle = new GUIStyle(_button) { alignment = TextAnchor.MiddleLeft };
+            _toggle.padding.left = _toggle.padding.right = Mathf.RoundToInt(10f * s);
+            Texture2D up = GUI.skin.button.normal.background, down = GUI.skin.button.active.background;
+            _toggle.normal.background = _toggle.hover.background = _toggle.focused.background = up;
+            _toggle.onNormal.background = _toggle.onHover.background = _toggle.onFocused.background = down;
+            _toggle.active.background = _toggle.onActive.background = down;
+            _toggle.normal.textColor = _toggle.focused.textColor = white;
+            _toggle.onNormal.textColor = _toggle.onFocused.textColor = OnGreen;
             _toggle.hover.textColor = _toggle.onHover.textColor = HoverRed;
-            _toggle.active.background = _toggle.normal.background;
-            _toggle.onActive.background = _toggle.onNormal.background;
             _toggle.active.textColor = _toggle.onActive.textColor = HoverRed;
-            _toggle.focused = _toggle.normal;
-            _toggle.onFocused = _toggle.onNormal;
         }
 
         private static void Label(Rect r, string text, GUIStyle style, Color color)
@@ -321,16 +369,25 @@ namespace DonkaPhiPisa.UI
             IReadOnlyList<DebugOptions.Option> options = DebugOptions.AllOptions;
             IReadOnlyList<DebugOptions.Info> infos = DebugOptions.AllInfo;
 
-            // sections: every group that has a checkbox or a readout, in the order they appeared
+            // sections: World, NPCs (Frat Brothers, Wendigo, Blackout), You; anything else before You
             _groups.Clear();
             foreach (DebugOptions.Option o in options) if (!_groups.Contains(o.group)) _groups.Add(o.group);
             foreach (DebugOptions.Info i in infos) if (!_groups.Contains(i.group)) _groups.Add(i.group);
+            var appeared = new List<string>(_groups);
+            _groups.Sort((a, b) =>
+            {
+                int c = DebugOptions.GroupRank(a).CompareTo(DebugOptions.GroupRank(b));
+                return c != 0 ? c : appeared.IndexOf(a).CompareTo(appeared.IndexOf(b));
+            });
 
-            float row = 28f * s, heading = 36f * s, pad = 18f * s, width = 520f * s;
+            float row = 30f * s, heading = 36f * s, subHeading = 30f * s, pad = 18f * s, width = 520f * s;
             float contentHeight = 0f;
+            bool npcHeadingCounted = false;
             foreach (string g in _groups)
             {
-                contentHeight += heading;
+                bool npc = g.StartsWith("NPCs/");
+                if (npc && !npcHeadingCounted) { contentHeight += heading; npcHeadingCounted = true; }
+                contentHeight += npc ? subHeading : heading;
                 foreach (DebugOptions.Info i in infos) if (i.group == g) contentHeight += row;
                 foreach (DebugOptions.Option o in options) if (o.group == g) contentHeight += row;
             }
@@ -358,7 +415,7 @@ namespace DonkaPhiPisa.UI
             Label(new Rect(x, y, w, row), $"You are: {role}", _label, white); y += row + 10f * s;
 
             // master switch
-            bool all = GUI.Toggle(new Rect(x, y, w, row), DebugOptions.ShowAll, "Show debug info", _toggle);
+            bool all = Switch(x, y, w, row, DebugOptions.ShowAll, "Show debug info", s);
             if (all != DebugOptions.ShowAll) DebugOptions.ShowAll = all;
             if (!expanded) return;
             y += row + 4f * s;
@@ -376,16 +433,34 @@ namespace DonkaPhiPisa.UI
             var content = new Rect(0f, 0f, w - 20f * s, contentHeight);
             _scroll = GUI.BeginScrollView(view, _scroll, content);
             float cy = 0f;
+            bool npcHeadingDrawn = false;
             foreach (string g in _groups)
             {
-                Label(new Rect(0f, cy, content.width, heading), g, _heading, HudTheme.Yellow);
-                cy += heading;
+                bool npc = g.StartsWith("NPCs/");
+                float indent = npc ? 14f * s : 0f;
+                if (npc && !npcHeadingDrawn)
+                {
+                    Label(new Rect(0f, cy, content.width, heading), "NPCs", _heading, HudTheme.Yellow);
+                    cy += heading;
+                    npcHeadingDrawn = true;
+                }
+                if (npc)
+                {
+                    Label(new Rect(indent, cy, content.width - indent, subHeading), g.Substring(5), _subHeading, HudTheme.Yellow);
+                    cy += subHeading;
+                }
+                else
+                {
+                    Label(new Rect(0f, cy, content.width, heading), g, _heading, HudTheme.Yellow);
+                    cy += heading;
+                }
+
                 foreach (DebugOptions.Info i in infos)
                 {
                     if (i.group != g) continue;
                     string text;
                     try { text = i.text(); } catch { text = "-"; }
-                    Label(new Rect(10f * s, cy, content.width - 10f * s, row), text, _label, white);
+                    Label(new Rect(indent + 10f * s, cy, content.width - indent - 10f * s, row), text, _label, white);
                     cy += row;
                 }
                 foreach (DebugOptions.Option o in options)
@@ -395,9 +470,21 @@ namespace DonkaPhiPisa.UI
                     bool wasEnabled = GUI.enabled;
                     GUI.enabled = usable;
                     string text = o.label + (usable || string.IsNullOrEmpty(o.waitingNote) ? "" : "  (" + o.waitingNote + ")");
-                    bool on = GUI.Toggle(new Rect(0f, cy, content.width, row), o.on, text, _toggle);
+                    if (o.action != null)
+                    {
+                        // a button, not a checkbox
+                        var br = new Rect(indent, cy + 2f * s, Mathf.Min(content.width - indent, _button.CalcSize(new GUIContent(text)).x + 24f * s), row - 4f * s);
+                        if (GUI.Button(br, text, _button) && usable)
+                        {
+                            try { o.action(); } catch (Exception e) { Debug.LogException(e); }
+                        }
+                    }
+                    else
+                    {
+                        bool on = Switch(indent, cy, content.width - indent, row, o.on, text, s);
+                        if (usable && on != o.on) DebugOptions.Set(o, on);
+                    }
                     GUI.enabled = wasEnabled;
-                    if (usable && on != o.on) DebugOptions.Set(o, on);
                     cy += row;
                 }
             }
@@ -473,6 +560,47 @@ namespace DonkaPhiPisa.UI
                 if (agent != null && agent.isOnNavMesh) agent.isStopped = false;
             }
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Debug buttons under World (host only, since the host runs the objectives):
+    ///   "Complete all objectives"      - every required order except "Find the exit", so the van pulls up and you can leave
+    ///   "Complete optional objectives" - every optional one (the wanted list, the paddle when it isn't tonight's objective...)
+    /// Each greys out once there's nothing left for it to do.
+    /// </summary>
+    public static class WorldDebugActions
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Register()
+        {
+            DebugOptions.AddAction("world.completeobjectives", "Complete all objectives (host only)", "World",
+                () => Complete(optional: false), () => AnyLeft(optional: false), "host only, none left");
+            DebugOptions.AddAction("world.completeoptional", "Complete optional objectives (host only)", "World",
+                () => Complete(optional: true), () => AnyLeft(optional: true), "host only, none left");
+        }
+
+        private static bool Matches(DonkaPhiPisa.Objectives.ObjectiveState o, bool optional) =>
+            !o.done && o.optional == optional && o.id != DonkaPhiPisa.Objectives.ObjectiveTracker.ExitId;
+
+        private static bool AnyLeft(bool optional)
+        {
+            var tracker = DonkaPhiPisa.Objectives.ObjectiveTracker.Instance;
+            if (!NetworkServer.active || tracker == null) return false;
+            foreach (DonkaPhiPisa.Objectives.ObjectiveState o in tracker.objectives)
+                if (Matches(o, optional)) return true;
+            return false;
+        }
+
+        private static void Complete(bool optional)
+        {
+            var tracker = DonkaPhiPisa.Objectives.ObjectiveTracker.Instance;
+            if (!NetworkServer.active || tracker == null) return;
+            var ids = new List<string>();
+            foreach (DonkaPhiPisa.Objectives.ObjectiveState o in tracker.objectives)
+                if (Matches(o, optional)) ids.Add(o.id);
+            foreach (string id in ids) tracker.ServerComplete(id);
+            Debug.Log($"[Debug] Completed {ids.Count} {(optional ? "optional" : "required")} objective(s): {string.Join(", ", ids)}");
         }
     }
 }

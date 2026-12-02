@@ -5,6 +5,7 @@ using DonkaPhiPisa.Monsters;
 using DonkaPhiPisa.NPC;
 using DonkaPhiPisa.Donkey;
 using DonkaPhiPisa.Flashlight;
+using DonkaPhiPisa.Levels;
 using DonkaPhiPisa.Networking;
 using DonkaPhiPisa.Objectives;
 using DonkaPhiPisa.Objectives.OldPaddle;
@@ -33,7 +34,7 @@ namespace DonkaPhiPisa.UI
     ///                       100 m search circle the stone altar is somewhere inside (not centred on it, so the team
     ///                       still has to look; the same circle for everyone, worked out from where the altar spawned)
     ///       TP the Trees:   the cooler with the TP, then the marked trees
-    ///       Find the exit:  the van, once it has arrived
+    ///       Once every main objective is done: the ways out, the van (where it's parked) and the ravine exit
     ///     plus any objective with a target set (ObjectiveTracker.ServerSetTarget / ObjectiveTarget).
     ///     Optional orders (the wanted junk list) aren't shown.
     ///
@@ -259,7 +260,6 @@ namespace DonkaPhiPisa.UI
 
             // the current (first unfinished, required) step of each objective group; ungrouped orders each count alone
             var seenGroups = new HashSet<string>();
-            int requiredLeft = 0;
             var current = new List<ObjectiveState>();
             bool altarLeft = false, candlesLeft = false;
             foreach (ObjectiveState o in tracker.objectives)
@@ -268,7 +268,6 @@ namespace DonkaPhiPisa.UI
                 if (o.id == PaddlePieceSpawner.PlaceStepId || o.id == PaddlePieceSpawner.CandlesStepId || o.id == PaddlePieceSpawner.RitualStepId)
                     altarLeft = true;
                 if (o.id == PaddlePieceSpawner.CandlesStepId) candlesLeft = true;
-                if (o.id != ObjectiveTracker.ExitId) requiredLeft++;
                 if (!string.IsNullOrEmpty(o.group) && !seenGroups.Add(o.group)) continue;
                 current.Add(o);
             }
@@ -294,11 +293,6 @@ namespace DonkaPhiPisa.UI
                             if (t.objective) Add(t.transform.position, "Marked tree");
                         break;
 
-                    case ObjectiveTracker.ExitId: // the van, once the work's done and it has pulled up
-                        if (requiredLeft > 0) break;
-                        foreach (PledgeVan v in FindObjectsByType<PledgeVan>(FindObjectsSortMode.None))
-                            if (v.phase == PledgeVan.Phase.AtExit && v.arrived) Add(v.transform.position, "Exit");
-                        break;
                 }
             }
 
@@ -312,6 +306,15 @@ namespace DonkaPhiPisa.UI
                     _altarCircleCentre = AltarCircleCentre(altar.transform.position);
                 }
             }
+            // every main objective done: the ways out (the van where it's parked, and the ravine exit)
+            if (tracker.ReadyToLeave)
+            {
+                foreach (PledgeVan v in FindObjectsByType<PledgeVan>(FindObjectsSortMode.None))
+                    if (v.phase == PledgeVan.Phase.AtExit) Add(v.transform.position, "Exit: van");
+                foreach (LevelExitZone e in FindObjectsByType<LevelExitZone>(FindObjectsSortMode.None))
+                    if (e.enabled) Add(e.transform.position, "Exit: ravine"); // off for now (RavineExit): the van's the way out
+            }
+
             // things to use, always shown
             foreach (RechargeStation st in FindObjectsByType<RechargeStation>(FindObjectsSortMode.None))
                 AddInteractable(st.transform.position, "Flashlight station");
