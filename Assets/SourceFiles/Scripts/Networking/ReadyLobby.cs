@@ -318,6 +318,16 @@ namespace DonkaPhiPisa.Networking
                 NetworkClient.RegisterSpawnHandler(MemberAssetId, (position, assetId) => MakeMember(position), Destroy);
                 _clientHooked = true;
             }
+
+            // A player who joins a lobby never becomes "ready": their NetworkManager waits for the map scene before
+            // saying it is, and the lobby has no scene change. Mirror silently drops commands from a client that isn't
+            // ready, voice included, so nobody could hear them. Once the lobby says it's open, say we're ready. (When the
+            // game starts the server sets everyone not ready, then they ready up again once the map has loaded.)
+            if (_clientOpen && !NetworkServer.active && NetworkClient.isConnected && !NetworkClient.ready)
+            {
+                Debug.Log("[Lobby] In the lobby: telling the host we're ready to send (voice chat).");
+                NetworkClient.Ready();
+            }
         }
 
         private void OnStateMessage(LobbyStateMessage msg)

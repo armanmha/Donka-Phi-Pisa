@@ -36,7 +36,7 @@ namespace DonkaPhiPisa.Networking
         [Tooltip("Players per online lobby, host included.")]
         [Range(2, 16)] public int maxPlayers = 4;
         [Tooltip("Seconds between lobby list refreshes while the list is open.")]
-        public float refreshEvery = 5f;
+        public float refreshEvery = 3f;
         [Tooltip("Seconds to wait for Epic sign-in before giving up.")]
         public float signInTimeout = 20f;
 
@@ -190,11 +190,22 @@ namespace DonkaPhiPisa.Networking
         /// <summary>Searches for lobbies now (the list also refreshes by itself while WantList is set).</summary>
         public void Refresh()
         {
+            // a search that never answered (lost callback, Epic hiccup) mustn't stop the list refreshing for good
+            if (_searching && Time.unscaledTime - _searchStarted > SearchTimeout) _searching = false;
             if (!Available || _searching) return;
             _searching = true;
+            _searchStarted = Time.unscaledTime;
             _nextRefresh = Time.unscaledTime + refreshEvery;
-            _lobby.FindLobbies(50);
+            try { _lobby.FindLobbies(50); }
+            catch (System.Exception e)
+            {
+                _searching = false;
+                Debug.LogException(e);
+            }
         }
+
+        private const float SearchTimeout = 10f;
+        private float _searchStarted;
 
         /// <summary>
         /// How many lobbies the last search found that are hidden because they're from a different version of the game
@@ -242,11 +253,12 @@ namespace DonkaPhiPisa.Networking
             {
                 if (details == null) continue;
                 string version = ReadString(details, VersionKey);
+                if (version == null) continue; // still being set up by its host (the next refresh will have it)
                 if (version != Application.version)
                 {
                     // a different build of the game: they couldn't play together, so it isn't listed (but it's counted)
                     HiddenOtherVersion++;
-                    OtherVersion = version ?? "unknown";
+                    OtherVersion = version;
                     continue;
                 }
 

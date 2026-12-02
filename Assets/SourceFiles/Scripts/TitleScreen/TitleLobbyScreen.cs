@@ -22,7 +22,7 @@ namespace DonkaPhiPisa.TitleScreen
     public class TitleLobbyScreen : MonoBehaviour
     {
         // the menu's layout (pixels on the 1920x1080 canvas, from the top-left; see TitleMenuBuilder)
-        private const float ListX = 164f, InfoY = 462f, FirstRowY = 534f, RowSpacing = 62f, ActionY = 830f, BackY = 955f;
+        private const float ListX = 164f, InfoY = 462f, JoinY = 504f, FirstRowY = 580f, RowSpacing = 62f, ActionY = 830f, BackY = 955f;
         private const float NameScreenY = 534f, ContinueY = 619f; // the Your Name screen: the box, then Continue
         private const float StateX = 640f, SpeakerX = 590f, SpeakerSize = 34f;
         private static readonly Color Bone = new Color(0.93f, 0.89f, 0.78f, 1f);
@@ -32,7 +32,7 @@ namespace DonkaPhiPisa.TitleScreen
 
         private TitleMenu _menu;
         private GameObject _screen;
-        private TMP_Text _info;
+        private TMP_Text _info, _join;
         private Button _action, _leave;
         private TMP_Text _actionLabel, _leaveLabel;
         private TMP_FontAsset _nameFont, _plainFont;
@@ -98,6 +98,9 @@ namespace DonkaPhiPisa.TitleScreen
             _screen = screen;
 
             _info = NewText("Info", ListX, InfoY, 1100f, _plainFont, 28f, BoneDim);
+            // how friends can join (the online lobby's name, or this computer's address), under the title rather than
+            // crammed onto the status line next to Close Lobby
+            _join = NewText("How To Join", ListX, JoinY, 1100f, _plainFont, 22f, BoneDim);
 
             // Ready Up, and Leave Lobby where Back usually sits
             _action = Clone(browse.rowTemplate.gameObject, "Ready Up", ListX, ActionY, out _actionLabel);
@@ -351,6 +354,14 @@ namespace DonkaPhiPisa.TitleScreen
             if (inLobby) Fill();
         }
 
+        /// <summary>How friends get in: "Online lobby: Sam's lobby  (join from Browse Lobbies)", or the address for Wi-Fi.</summary>
+        private static string JoinLine()
+        {
+            string line = RejoinInfo.Line();
+            if (string.IsNullOrEmpty(line)) return "";
+            return line.Replace("rejoin", "join").Replace("Open Lobbies", "Browse Lobbies");
+        }
+
         private void Fill()
         {
             string map = ReadyLobby.Map;
@@ -377,6 +388,7 @@ namespace DonkaPhiPisa.TitleScreen
                 _info.color = BoneDim;
                 _lastTick = -1;
             }
+            _join.text = JoinLine();
 
             IReadOnlyList<RosterEntry> players = PlayerRoster.Entries;
             for (int i = 0; i < Mathf.Max(players.Count, _rows.Count); i++)
