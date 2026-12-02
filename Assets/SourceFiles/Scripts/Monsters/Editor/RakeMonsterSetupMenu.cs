@@ -27,9 +27,110 @@ namespace DonkaPhiPisa.Monsters.EditorTools
         private const string ControllerPath = RakeFolder + "/RakeMonster.controller";
         private const string ResourcesFolder = "Assets/SourceFiles/Resources/Monsters";
         private const string PrefabPath = ResourcesFolder + "/Rake.prefab";
+        public const string SoundsFolder = RakeFolder + "/Sounds";
+        public const string ScreechSoundName = "RakeScreech", LurkSoundName = "RakeLurk";
+        private const string TestScenePath = "Assets/Scenes/Test/RakeSoundTest.unity";
+
+        /// <summary>The audio clip with this name in Rake/Sounds (or anywhere under the Rake folder), or null.</summary>
+        public static AudioClip FindSound(string name)
+        {
+            foreach (string folder in new[] { SoundsFolder, RakeFolder })
+            {
+                if (!AssetDatabase.IsValidFolder(folder)) continue;
+                foreach (string guid in AssetDatabase.FindAssets(name + " t:AudioClip", new[] { folder }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (System.IO.Path.GetFileNameWithoutExtension(path) == name) return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                }
+            }
+            return null;
+        }
+
+        [MenuItem(Menu + "Play Mode: Rake First Encounter On Me", priority = 21)]
+        public static void DebutOnMe()
+        {
+            if (!Application.isPlaying || !NetworkServer.active)
+            {
+                Debug.LogWarning("[Rake] Enter Play mode and host a game first.");
+                return;
+            }
+            RakeSpawner.ServerDebutNow();
+        }
+
+        /// <summary>
+        /// A small test scene (Scenes/Test/RakeSoundTest, not in the build): the Rake on a lit floor in front of the
+        /// camera with buttons to play its screech (animation + sound together), the lurk sound and its other animations,
+        /// and sliders for the screech's timing, length, volume and pitch. Press Play to use it.
+        /// </summary>
+        [MenuItem(Menu + "Open Rake Sound Test Scene", priority = 40)]
+        public static void OpenSoundTestScene()
+        {
+            if (Application.isPlaying) { Debug.LogWarning("[Rake] Leave Play mode first."); return; }
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPrefabPath);
+            AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            if (model == null || controller == null)
+            {
+                Debug.LogWarning("[Rake] Run Tools > Donka Phi Pisa > Monsters > Build Rake Monster first.");
+                return;
+            }
+
+            UnityEngine.SceneManagement.Scene scene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
+
+            var sun = new GameObject("Light").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.2f;
+            sun.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.35f, 0.35f, 0.38f);
+
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Floor";
+            floor.transform.localScale = new Vector3(3f, 1f, 3f);
+
+            var rake = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            rake.name = "Rake";
+            rake.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Animator animator = rake.GetComponentInChildren<Animator>();
+            if (animator == null) animator = rake.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+
+            var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.gameObject.tag = "MainCamera";
+            cam.gameObject.AddComponent<AudioListener>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.08f, 0.1f);
+
+            RakeSoundPreview preview = rake.AddComponent<RakeSoundPreview>();
+            preview.animator = animator;
+            preview.cameraToMove = cam.transform;
+            // start from what the game uses
+            GameObject built = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            RakeAnimation game = built != null ? built.GetComponent<RakeAnimation>() : null;
+            preview.screechClip = game != null && game.screechClip != null ? game.screechClip : FindSound(ScreechSoundName);
+            preview.lurkClip = game != null && game.lurkClip != null ? game.lurkClip : FindSound(LurkSoundName);
+            if (game != null)
+            {
+                preview.screechVolume = game.screechVolume;
+                preview.screechSoundDelay = game.screechSoundDelay;
+                preview.screechSoundStart = game.screechSoundStart;
+                preview.screechFadeIn = game.screechFadeIn;
+                preview.screechFadeOut = game.screechFadeOut;
+                preview.lurkVolume = game.lurkVolume;
+            }
+            preview.screechSeconds = ScreechSeconds;
+
+            EnsureFolder("Assets/Scenes/Test");
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, TestScenePath);
+            Selection.activeGameObject = rake;
+            Debug.Log($"[Rake] Sound test scene ready ({TestScenePath}). Press Play and use the buttons on the left.");
+        }
 
         // how long the one-shot animations take in game (s); the clips are sped up / slowed down to fit
-        private const float ScreechSeconds = 1.0f;  // = the AI's chaseWindup (it stands still while screeching)
+        private const float ScreechSeconds = RakeAnimation.ScreechSeconds; // = the AI's chaseWindup (it stands still while screeching)
         private const float AttackSeconds = 1.0f;   // = the AI's hitRecovery (it stands still after a hit)
         private const float MaxGetUpSeconds = 3.5f;
 
@@ -41,6 +142,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPrefabPath);
             if (model == null) { Debug.LogError($"[Rake] Couldn't find {ModelPrefabPath}."); return; }
 
+            EnsureFolder(SoundsFolder); // where RakeScreech / RakeLurk go
             CapTextures();
             Dictionary<string, AnimationClip> clips = LoadClips();
             AnimatorController controller = BuildController(clips, out float getUpSeconds);
@@ -103,6 +205,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.SpeedParam, type = AnimatorControllerParameterType.Float });
             ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.LocoSpeedParam, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
             ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.SearchingParam, type = AnimatorControllerParameterType.Bool });
+            ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.StaringParam, type = AnimatorControllerParameterType.Bool });
 
             AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
 
@@ -135,8 +238,24 @@ namespace DonkaPhiPisa.Monsters.EditorTools
                 back.AddCondition(AnimatorConditionMode.IfNot, 0f, RakeAnimation.SearchingParam);
             }
 
+            // first encounter: standing tall and still, watching (back to normal the moment it bolts)
+            AnimationClip stareClip = Clip(clips, "Rake_IdleStanding");
+            if (stareClip != null)
+            {
+                AnimatorState stare = sm.AddState("Stare");
+                stare.motion = stareClip;
+                AnimatorStateTransition toStare = loco.AddTransition(stare);
+                toStare.hasExitTime = false;
+                toStare.duration = 0.4f;
+                toStare.AddCondition(AnimatorConditionMode.If, 0f, RakeAnimation.StaringParam);
+                AnimatorStateTransition back = stare.AddTransition(loco);
+                back.hasExitTime = false;
+                back.duration = 0.2f;
+                back.AddCondition(AnimatorConditionMode.IfNot, 0f, RakeAnimation.StaringParam);
+            }
+
             // one-shots, played from code (RakeAnimation), each going back to walking/running when done
-            OneShot(sm, loco, RakeAnimation.ScreechState, Clip(clips, "Rake_Screech"), ScreechSeconds);
+            OneShot(sm, loco, RakeAnimation.ScreechState, Clip(clips, "Rake_Screech"), ScreechSeconds, 0.97f); // runs right as the windup ends
             OneShot(sm, loco, RakeAnimation.Attack1State, Clip(clips, "Rake_Attack1"), AttackSeconds);
             OneShot(sm, loco, RakeAnimation.Attack2State, Clip(clips, "Rake_Attack2"), AttackSeconds);
             AnimationClip getUp = Clip(clips, "Rake_GetUp1");
@@ -147,7 +266,8 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             return ctrl;
         }
 
-        private static void OneShot(AnimatorStateMachine sm, AnimatorState back, string name, AnimationClip clip, float seconds)
+        private static void OneShot(AnimatorStateMachine sm, AnimatorState back, string name, AnimationClip clip, float seconds,
+            float exitTime = 0.85f)
         {
             if (clip == null) return;
             AnimatorState s = sm.AddState(name);
@@ -155,7 +275,7 @@ namespace DonkaPhiPisa.Monsters.EditorTools
             s.speed = seconds > 0.05f ? Mathf.Max(0.1f, clip.length / seconds) : 1f;
             AnimatorStateTransition t = s.AddTransition(back);
             t.hasExitTime = true;
-            t.exitTime = 0.85f;
+            t.exitTime = exitTime;
             t.duration = 0.15f;
         }
 
@@ -207,18 +327,24 @@ namespace DonkaPhiPisa.Monsters.EditorTools
                 if (newBrain) brain = root.AddComponent<Wendigo>();
                 brain.eyeHeight = Mathf.Clamp(height * 0.92f, 0.8f, 3.5f);
                 brain.chestHeight = Mathf.Clamp(height * 0.6f, 0.5f, 2.5f);
+                brain.chaseWindup = ScreechSeconds; // it stands still for exactly the screech, every build
                 if (newBrain)
                 {
                     brain.showDebug = false;     // no floating state text
                     brain.colorByState = false;  // keep the real materials (no solid debug colours)
                     brain.showCompass = false;   // no compass on everyone's screen
-                    brain.chaseWindup = ScreechSeconds;
                     brain.hitRecovery = AttackSeconds;
                     brain.startDelay = getUpSeconds + 0.5f; // rises out of the ground first
                 }
 
                 if (!root.TryGetComponent(out RakeAnimation anim)) anim = root.AddComponent<RakeAnimation>();
                 anim.animator = animator;
+                AudioClip screech = FindSound(ScreechSoundName), lurk = FindSound(LurkSoundName);
+                if (screech != null) anim.screechClip = screech;
+                if (lurk != null) anim.lurkClip = lurk;
+                if (anim.screechClip == null || anim.lurkClip == null)
+                    Debug.LogWarning($"[Rake] Sounds: put {ScreechSoundName} and {LurkSoundName} (any audio format) in {SoundsFolder}, " +
+                                     "then run Build Rake Monster again.");
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 Debug.Log($"[Rake] Model height measured at {height:0.00} m (eyes {brain.eyeHeight:0.00} m).");

@@ -154,6 +154,22 @@ namespace DonkaPhiPisa.Monsters
         [Tooltip("How fast it moves away from players during cooldown.")]
         public float cooldownFleeSpeed = 6f;
 
+        [Header("First encounter (RakeSpawner starts it once per run)")]
+        [Tooltip("It notices being seen by the player it's showing itself to from this far (m)...")]
+        public float debutNoticeRange = 40f;
+        [Tooltip("...when it's this close to the middle of their view (degrees), or their flashlight is on it...")]
+        public float debutViewAngle = 25f;
+        [Tooltip("...for this long (s).")]
+        public float debutNoticeTime = 0.3f;
+        [Tooltip("Once seen, it stares back this long (s) before bolting into the woods.")]
+        public float debutStareBack = 1.0f;
+        [Tooltip("If they never turn around, it slips away after this long (s).")]
+        public float debutTimeout = 30f;
+        [Tooltip("If they walk up this close without looking at it, it bolts (m).")]
+        public float debutTooClose = 6f;
+        [Tooltip("After the first encounter it won't go hunting on its own for this long (s); it still stalks anyone it sees or hears.")]
+        public float debutQuietTime = 40f;
+
         [Header("Pauses")]
         [Tooltip("Chance (0..1) it stops to look around each time it reaches a wander point.")]
         [Range(0f, 1f)] public float wanderPauseChance = 0.6f;
@@ -181,6 +197,9 @@ namespace DonkaPhiPisa.Monsters
         [SyncVar, HideInInspector] public double searchingUntil;
         /// <summary>Goes up by one every time a flashlight drives it off (the model flinches and screeches: RakeAnimation).</summary>
         [SyncVar, HideInInspector] public int lightScareCount;
+        /// <summary>netId of the player it's showing itself to in its first encounter (0 = not doing that). It stands
+        /// tall and stares (RakeAnimation), and that player hears it lurking.</summary>
+        [SyncVar, HideInInspector] public uint debutNetId;
 
         private struct Knowledge { public Vector3 position; public float time; }
 
@@ -212,6 +231,11 @@ namespace DonkaPhiPisa.Monsters
 
         private float _investigateUntil;
         private bool Investigating => Time.time < _investigateUntil;
+
+        // first encounter
+        private PlayerHazing _debutPlayer;
+        private float _debutSeenFor, _debutEndAt, _quietUntil;
+        private bool _debutSeen;
 
         /// <summary>
         /// Can it go after this player? Not if they're dead, stuck in a frat brother's jump scare / hazing minigame
@@ -292,6 +316,16 @@ namespace DonkaPhiPisa.Monsters
             _agent.SetDestination(hit.position);
         }
 
+        /// <summary>Every player's game: play this piece of the lurk sound now (RakeAnimation listens). start/length in s.</summary>
+        public event System.Action<float, float, float> OnLurk;
+
+        /// <summary>Server (RakeAnimation on the host): everyone hears the same lurk piece at the same moment.</summary>
+        [Server]
+        public void ServerLurk(float start, float length, float pitch) => RpcLurk(start, length, pitch);
+
+        [ClientRpc]
+        private void RpcLurk(float start, float length, float pitch) => OnLurk?.Invoke(start, length, pitch);
+
         /// <summary>
         /// Server: moves it straight to a spot (out of everyone's sight, picked by RakeSpawner) and starts it wandering
         /// there. Used when it has drifted far from every player.
@@ -305,6 +339,62 @@ namespace DonkaPhiPisa.Monsters
             _known.Clear();
             _investigateUntil = 0f;
             StartRoaming();
+        }
+
+        // ---------------- first encounter ----------------
+
+        /// <summary>
+        /// Server (RakeSpawner, once per run): it has just come out behind a player who's off on their own. It stands
+        /// there, tall and still, watching them; they hear it lurking (RakeAnimation). If they turn and see it, it stares
+        /// back for a moment, then bolts into the woods. If they never look, it slips away after debutTimeout. Either
+        /// way it then keeps away (cooldown) and doesn't go hunting on its own for debutQuietTime.
+        /// Nothing else it does (chasing, the light meter) happens during this.
+        /// </summary>
+        [Server]
+        public void ServerBeginDebut(PlayerHazing player)
+        {
+            if (!_ready || player == null) return;
+            _debutPlayer = player;
+            debutNetId = player.netId;
+            _debutSeen = false;
+            _debutSeenFor = 0f;
+            _debutEndAt = Time.time + Mathf.Max(startDelay, 0f) + debutTimeout; // it rises out of the ground first
+            _target = player;
+            _known[player] = new Knowledge { position = player.transform.position, time = Time.time };
+            if (_agent.isOnNavMesh) _agent.ResetPath();
+            Debug.Log($"[Rake] First encounter: showing itself to {player.name}.");
+        }
+
+        private void TickDebut()
+        {
+            PlayerHazing p = _debutPlayer;
+            if (!Targetable(p)) { EndDebut(); return; } // died, got hazed, ...
+            if (Time.time < _startAt) return;           // still rising out of the ground
+
+            _known[p] = new Knowledge { position = p.transform.position, time = Time.time }; // to keep facing them
+            float d = Vector3.Distance(transform.position, p.transform.position);
+
+            if (!_debutSeen)
+            {
+                bool seen = d <= debutNoticeRange && (InView(p, debutViewAngle) || LightFrom(p) > 0f);
+                _debutSeenFor = seen ? _debutSeenFor + ThinkInterval : 0f;
+                if (_debutSeenFor >= debutNoticeTime)
+                {
+                    _debutSeen = true;
+                    _debutEndAt = Time.time + debutStareBack; // stares back, then goes
+                    Debug.Log($"[Rake] {p.name} saw it.");
+                }
+                else if (d <= debutTooClose) { EndDebut(); return; } // walked right up to it: it bolts
+            }
+            if (Time.time >= _debutEndAt) EndDebut();
+        }
+
+        private void EndDebut()
+        {
+            _debutPlayer = null;
+            debutNetId = 0;
+            _quietUntil = Time.time + debutQuietTime;
+            StartCooldown(); // runs off, away from everyone, then wanders
         }
 
         // =====================================================================
@@ -346,8 +436,9 @@ namespace DonkaPhiPisa.Monsters
             }
             else
             {
-                if (_agent.enabled) _agent.updateRotation = state != State.Lurking; // back to facing where it walks
-                if (state == State.Lurking) FaceTarget(Time.deltaTime);
+                bool watching = state == State.Lurking || _debutPlayer != null; // turns to watch them, standing still
+                if (_agent.enabled) _agent.updateRotation = !watching; // back to facing where it walks
+                if (watching) FaceTarget(Time.deltaTime);
             }
         }
 
@@ -355,6 +446,7 @@ namespace DonkaPhiPisa.Monsters
         {
             RefreshVans();
             UpdateSenses();
+            if (_debutPlayer != null) { TickDebut(); return; } // showing itself to someone for the first time
 
             switch (state)
             {
@@ -365,7 +457,7 @@ namespace DonkaPhiPisa.Monsters
                 case State.Roaming:
                     if (_flashSpotter != null) { Retreat(_flashSpotter); break; }
                     // checking out a noise: only someone it actually sees or hears there pulls it off the search
-                    if (PickTarget() || (!Investigating && Time.time - _roamingSince >= huntAfter && HuntSomeone()))
+                    if (PickTarget() || (!Investigating && Time.time >= _quietUntil && Time.time - _roamingSince >= huntAfter && HuntSomeone()))
                     {
                         _investigateUntil = 0f;
                         StartStalking();

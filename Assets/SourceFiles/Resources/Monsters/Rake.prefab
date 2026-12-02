@@ -35,7 +35,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 264097956907836053}
+  - {fileID: 439877998177678174}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4477037089700430170
@@ -51,7 +51,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Mirror::Mirror.NetworkIdentity
   sceneId: 0
-  _assetId: 570927965
+  _assetId: 0
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
@@ -179,11 +179,18 @@ MonoBehaviour:
   flashlightBeamAngle: 22
   playerViewAngle: 18
   noticeTime: 0.4
+  lightToScare: 0.6
+  lightToBreakChase: 1.6
+  lightMeterDrain: 0.5
+  lightToleranceGain: 0.5
+  lightToleranceMax: 3
+  lightToleranceReset: 60
+  lightFlinchTime: 0.9
   retreatToDistance: 35
   giveUpDistance: 50
   treesBlockSight: 1
   chaseIfSeenWithin: 15
-  chaseWindup: 1
+  chaseWindup: 5
   chaseBurstSpeed: 9.5
   chaseBurstTime: 2.5
   chaseCruiseSpeed: 5
@@ -195,6 +202,13 @@ MonoBehaviour:
   cooldownLength: 12
   cooldownAvoidRadius: 35
   cooldownFleeSpeed: 6
+  debutNoticeRange: 40
+  debutViewAngle: 25
+  debutNoticeTime: 0.3
+  debutStareBack: 1
+  debutTimeout: 30
+  debutTooClose: 6
+  debutQuietTime: 40
   wanderPauseChance: 0.6
   wanderPause: {x: 1.5, y: 4}
   stalkPause: {x: 1, y: 3}
@@ -206,6 +220,8 @@ MonoBehaviour:
   debugInfo: 
   hitCount: 0
   searchingUntil: 0
+  lightScareCount: 0
+  debutNetId: 0
 --- !u!114 &6715549556973942298
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -218,12 +234,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74a9a1fbedd870347a4b295a307e8f3c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Monsters.RakeAnimation
-  animator: {fileID: 6145847124540537071}
+  animator: {fileID: 5835238371695143204}
   walkClipSpeed: 2
   runClipSpeed: 6
   playbackRange: {x: 0.7, y: 1.6}
   blendTime: 0.12
---- !u!1001 &6536302117199406873
+  screechClip: {fileID: 8300000, guid: 55d32a75b0b3e5641bc1c74c57222696, type: 3}
+  screechVolume: 1
+  screechSoundDelay: 0
+  screechSoundStart: 0
+  screechFadeIn: 0.25
+  screechFadeOut: 1
+  screechPitch: {x: 0.95, y: 1.05}
+  screechNearDistance: 4
+  screechFarDistance: 70
+  lurkClip: {fileID: 8300000, guid: ff1af49b2726d2d4aba6245d9fe474df, type: 3}
+  lurkVolume: 0.8
+  lurkFirstDelay: {x: 2, y: 5}
+  lurkInterval: {x: 8, y: 16}
+  lurkPitch: {x: 0.92, y: 1.06}
+  lurkLength: {x: 4, y: 7}
+  lurkFade: 0.8
+  lurkNearDistance: 8
+  lurkFarDistance: 60
+--- !u!1001 &6846910836775843538
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -308,13 +342,13 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6248e6833be851244a10f27dc3327347, type: 3}
---- !u!4 &264097956907836053 stripped
+--- !u!4 &439877998177678174 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6422097421931120012, guid: 6248e6833be851244a10f27dc3327347, type: 3}
-  m_PrefabInstance: {fileID: 6536302117199406873}
+  m_PrefabInstance: {fileID: 6846910836775843538}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &6145847124540537071 stripped
+--- !u!95 &5835238371695143204 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 1152907489563762678, guid: 6248e6833be851244a10f27dc3327347, type: 3}
-  m_PrefabInstance: {fileID: 6536302117199406873}
+  m_PrefabInstance: {fileID: 6846910836775843538}
   m_PrefabAsset: {fileID: 0}

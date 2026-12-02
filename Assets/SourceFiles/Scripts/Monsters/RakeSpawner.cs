@@ -35,10 +35,23 @@ namespace DonkaPhiPisa.Monsters
         private const float MinFromSpawn = 40f;
         private const float DriftDistance = 110f, DriftSeconds = 25f;
 
+        // first encounter: once per run, a player off on their own sees it first (Wendigo.ServerBeginDebut)
+        private const float IsolationDistance = 25f;   // "on their own" = this far from every teammate (alone = always)
+        private const float DebutWaitForAlone = 120f;  // nobody wandered off by then: the most isolated player gets it
+        private const float DebutMinDistance = 14f, DebutMaxDistance = 22f;
+
         private static Wendigo _rake;
+        private static bool _debutDone;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => _rake = null;
+        private static void ResetStatics()
+        {
+            _rake = null;
+            _debutDone = false;
+        }
+
+        /// <summary>Server: the game ended (TeamRep calls this with the rest of the run's state). The next run gets a first encounter again.</summary>
+        public static void ServerResetRun() => _debutDone = false;
 
         public static GameObject Prefab => Resources.Load<GameObject>(PrefabResource);
 
@@ -75,9 +88,32 @@ namespace DonkaPhiPisa.Monsters
             MapBoundary boundary = MapBoundary.Find();
             WaterAreas water = WaterAreas.Find();
             float farSince = -1f;
+            float debutWaitStart = Time.time;
 
             while (NetworkServer.active && SceneManager.GetActiveScene() == scene)
             {
+                // the run's first encounter: wait for someone to wander off alone, then come out behind them
+                if (_rake == null && !_debutDone)
+                {
+                    bool waitedLongEnough = Time.time - debutWaitStart >= DebutWaitForAlone;
+                    PlayerHazing alone = MostIsolatedPlayer(out float isolation);
+                    if (alone != null && (isolation >= IsolationDistance || waitedLongEnough) &&
+                        TryFindDebutSpot(alone, boundary, water, out Vector3 behind))
+                    {
+                        GameObject go = Object.Instantiate(prefab, behind, Quaternion.LookRotation(Flat(alone.transform.position - behind)));
+                        NetworkServer.Spawn(go);
+                        _rake = go.GetComponent<Wendigo>();
+                        _rake.ServerBeginDebut(alone);
+                        _debutDone = true;
+                        farSince = -1f;
+                        Debug.Log($"[Rake] It came out behind {alone.name} at {behind} (first encounter).");
+                    }
+                    else if (waitedLongEnough && Time.time - debutWaitStart >= DebutWaitForAlone + 30f)
+                        _debutDone = true; // no spot behind anyone in all that time: skip it, come out the normal way
+                    yield return new WaitForSeconds(1f);
+                    continue;
+                }
+
                 if (_rake == null)
                 {
                     PlayerHazing near = RandomLivingPlayer();
@@ -141,6 +177,80 @@ namespace DonkaPhiPisa.Monsters
             NetworkServer.Spawn(go);
             _rake = go.GetComponent<Wendigo>();
             Debug.Log($"[Rake] Test: it came out at {spot}.");
+        }
+
+        /// <summary>TESTING (server): the first encounter right now, on the host (skips waiting and the once-per-run rule).</summary>
+        public static void ServerDebutNow()
+        {
+            if (!NetworkServer.active) return;
+            GameObject prefab = Prefab;
+            if (prefab == null) { Debug.LogWarning("[Rake] No Rake prefab. Run Build Rake Monster first."); return; }
+            if (!RuntimeNavMesh.Ensure()) { Debug.LogWarning("[Rake] Couldn't build a NavMesh here."); return; }
+
+            PlayerHazing me = null;
+            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+                if (p != null && p.IsAlive && p.isLocalPlayer) me = p;
+            if (me == null) me = RandomLivingPlayer();
+            if (me == null) return;
+
+            if (!TryFindDebutSpot(me, MapBoundary.Find(), WaterAreas.Find(), out Vector3 behind))
+            {
+                Debug.LogWarning("[Rake] No open spot behind you (14-22 m, in view if you turn around). Turn so open ground is behind you and try again.");
+                return;
+            }
+            if (_rake != null) NetworkServer.Destroy(_rake.gameObject);
+            GameObject go = Object.Instantiate(prefab, behind, Quaternion.LookRotation(Flat(me.transform.position - behind)));
+            NetworkServer.Spawn(go);
+            _rake = go.GetComponent<Wendigo>();
+            _rake.ServerBeginDebut(me);
+            _debutDone = true;
+        }
+
+        /// <summary>
+        /// A spot 14-22 m BEHIND this player (out of their view now, but in plain sight the moment they turn around:
+        /// nothing solid or a tree trunk in between), out of every other player's sight, inside the walls, dry, walkable.
+        /// </summary>
+        private static bool TryFindDebutSpot(PlayerHazing target, MapBoundary boundary, WaterAreas water, out Vector3 spot)
+        {
+            Vector3 around = target.transform.position;
+            Vector3 start = Levels.SpawnAreaPicker.Current != null ? Levels.SpawnAreaPicker.Current.transform.position : around;
+            Vector3 back = -Flat(target.transform.forward).normalized;
+
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, Random.Range(-50f, 50f), 0f) * back;
+                Vector3 p = around + dir * Random.Range(DebutMinDistance, DebutMaxDistance);
+                p.y = Ground(p);
+
+                if (boundary.HasWalls && !boundary.Inside(p, start)) continue;
+                if (water.InWater(p, 2f, Ground)) continue;
+                if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) continue;
+
+                Vector3 body = hit.position + Vector3.up * 1.3f;
+                if (!NPCVision.Clear(target.EyePosition, body) || TreeOcclusion.Blocks(target.EyePosition, body)) continue;
+                if (SeenByAnyone(hit.position)) continue; // nobody (them included) is looking that way right now
+
+                spot = hit.position;
+                return true;
+            }
+            spot = default;
+            return false;
+        }
+
+        /// <summary>The living player furthest from their nearest teammate (on your own = infinitely far).</summary>
+        private static PlayerHazing MostIsolatedPlayer(out float isolation)
+        {
+            PlayerHazing best = null;
+            isolation = -1f;
+            foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+            {
+                if (p == null || !p.IsAlive || p.state != HazeState.None) continue;
+                float nearest = float.MaxValue;
+                foreach (PlayerHazing o in PlayerHazing.ServerPlayers)
+                    if (o != null && o != p && o.IsAlive) nearest = Mathf.Min(nearest, FlatDistance(o.transform.position, p.transform.position));
+                if (nearest > isolation) { isolation = nearest; best = p; }
+            }
+            return best;
         }
 
         private static bool TryFindSpot(PlayerHazing target, MapBoundary boundary, WaterAreas water, out Vector3 spot)
