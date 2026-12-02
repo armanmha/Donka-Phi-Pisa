@@ -463,6 +463,9 @@ namespace DonkaPhiPisa.Props
             Vector3 endFwd = Vector3.ProjectOnPlane(exitRotation * Vector3.forward, Vector3.up).normalized;
             List<Vector3> path = DonkaPhiPisa.Levels.CampFireflyTrail.TrailPoints(transform.position, end);
             if (endFwd.sqrMagnitude > 0.01f) path.Insert(path.Count - 1, end - endFwd * 6f); // line up with where it parks
+            // never through the campfire or the brother keeping it: the route bends round them, and it swerves if close
+            List<Vector3> avoid = CampObstacles();
+            DetourAround(path, avoid);
 
             Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             Vector3 pos = transform.position;
@@ -480,6 +483,7 @@ namespace DonkaPhiPisa.Props
                 while (next < path.Count - 1 && Flat(pos, path[next]) < lookAhead) next++;
                 Vector3 aim = path[Mathf.Min(next, path.Count - 1)] - pos;
                 aim.y = 0f;
+                if (aim.sqrMagnitude > 0.01f) aim = aim.normalized + Repel(pos, fwd, avoid);
                 float left = Flat(pos, end);
                 if (aim.sqrMagnitude > 0.01f && left > 0.6f)
                     fwd = Vector3.RotateTowards(fwd, aim.normalized, turnRate * Mathf.Deg2Rad * dt * Mathf.Clamp01(speed / 2f), 0f);
@@ -519,6 +523,58 @@ namespace DonkaPhiPisa.Props
         }
 
         private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>How far the van's middle stays from the campfire / the brother (its half-length plus some room), m.</summary>
+        private const float AvoidClearance = 4f;
+
+        /// <summary>What the Camp's van must not drive through: the campfire and any frat brother (the one keeping it).</summary>
+        private static List<Vector3> CampObstacles()
+        {
+            var list = new List<Vector3>();
+            GameObject fire = GameObject.Find("Campfire");
+            if (fire != null) list.Add(fire.transform.position);
+            foreach (DonkaPhiPisa.NPC.FratBrotherNPC b in FindObjectsByType<DonkaPhiPisa.NPC.FratBrotherNPC>(FindObjectsSortMode.None))
+                list.Add(b.transform.position);
+            return list;
+        }
+
+        /// <summary>Where a leg of the route passes too close to something, adds a point that bends round it (the open side).</summary>
+        private static void DetourAround(List<Vector3> path, List<Vector3> avoid)
+        {
+            foreach (Vector3 o in avoid)
+                for (int i = 0; i < path.Count - 1; i++)
+                {
+                    Vector3 a = path[i], b = path[i + 1];
+                    Vector3 ab = new Vector3(b.x - a.x, 0f, b.z - a.z);
+                    float len = ab.magnitude;
+                    if (len < 0.01f) continue;
+                    Vector3 dir = ab / len;
+                    Vector3 ao = new Vector3(o.x - a.x, 0f, o.z - a.z);
+                    float along = Mathf.Clamp(Vector3.Dot(ao, dir), 0f, len);
+                    Vector3 closest = a + dir * along;
+                    Vector3 off = new Vector3(closest.x - o.x, 0f, closest.z - o.z);
+                    if (off.magnitude >= AvoidClearance) continue;
+                    // go round on the side the leg already leans to (straight through the middle: either side)
+                    Vector3 side = off.sqrMagnitude > 0.01f ? off.normalized : Vector3.Cross(Vector3.up, dir);
+                    Vector3 around = new Vector3(o.x, a.y, o.z) + side * (AvoidClearance + 1f);
+                    path.Insert(i + 1, around);
+                    i++; // the new leg is clear by construction
+                }
+        }
+
+        /// <summary>A last-moment swerve: pushes the heading away from anything close in front.</summary>
+        private static Vector3 Repel(Vector3 pos, Vector3 fwd, List<Vector3> avoid)
+        {
+            Vector3 push = Vector3.zero;
+            foreach (Vector3 o in avoid)
+            {
+                Vector3 d = new Vector3(o.x - pos.x, 0f, o.z - pos.z);
+                float dist = d.magnitude;
+                if (dist > AvoidClearance + 3f || dist < 0.01f || Vector3.Dot(d, fwd) < 0f) continue; // only what's ahead
+                push -= d / dist * (AvoidClearance + 3f - dist) / (AvoidClearance + 3f) * 2f;
+            }
+            return push;
+        }
 
         private const float WheelRadius = 0.38f;
         private Transform[] _wheels = new Transform[0];
