@@ -84,9 +84,10 @@ namespace DonkaPhiPisa.Junk
             Items.Clear();
             foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
             {
-                if (p == null || p.isDead || p.connectionToClient == null) continue;
+                // the dead don't bring anything, except someone who rejoined to spectate (their things are theirs)
+                if (p == null || p.connectionToClient == null || p.isDead && !p.rejoinedSpectator) continue;
                 int id = p.connectionToClient.connectionId;
-                HealthByConnection[id] = p.health;
+                if (!p.isDead) HealthByConnection[id] = p.health; // a rejoined spectator starts the next map at full health
                 if (!(p.GetComponent<PlayerInventory>() is PlayerInventory inventory)) continue;
                 var holding = new Dictionary<string, int>();
                 foreach (InventorySlot slot in inventory.slots)
@@ -111,7 +112,7 @@ namespace DonkaPhiPisa.Junk
         }
 
         /// <summary>Gear rides along; the night's own things don't (pieces of the old paddle, teammates' paddles, the cooler's lighter).</summary>
-        private static bool Carries(string itemId) =>
+        public static bool Carries(string itemId) =>
             !itemId.Contains(":") && !itemId.StartsWith("paddle_piece") && itemId != DonkaPhiPisa.Revive.RevivePaddleItem.BaseId &&
             itemId != "lighter"; // the cooler has a fresh one every map
 
