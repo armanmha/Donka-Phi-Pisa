@@ -928,7 +928,7 @@ namespace DonkaPhiPisa.Monsters
                 return;
             }
 
-            health.TakeDamage(damagePerHit);
+            health.TakeDamage(damagePerHit, "rake");
             hitCount++; // every game plays the attack (RakeAnimation)
             if (health.isDead) { StartCooldown(); return; } // that was the last hit
 
