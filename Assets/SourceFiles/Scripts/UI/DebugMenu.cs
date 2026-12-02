@@ -4,6 +4,7 @@ using DonkaPhiPisa.Health;
 using Mirror;
 using StarterAssets;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -335,8 +336,10 @@ namespace DonkaPhiPisa.UI
             }
             if (_groups.Count == 0) contentHeight = row;
 
-            float top = 46f * s + 3f * row + 10f * s + row + 12f * s; // title, game info, master switch, divider
-            float height = Mathf.Min(pad * 2f + top + contentHeight, Screen.height - 60f * s);
+            // "Show debug info" off: just the title, game info and that switch; the sections only appear when it's on
+            bool expanded = DebugOptions.ShowAll;
+            float top = 46f * s + 3f * row + 10f * s + row + (expanded ? 12f * s : 0f); // title, game info, master switch, divider
+            float height = Mathf.Min(pad * 2f + top + (expanded ? contentHeight : 0f), Screen.height - 60f * s);
             var panel = new Rect(30f * s, 30f * s, width, height);
             HudTheme.Panel(panel);
 
@@ -357,6 +360,7 @@ namespace DonkaPhiPisa.UI
             // master switch
             bool all = GUI.Toggle(new Rect(x, y, w, row), DebugOptions.ShowAll, "Show debug info", _toggle);
             if (all != DebugOptions.ShowAll) DebugOptions.ShowAll = all;
+            if (!expanded) return;
             y += row + 4f * s;
             HudTheme.Fill(new Rect(x, y, w, Mathf.Max(1f, 2f * s)), new Color(1f, 1f, 1f, 0.25f));
             y += 8f * s;
@@ -434,6 +438,41 @@ namespace DonkaPhiPisa.UI
             GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, _style);
             _style.normal.textColor = offScreen ? new Color(color.r, color.g, color.b, 0.8f) : color;
             GUI.Label(rect, label, _style);
+        }
+    }
+
+    /// <summary>
+    /// Debug: stopping NPCs where they stand. "Freeze all NPCs (host only)" under World freezes every one of them;
+    /// each kind also has its own Freeze box (Wendigo, Frat Brothers, Blackout). Only the host's boxes count, since
+    /// the host runs the AI. Like every debug box, they start off each run.
+    /// </summary>
+    public static class NPCFreeze
+    {
+        private const string AllKey = "world.freezeall", AllLabel = "Freeze all NPCs (host only)", Group = "World";
+
+        public static bool All => DebugOptions.Get(AllKey, AllLabel, false, Group, ignoreMaster: true);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Register() => _ = All;
+
+        /// <summary>
+        /// Server, every frame: true while the NPC should stand still (skip its thinking). Stops its NavMeshAgent when it
+        /// freezes and lets it go again when it's unfrozen.
+        /// </summary>
+        public static bool Hold(NavMeshAgent agent, bool frozen, ref bool wasFrozen)
+        {
+            if (frozen)
+            {
+                if (agent != null && agent.isOnNavMesh) agent.isStopped = true;
+                wasFrozen = true;
+                return true;
+            }
+            if (wasFrozen)
+            {
+                wasFrozen = false;
+                if (agent != null && agent.isOnNavMesh) agent.isStopped = false;
+            }
+            return false;
         }
     }
 }

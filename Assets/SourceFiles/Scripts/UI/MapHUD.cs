@@ -4,6 +4,7 @@ using DonkaPhiPisa.Inventory;
 using DonkaPhiPisa.Monsters;
 using DonkaPhiPisa.NPC;
 using DonkaPhiPisa.Donkey;
+using DonkaPhiPisa.Flashlight;
 using DonkaPhiPisa.Networking;
 using DonkaPhiPisa.Objectives;
 using DonkaPhiPisa.Objectives.OldPaddle;
@@ -66,18 +67,29 @@ namespace DonkaPhiPisa.UI
         // ink colours that sit well on the paper
         private static readonly Color Ink = new Color(0.24f, 0.18f, 0.13f);
         private static readonly Color Paper = new Color(0.89f, 0.84f, 0.73f);
-        private static readonly Color ObjectiveRed = new Color(0.62f, 0.13f, 0.09f);
-        private static readonly Color YouColor = new Color(0.78f, 0.22f, 0.12f);
+        // what each colour means on the map
+        private static readonly Color ObjectiveRed = new Color(0.62f, 0.13f, 0.09f);    // the altar's circle, the drop-off X
+        private static readonly Color ObjectiveOrange = new Color(0.9f, 0.42f, 0.04f);  // things to do / pick up
+        private static readonly Color InteractBlue = new Color(0.1f, 0.38f, 0.82f);     // things to use (flashlight stations...)
+        private static readonly Color FratYellow = new Color(0.86f, 0.66f, 0.02f);      // debug: frat brothers
+        private static readonly Color WendigoPink = new Color(1f, 0.12f, 0.6f);         // debug: the Wendigo
+        private static readonly Color BlackoutPurple = new Color(0.5f, 0.18f, 0.8f);    // debug: the Blackout
+        // players: shades of red (you're the brightest)
+        private static readonly Color YouColor = new Color(0.92f, 0.1f, 0.08f);
         private static readonly Color[] TeamColors =
         {
-            new Color(0.16f, 0.36f, 0.62f), new Color(0.18f, 0.48f, 0.22f),
-            new Color(0.48f, 0.24f, 0.56f), new Color(0.7f, 0.5f, 0.1f),
+            new Color(0.55f, 0.04f, 0.06f), // dark red
+            new Color(0.95f, 0.45f, 0.4f),  // salmon
+            new Color(0.75f, 0.1f, 0.3f),   // crimson
+            new Color(0.38f, 0.02f, 0.1f),  // maroon
         };
 
         private struct Marker
         {
             public Vector3 position;
             public string label;
+            public Color color;
+            public bool pulse;
         }
 
         private struct PlayerDot
@@ -96,7 +108,7 @@ namespace DonkaPhiPisa.UI
 
         private readonly List<Marker> _objectives = new List<Marker>();
         private readonly List<Marker> _debug = new List<Marker>();
-        private static readonly Color DebugBlue = new Color(0.12f, 0.32f, 0.62f);
+
         private bool _hasAltarCircle;
         private bool _hasDropOff;
         private Vector3 _dropOff;
@@ -106,7 +118,7 @@ namespace DonkaPhiPisa.UI
         private float _nextRefresh;
 
         private static Texture2D _dot, _ring, _arrow, _bigRing;
-        private GUIStyle _labelStyle;
+        private GUIStyle _mapStyle, _playerStyle;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -218,7 +230,7 @@ namespace DonkaPhiPisa.UI
                 bool local = id == me;
                 _players.Add(new PlayerDot
                 {
-                    transform = id.transform,
+                    transform = Body(id),
                     name = e.name,
                     local = local,
                     dead = health != null && health.isDead,
@@ -227,7 +239,15 @@ namespace DonkaPhiPisa.UI
             }
             // the roster can lag a moment behind: always show yourself
             if (me != null && !_players.Exists(p => p.local))
-                _players.Add(new PlayerDot { transform = me.transform, name = "You", local = true, colorIndex = -1 });
+                _players.Add(new PlayerDot { transform = Body(me), name = "You", local = true, colorIndex = -1 });
+        }
+
+        /// <summary>The part of a player that actually moves: the player's root object stays where it spawned, and its
+        /// "Robot" child (PlayerHazing) is what walks around.</summary>
+        private static Transform Body(NetworkIdentity player)
+        {
+            PlayerHazing body = player.GetComponentInChildren<PlayerHazing>();
+            return body != null ? body.transform : player.transform;
         }
 
         private void RefreshObjectives()
@@ -292,6 +312,10 @@ namespace DonkaPhiPisa.UI
                     _altarCircleCentre = AltarCircleCentre(altar.transform.position);
                 }
             }
+            // things to use, always shown
+            foreach (RechargeStation st in FindObjectsByType<RechargeStation>(FindObjectsSortMode.None))
+                AddInteractable(st.transform.position, "Flashlight station");
+
             if (candlesLeft)
             {
                 foreach (WorldItem w in FindObjectsByType<WorldItem>(FindObjectsSortMode.None))
@@ -318,24 +342,31 @@ namespace DonkaPhiPisa.UI
         {
             _debug.Clear();
             if (!DebugOptions.Allowed || !DebugOptions.ShowAll) return;
-            void D(Component c, string label) { if (c != null) _debug.Add(new Marker { position = c.transform.position, label = label }); }
+            void D(Component c, string label, Color color)
+            {
+                if (c != null) _debug.Add(new Marker { position = c.transform.position, label = label, color = color });
+            }
 
-            foreach (Wendigo w in Wendigo.Active) D(w, "Wendigo: " + w.state);
-            foreach (FratBrotherNPC f in FratBrotherNPC.Active) D(f, "Frat bro: " + f.state);
-            foreach (BlackoutMonster b in FindObjectsByType<BlackoutMonster>(FindObjectsSortMode.None)) D(b, "Blackout");
-            foreach (WereDonkey d in FindObjectsByType<WereDonkey>(FindObjectsSortMode.None)) D(d, "Were-Donkey");
-            foreach (StoneAltar a in FindObjectsByType<StoneAltar>(FindObjectsSortMode.None)) D(a, "Altar (exact)");
+            foreach (Wendigo w in Wendigo.Active) D(w, "Wendigo: " + w.state, WendigoPink);
+            foreach (FratBrotherNPC f in FratBrotherNPC.Active) D(f, "Frat bro: " + f.state, FratYellow);
+            foreach (BlackoutMonster b in BlackoutMonster.Active) D(b, "Blackout", BlackoutPurple);
+            foreach (WereDonkey d in FindObjectsByType<WereDonkey>(FindObjectsSortMode.None)) D(d, "Were-Donkey", BlackoutPurple);
+            foreach (StoneAltar a in FindObjectsByType<StoneAltar>(FindObjectsSortMode.None)) D(a, "Altar (exact)", ObjectiveRed);
             foreach (PaddlePiece p in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
-                if (p.GetComponent<WorldItem>() != null) D(p, PaddlePiece.DisplayNames[(int)p.part]);
-            foreach (TPTreeMark t in FindObjectsByType<TPTreeMark>(FindObjectsSortMode.None)) D(t, "TP tree");
-            foreach (FratCooler c in FindObjectsByType<FratCooler>(FindObjectsSortMode.None)) D(c, "Cooler");
-            foreach (PledgeVan v in FindObjectsByType<PledgeVan>(FindObjectsSortMode.None)) D(v, "Van: " + v.phase);
-            foreach (RidableDonkey d in FindObjectsByType<RidableDonkey>(FindObjectsSortMode.None)) D(d, "Donkey");
+                if (p.GetComponent<WorldItem>() != null) D(p, PaddlePiece.DisplayNames[(int)p.part], ObjectiveOrange);
+            foreach (TPTreeMark t in FindObjectsByType<TPTreeMark>(FindObjectsSortMode.None)) D(t, "TP tree", ObjectiveOrange);
             foreach (WorldItem w in FindObjectsByType<WorldItem>(FindObjectsSortMode.None))
-                if (w.Item != null && w.Item.itemId == PaddlePieceSpawner.LighterItemId) D(w, "Lighter");
+                if (w.Item != null && w.Item.itemId == PaddlePieceSpawner.LighterItemId) D(w, "Lighter", ObjectiveOrange);
+            foreach (FratCooler c in FindObjectsByType<FratCooler>(FindObjectsSortMode.None)) D(c, "Cooler", InteractBlue);
+            foreach (PledgeVan v in FindObjectsByType<PledgeVan>(FindObjectsSortMode.None)) D(v, "Van: " + v.phase, InteractBlue);
+            foreach (RidableDonkey d in FindObjectsByType<RidableDonkey>(FindObjectsSortMode.None)) D(d, "Donkey", InteractBlue);
         }
 
-        private void Add(Vector3 position, string label) => _objectives.Add(new Marker { position = position, label = label });
+        private void Add(Vector3 position, string label) =>
+            _objectives.Add(new Marker { position = position, label = label, color = ObjectiveOrange, pulse = true });
+
+        private void AddInteractable(Vector3 position, string label) =>
+            _objectives.Add(new Marker { position = position, label = label, color = InteractBlue, pulse = false });
 
         private static string ShortTitle(ObjectiveState o) => string.IsNullOrEmpty(o.title) ? "Objective" : o.title;
 
@@ -427,12 +458,12 @@ namespace DonkaPhiPisa.UI
             foreach (Marker m in _objectives)
             {
                 Vector2 p = ToMap(r, m.position);
-                float ring = 30f * u * pulse;
-                Tint(ObjectiveRed, a * 0.9f);
+                float ring = (m.pulse ? 30f * pulse : 24f) * u;
+                Tint(m.color, a * 0.9f);
                 GUI.DrawTexture(Centered(p, ring), _ring);
-                Tint(ObjectiveRed, a);
+                Tint(m.color, a);
                 GUI.DrawTexture(Centered(p, 9f * u), _dot);
-                Label(new Vector2(p.x, p.y + ring * 0.5f + 2f * u), m.label, 20f * u, Ink, a);
+                Label(new Vector2(p.x, p.y + ring * 0.5f + 2f * u), m.label, 20f * u, Darker(m.color), a);
             }
         }
 
@@ -446,10 +477,10 @@ namespace DonkaPhiPisa.UI
                 GUIUtility.RotateAroundPivot(45f, p); // a little diamond
                 Tint(Paper, a);
                 GUI.DrawTexture(Centered(p, size + 4f * u), Texture2D.whiteTexture);
-                Tint(DebugBlue, a);
+                Tint(m.color, a);
                 GUI.DrawTexture(Centered(p, size), Texture2D.whiteTexture);
                 GUI.matrix = old;
-                Label(new Vector2(p.x, p.y + size * 0.6f), m.label, 16f * u, DebugBlue, a);
+                Label(new Vector2(p.x, p.y + size * 0.6f), m.label, 16f * u, Darker(m.color), a);
             }
         }
 
@@ -466,7 +497,7 @@ namespace DonkaPhiPisa.UI
                 GUI.DrawTexture(Centered(p, 19f * u), _dot);
                 Tint(c, alpha);
                 GUI.DrawTexture(Centered(p, 14f * u), _dot);
-                Label(new Vector2(p.x, p.y + 10f * u), pl.dead ? pl.name + " (dead)" : pl.name, 19f * u, c * 0.8f, alpha);
+                Label(new Vector2(p.x, p.y + 10f * u), pl.dead ? pl.name + " (dead)" : pl.name, 19f * u, c, alpha, playerFont: true);
             }
 
             foreach (PlayerDot pl in _players)
@@ -483,7 +514,7 @@ namespace DonkaPhiPisa.UI
                 Tint(YouColor, a);
                 GUI.DrawTexture(Centered(p, sizePx), _arrow);
                 GUI.matrix = m;
-                Label(new Vector2(p.x, p.y + sizePx * 0.5f + 2f * u), "You", 21f * u, YouColor * 0.85f, a);
+                Label(new Vector2(p.x, p.y + sizePx * 0.5f + 2f * u), "You", 21f * u, YouColor, a, playerFont: true);
             }
         }
 
@@ -492,29 +523,40 @@ namespace DonkaPhiPisa.UI
         private static void Tint(Color c, float alpha) => GUI.color = new Color(c.r, c.g, c.b, alpha);
 
         /// <summary>Ink text with a soft paper-coloured halo so it reads over the forest wash.</summary>
-        private void Label(Vector2 topCentre, string text, float fontSize, Color color, float alpha)
+        /// <summary>
+        /// Map text with a soft halo so it reads over the forest wash. Places and objectives use the typewriter font with a
+        /// paper halo; player names (playerFont) use plain bold Arial with a white halo, so people stand out from places.
+        /// </summary>
+        private void Label(Vector2 topCentre, string text, float fontSize, Color color, float alpha, bool playerFont = false)
         {
             if (string.IsNullOrEmpty(text)) return;
-            if (_labelStyle == null)
+            if (_mapStyle == null)
             {
-                _labelStyle = new GUIStyle(HudTheme.Body(18f)) { alignment = TextAnchor.UpperCenter, wordWrap = false };
-                _labelStyle.hover = _labelStyle.active = _labelStyle.normal; // no hover effect on plain labels
+                _mapStyle = new GUIStyle(HudTheme.Body(18f)) { alignment = TextAnchor.UpperCenter, wordWrap = false };
+                _mapStyle.hover = _mapStyle.active = _mapStyle.normal; // no hover effect on plain labels
+                _playerStyle = new GUIStyle(GUI.skin.label) { font = DebugMenu.Arial, alignment = TextAnchor.UpperCenter, wordWrap = false };
+                _playerStyle.hover = _playerStyle.active = _playerStyle.normal;
             }
-            _labelStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(fontSize));
-            _labelStyle.fontStyle = FontStyle.Bold;
-            Vector2 sz = _labelStyle.CalcSize(new GUIContent(text));
+            GUIStyle style = playerFont ? _playerStyle : _mapStyle;
+            Color halo = playerFont ? Color.white : Paper;
+            style.fontSize = Mathf.Max(9, Mathf.RoundToInt(fontSize * (playerFont ? 0.85f : 1f)));
+            style.fontStyle = FontStyle.Bold;
+            Vector2 sz = style.CalcSize(new GUIContent(text));
             Rect rect = new Rect(topCentre.x - sz.x / 2f, topCentre.y, sz.x, sz.y);
             foreach (Rect other in _labelRects)
                 if (rect.Overlaps(other)) return; // a label's already there (e.g. two pieces close together): the ring is enough
             _labelRects.Add(rect);
 
-            _labelStyle.normal.textColor = new Color(Paper.r, Paper.g, Paper.b, alpha * 0.85f);
+            style.normal.textColor = new Color(halo.r, halo.g, halo.b, alpha * 0.85f);
             for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
-                    if (dx != 0 || dy != 0) GUI.Label(new Rect(rect.x + dx * 1.5f, rect.y + dy * 1.5f, rect.width, rect.height), text, _labelStyle);
-            _labelStyle.normal.textColor = new Color(color.r, color.g, color.b, alpha);
-            GUI.Label(rect, text, _labelStyle);
+                    if (dx != 0 || dy != 0) GUI.Label(new Rect(rect.x + dx * 1.5f, rect.y + dy * 1.5f, rect.width, rect.height), text, style);
+            style.normal.textColor = new Color(color.r, color.g, color.b, alpha);
+            GUI.Label(rect, text, style);
         }
+
+        /// <summary>A label colour a little darker than its marker, so it reads on the paper.</summary>
+        private static Color Darker(Color c) => new Color(c.r * 0.8f, c.g * 0.8f, c.b * 0.8f, c.a);
 
         // ---------------- little textures, made once ----------------
 

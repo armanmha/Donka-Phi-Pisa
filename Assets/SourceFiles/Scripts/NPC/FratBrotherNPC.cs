@@ -243,6 +243,7 @@ namespace DonkaPhiPisa.NPC
             if (_stars == null) _stars = DazedStars.On(transform, 2.05f);
             _stars.show = dazed;
             if (!isServer || !_ready) return;
+            if (DonkaPhiPisa.UI.NPCFreeze.Hold(_agent, Frozen || DonkaPhiPisa.UI.NPCFreeze.All, ref _frozen)) return; // debug: frozen
 
             _stateTime += Time.deltaTime;
             if (dazed)
@@ -882,6 +883,10 @@ namespace DonkaPhiPisa.NPC
         /// off screen. Off unless "Show frat bros" is ticked in the debug menu (` key).</summary>
         private static bool ShowLabels => DonkaPhiPisa.UI.DebugOptions.Get(LabelsKey, LabelsText, false, DebugGroup);
 
+        private const string FreezeKey = "fratbros.freeze", FreezeText = "Freeze frat bros (host only)";
+        private static bool Frozen => DonkaPhiPisa.UI.DebugOptions.Get(FreezeKey, FreezeText, false, DebugGroup, ignoreMaster: true);
+        private bool _frozen;
+
         /// <summary>Puts the checkbox in the debug menu from the start, greyed out until a brother has spawned
         /// (on the forest maps they come out 25-40 s in: Frat Brother Spawning > First Delay).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -890,6 +895,8 @@ namespace DonkaPhiPisa.NPC
             Active.Clear();
             DonkaPhiPisa.UI.DebugOptions.SetAvailability(LabelsKey, LabelsText, false, DebugGroup,
                 () => Active.Count > 0, "none spawned yet");
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(FreezeKey, FreezeText, false, DebugGroup,
+                () => Active.Count > 0, "none spawned yet", ignoreMaster: true);
         }
 
         private void OnGUI()

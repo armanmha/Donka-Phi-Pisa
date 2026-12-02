@@ -215,6 +215,7 @@ namespace DonkaPhiPisa.NPC
             UpdateSounds();
             UpdateAnimation();
 
+            if (isServer && _ready && DonkaPhiPisa.UI.NPCFreeze.Hold(_agent, Frozen || DonkaPhiPisa.UI.NPCFreeze.All, ref _frozen)) return; // debug: frozen
             if (isServer && _ready && Time.time >= _nextThink)
             {
                 _nextThink = Time.time + ThinkInterval;
@@ -814,12 +815,18 @@ namespace DonkaPhiPisa.NPC
         /// Off unless "Show Blackout" is ticked in the debug menu (` key).</summary>
         private static bool ShowLabel => DonkaPhiPisa.UI.DebugOptions.Get(LabelKey, LabelText, false, DebugGroup);
 
+        private const string FreezeKey = "blackout.freeze", FreezeText = "Freeze Blackout (host only)";
+        private static bool Frozen => DonkaPhiPisa.UI.DebugOptions.Get(FreezeKey, FreezeText, false, DebugGroup, ignoreMaster: true);
+        private bool _frozen;
+
         /// <summary>The checkbox is in the debug menu from the start, greyed out until it has spawned.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void RegisterDebugOption()
         {
             Active.Clear();
             DonkaPhiPisa.UI.DebugOptions.SetAvailability(LabelKey, LabelText, false, DebugGroup, () => Active.Count > 0, "not spawned yet");
+            DonkaPhiPisa.UI.DebugOptions.SetAvailability(FreezeKey, FreezeText, false, DebugGroup, () => Active.Count > 0, "not spawned yet",
+                ignoreMaster: true);
         }
 
         private void OnGUI()

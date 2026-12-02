@@ -414,7 +414,7 @@ namespace DonkaPhiPisa.Monsters
             if (!isServer || !_ready) return;
 
             // debug menu: Freeze (the host's checkbox, since the host runs the AI)
-            if (Frozen)
+            if (Frozen || NPCFreeze.All)
             {
                 if (_agent.isOnNavMesh) _agent.isStopped = true;
                 _frozen = true;
