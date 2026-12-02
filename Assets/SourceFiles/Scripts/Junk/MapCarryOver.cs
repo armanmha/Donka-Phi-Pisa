@@ -19,8 +19,8 @@ namespace DonkaPhiPisa.Junk
     ///    (a dead player who wasn't revived starts fresh);
     ///  - spare paddles bought: each is one more hook on the next map's Paddle Tree.
     /// The Camp is a rest stop: whatever you use up there comes back when you leave. What each player brings in and
-    /// buys at the Camp is noted, and the van tops them back up to it on the way out (fire 1 of your 3 rockets at the
-    /// Camp and you're in the next forest with 3 again). What's used in the forests stays used.
+    /// buys at the Camp is noted, and the van tops them back up to it on the way out (fire 1 of your 20 rockets at the
+    /// Camp and you're in the next forest with 20 again). What's used in the forests stays used.
     /// Forgotten when the game ends. Creates itself; no scene setup.
     /// </summary>
     public class MapCarryOver : MonoBehaviour

@@ -195,6 +195,7 @@ namespace DonkaPhiPisa.UI
 /// <summary>Draws the wooden board (or the controls list behind the "?"). Skipped when the themed menu is in use.</summary>
         private void OnGUI()
         {
+            if (IsOpen && !SettingsMenu.IsOpen && !_showControls) DrawRejoin(); // under the themed menu too
             if (!IsOpen || SettingsMenu.IsOpen || _skin != null) return; // the themed menu draws itself
             GUI.depth = -100; // on top of every HUD
 
@@ -254,6 +255,20 @@ namespace DonkaPhiPisa.UI
             GUILayout.EndVertical();
             GUILayout.EndArea();
             GUI.matrix = oldMatrix;
+        }
+
+        /// <summary>A small board at the bottom of the screen: how to get back into this game if you drop out (issue #267).</summary>
+        private static void DrawRejoin()
+        {
+            string line = DonkaPhiPisa.Networking.RejoinInfo.Line();
+            if (line == null) return;
+            GUI.depth = -100;
+            float s = HudTheme.Scale;
+            GUIStyle style = HudTheme.Body(18f);
+            float w = HudTheme.Width(line, style) + 48f * s, h = 40f * s;
+            Rect r = new Rect((Screen.width - w) / 2f, Screen.height - h - 28f * s, w, h);
+            HudTheme.Panel(r);
+            HudTheme.Text(r, line, style, HudTheme.Yellow);
         }
 
         // ---------------- controls list (the "?") ----------------

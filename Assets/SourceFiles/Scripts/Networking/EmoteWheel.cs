@@ -9,6 +9,9 @@ namespace DonkaPhiPisa.Networking
 {
 /// <summary>
 /// Hold B for the emote wheel, point at an emote and let go of B (or click it) to play it.
+/// Pointing uses the mouse's movement, not the cursor's position (issue #281): a small dot on the wheel moves with
+/// the mouse and is kept inside the ring, and the slice it's in stays picked until the dot is clearly in the next
+/// one, so the pick can't flicker between neighbours or jump when other menus scale the GUI.
 /// One wheel for the whole game, made on its own, so it works on every map (it used to only be in the forest scenes);
 /// a copy left in a scene just removes itself. While it's open the camera stops following the mouse, and the
 /// cursor's freed and put in the middle of the screen. Not while typing in the chat, paused or dead.
@@ -44,6 +47,13 @@ public class EmoteWheel : MonoBehaviour
     private float _builtOuter;
     private GUIStyle _label;
     private int _hover = -1;
+    private Vector2 _pointer;              // the dot, in wheel units from the centre (y down, like the screen)
+
+    [Header("Pointing")]
+    [Tooltip("How far the dot moves per pixel of mouse movement, in wheel units.")]
+    public float pointerSpeed = 0.6f;
+    [Tooltip("Degrees past a slice's edge the dot must go before the next slice is picked (stops flicker on the line).")]
+    public float stickyDegrees = 8f;
     private StarterAssets.StarterAssetsInputs _inputs;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -79,19 +89,64 @@ public class EmoteWheel : MonoBehaviour
         }
         else
         {
-            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            if (Cursor.lockState != CursorLockMode.None || Cursor.visible)
             {
-                // something (regaining window focus, another script) locked the mouse again: free it
+                // something (regaining window focus, another script) locked or showed the mouse again: undo it
                 Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                Cursor.visible = false; // the wheel draws its own dot
             }
             if (_inputs != null) _inputs.look = Vector2.zero; // the camera stays put while you pick
+            MovePointer();
+            if (ClickedThisFrame() && _hover >= 0) { Select(_hover); return; }
             if (!BHeld())
             {
                 if (_hover >= 0) Select(_hover);  // let go over an emote -> play it
                 else Close();                     // let go in the middle -> never mind
             }
         }
+    }
+
+    /// <summary>Moves the dot by the mouse's movement this frame (kept inside the ring) and works out the slice it's in.</summary>
+    private void MovePointer()
+    {
+        Vector2 d = MouseDelta();
+        _pointer += new Vector2(d.x, -d.y) * pointerSpeed; // screen y goes down
+        _pointer = Vector2.ClampMagnitude(_pointer, outerRadius * 0.85f);
+        _hover = SliceAt(_pointer, _hover);
+    }
+
+    /// <summary>
+    /// The slice a point (wheel units from the centre) is in, or -1 in the middle. Keeps <paramref name="current"/>
+    /// until the point is <see cref="stickyDegrees"/> past its edge.
+    /// </summary>
+    private int SliceAt(Vector2 p, int current)
+    {
+        int n = emotes != null ? emotes.Length : 0;
+        if (n == 0) return -1;
+        float dist = p.magnitude;
+        if (dist < innerRadius * 0.6f) return dist < innerRadius * 0.45f || current < 0 ? -1 : current; // the middle cancels
+        float step = 360f / n;
+        float angle = Mathf.Atan2(p.x, -p.y) * Mathf.Rad2Deg; // 0 at the top, clockwise
+        if (current >= 0 && Mathf.Abs(Mathf.DeltaAngle(angle, current * step)) <= step * 0.5f + stickyDegrees) return current;
+        return (int)(Mathf.Repeat(angle + step * 0.5f, 360f) / step) % n;
+    }
+
+    private static Vector2 MouseDelta()
+    {
+#if ENABLE_INPUT_SYSTEM
+        return Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+#else
+        return new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 10f;
+#endif
+    }
+
+    private static bool ClickedThisFrame()
+    {
+#if ENABLE_INPUT_SYSTEM
+        return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+#else
+        return Input.GetMouseButtonDown(0);
+#endif
     }
 
     private static bool Dead()
@@ -119,11 +174,12 @@ public class EmoteWheel : MonoBehaviour
 #endif
     }
 
-    // Shows the wheel: frees the mouse, stops it turning the camera, and puts the cursor in the middle of the screen.
+    // Shows the wheel: frees and hides the mouse, stops it turning the camera, and puts the dot in the middle.
     private void Open()
     {
         IsOpen = true;
         _hover = -1;
+        _pointer = Vector2.zero;
         _inputs = NetworkClient.localPlayer.GetComponentInChildren<StarterAssets.StarterAssetsInputs>();
         if (_inputs != null)
         {
@@ -132,9 +188,9 @@ public class EmoteWheel : MonoBehaviour
             _inputs.look = Vector2.zero;
         }
         Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        Cursor.visible = false; // the wheel draws its own dot
 #if ENABLE_INPUT_SYSTEM
-        // start from the middle of the screen, so the pick is always relative to the centre
+        // the real cursor waits in the middle of the screen, well away from the edges, so the mouse keeps reporting movement
         if (Mouse.current != null) Mouse.current.WarpCursorPosition(new Vector2(Screen.width, Screen.height) * 0.5f);
 #endif
     }
@@ -177,27 +233,11 @@ public class EmoteWheel : MonoBehaviour
         Event e = Event.current;
         float s = scale * MenuTheme.MenuScale;
         Vector2 center = new Vector2(Screen.width, Screen.height) / s / 2f;
-        Vector2 delta = e.mousePosition / s - center;
         int n = emotes.Length;
         float step = 360f / n;
+        int hover = _hover; // picked in Update from the mouse's movement (slice 0 at the top, going clockwise)
 
-        // slice 0 is centered at the top, going clockwise
-        int hover = -1;
-        float dist = delta.magnitude;
-        if (dist > innerRadius * 0.6f) // anywhere past most of the hole picks the slice it points at
-        {
-            float angle = Mathf.Atan2(delta.x, -delta.y) * Mathf.Rad2Deg;
-            hover = (int)(Mathf.Repeat(angle + step * 0.5f, 360f) / step) % n;
-        }
-        if (e.type == EventType.Repaint || e.type == EventType.MouseMove || e.type == EventType.Layout) _hover = hover;
-
-        if (e.type == EventType.MouseDown && e.button == 0)
-        {
-            if (hover >= 0) Select(hover);
-            e.Use();
-            return;
-        }
-
+        if (e.type == EventType.MouseDown) { e.Use(); return; } // clicks are handled in Update
         if (e.type != EventType.Repaint) return;
 
         Color oldColor = GUI.color;
@@ -241,6 +281,14 @@ public class EmoteWheel : MonoBehaviour
                 GUI.Label(new Rect(p.x - 45f, p.y - 15f, 90f, 30f), emotes[i], _label);
             }
         }
+
+        // the dot you point with
+        float dot = 9f;
+        Vector2 at = center + _pointer;
+        GUI.color = new Color(0f, 0f, 0f, 0.6f);
+        GUI.DrawTexture(new Rect(at.x - dot / 2f - 1.5f, at.y - dot / 2f - 1.5f, dot + 3f, dot + 3f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(at.x - dot / 2f, at.y - dot / 2f, dot, dot), Texture2D.whiteTexture);
 
         GUI.matrix = oldMatrix;
         GUI.color = oldColor;

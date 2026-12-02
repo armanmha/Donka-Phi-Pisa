@@ -13,7 +13,7 @@ namespace DonkaPhiPisa.Health
 {
     /// <summary>
     /// Spectating while dead (issue #46), like R.E.P.O.: a moment after you die, your camera follows a
-    /// living teammate from over their shoulder. Move the mouse to look around them, left/right click to
+    /// living teammate from over their shoulder. Move the mouse to look around them, left/right arrow (or click) to
     /// switch teammate. The HUD shows who you're watching and where your paddle is. Being revived snaps
     /// you back to your own eyes.
     ///
@@ -61,6 +61,15 @@ namespace DonkaPhiPisa.Health
         private float _savedDistance, _savedArm;
         private bool _savedAvoid;
 
+        [Tooltip("How much brighter the scene's ambient light is while you spectate (your screen only, issue #266).")]
+        public float ambientBoost = 2.5f;
+
+        // the scene's ambient light, put back when we stop spectating (only if we're still in the same scene)
+        private Color _savedSky, _savedEquator, _savedGround;
+        private float _savedAmbientIntensity;
+        private bool _bright;
+        private UnityEngine.SceneManagement.Scene _brightScene;
+
 
         private void Awake()
         {
@@ -90,6 +99,8 @@ namespace DonkaPhiPisa.Health
         private void OnDestroy()
         {
             if (_pivot != null) Destroy(_pivot.gameObject);
+            if (_target != null) PlayerAmbientLightSpectating(false);
+            Darken();
         }
 
         /// <summary>
@@ -162,6 +173,9 @@ namespace DonkaPhiPisa.Health
                 _follow.VerticalArmLength = 0f;
                 _follow.AvoidObstacles.Enabled = true;
 
+                Brighten();
+                PlayerAmbientLightSpectating(true);
+
                 // hear the world from the camera, not from our own body back where we died
                 if (_ownEars != null) _ownEars.enabled = false;
                 Camera view = _camera.GetComponentInParent<NetworkIdentity>().GetComponentInChildren<Camera>();
@@ -187,7 +201,44 @@ namespace DonkaPhiPisa.Health
 
             if (_spectatorEars != null) Destroy(_spectatorEars);
             if (_ownEars != null) _ownEars.enabled = true;
+            Darken();
+            PlayerAmbientLightSpectating(false);
         }
+
+        private static void PlayerAmbientLightSpectating(bool on) => DonkaPhiPisa.Lighting.PlayerAmbientLight.Spectating = on;
+
+        /// <summary>Lifts the scene's ambient light so the dark forest is readable while you watch (your screen only).</summary>
+        private void Brighten()
+        {
+            if (_bright) return;
+            _bright = true;
+            _brightScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            _savedSky = RenderSettings.ambientSkyColor;
+            _savedEquator = RenderSettings.ambientEquatorColor;
+            _savedGround = RenderSettings.ambientGroundColor;
+            _savedAmbientIntensity = RenderSettings.ambientIntensity;
+            RenderSettings.ambientSkyColor = Lift(_savedSky);
+            RenderSettings.ambientEquatorColor = Lift(_savedEquator);
+            RenderSettings.ambientGroundColor = Lift(_savedGround);
+            RenderSettings.ambientIntensity = _savedAmbientIntensity * ambientBoost; // for maps lit by the skybox
+        }
+
+        /// <summary>Puts the ambient light back (skipped if the map changed meanwhile: the new map has its own).</summary>
+        private void Darken()
+        {
+            if (!_bright) return;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene() == _brightScene)
+            {
+                RenderSettings.ambientSkyColor = _savedSky;
+                RenderSettings.ambientEquatorColor = _savedEquator;
+                RenderSettings.ambientGroundColor = _savedGround;
+                RenderSettings.ambientIntensity = _savedAmbientIntensity;
+            }
+            _bright = false;
+        }
+
+        /// <summary>A colour times ambientBoost, with a small floor so a pitch-black ambient still lifts a little.</summary>
+        private Color Lift(Color c) => new Color(Mathf.Max(c.r * ambientBoost, 0.06f), Mathf.Max(c.g * ambientBoost, 0.065f), Mathf.Max(c.b * ambientBoost, 0.08f), c.a);
 
         /// <summary>The living teammate after (dir = 1) or before (dir = -1) `current`, in a fixed order everyone shares.</summary>
         private PlayerHealth NextLivingTeammate(PlayerHealth current, int dir)
@@ -257,7 +308,7 @@ namespace DonkaPhiPisa.Health
                 HudTheme.Text(new Rect(panel.x, y, panel.width, 28f * s), paddleLine, lineStyle, paddle.carrier != null ? HudTheme.Yellow : HudTheme.White);
                 y += 36f * s;
             }
-            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "LMB / RMB", "Switch teammate", "Mouse", "Look around",
+            HudTheme.Prompts(Screen.width / 2f, y, 26f, TextAnchor.MiddleCenter, "Arrows / Click", "Switch teammate", "Mouse", "Look around",
                 Keybinds.KeyName(GameAction.Chat), "Dead chat");
         }
 
@@ -326,9 +377,20 @@ namespace DonkaPhiPisa.Health
 
         // ---------------- input ----------------
 
-        /// <summary>Left click this frame (ignored while the player list is open, since its clicks are for the Mute buttons).</summary>
+        /// <summary>
+        /// Right arrow (or D) or a left click this frame (issue #261). Clicks are ignored while the player list is open,
+        /// since they're for its Mute buttons; keys are ignored while typing in the chat.
+        /// </summary>
         private static bool NextPressed()
         {
+            if (!Keybinds.Blocked)
+            {
+#if ENABLE_INPUT_SYSTEM
+                if (Keyboard.current != null && (Keyboard.current.rightArrowKey.wasPressedThisFrame || Keyboard.current.dKey.wasPressedThisFrame)) return true;
+#else
+                if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) return true;
+#endif
+            }
             if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false; // clicks go to the player list's Mute buttons
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
@@ -337,9 +399,17 @@ namespace DonkaPhiPisa.Health
 #endif
         }
 
-        /// <summary>Right click this frame (ignored while the player list is open).</summary>
+        /// <summary>Left arrow (or A) or a right click this frame (clicks ignored while the player list is open).</summary>
         private static bool PreviousPressed()
         {
+            if (!Keybinds.Blocked)
+            {
+#if ENABLE_INPUT_SYSTEM
+                if (Keyboard.current != null && (Keyboard.current.leftArrowKey.wasPressedThisFrame || Keyboard.current.aKey.wasPressedThisFrame)) return true;
+#else
+                if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) return true;
+#endif
+            }
             if (DonkaPhiPisa.UI.PlayerListHUD.IsShowing) return false;
 #if ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;

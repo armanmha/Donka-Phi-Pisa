@@ -38,17 +38,23 @@ namespace DonkaPhiPisa.Inventory
 
         private PlayerInventory _inventory;
         private PlayerInteractor _interactor;
+        private DonkaPhiPisa.Health.PlayerHealth _health;
 
         private void Awake()
         {
             _inventory = GetComponent<PlayerInventory>();
             _interactor = GetComponent<PlayerInteractor>();
+            _health = GetComponentInParent<DonkaPhiPisa.Health.PlayerHealth>();
         }
+
+        /// <summary>True while this player is dead (the hotbar and its hints are hidden then, issue #260).</summary>
+        public bool Hidden => _health != null && _health.isDead;
 
         private void OnGUI()
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (_interactor == null || !_interactor.isLocalPlayer) return;
+            if (Hidden) return; // dead: no hotbar, crosshair or prompts while you spectate
 
             DrawCrosshair();
             DrawPrompt();

@@ -103,6 +103,38 @@ namespace DonkaPhiPisa.Props
 
         /// <summary>Every game: remembers where the sliding door sits shut, sets up the shop shelves, turns the lights off and
         /// makes the haul cooler.</summary>
+        private static readonly List<PledgeVan> Vans = new List<PledgeVan>();
+        private void OnEnable() => Vans.Add(this);
+        private void OnDisable() => Vans.Remove(this);
+
+        /// <summary>Shown when you try to use an item inside the van.</summary>
+        public const string NoItemsMessage = "Can't use items in the van";
+
+        /// <summary>
+        /// True if a player standing at <paramref name="feet"/> is inside any van. Items can't be used in there
+        /// (issue #278): no drinking, throwing, firing or tying while you're sat inside.
+        /// </summary>
+        public static bool InsideAnyVan(Vector3 feet)
+        {
+            Vector3 waist = feet + Vector3.up * 0.9f;
+            foreach (PledgeVan van in Vans)
+                if (van != null && van.InZone(waist)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// For the item scripts: true (and a short "Can't use items in the van" message on that player's screen when
+        /// <paramref name="tried"/>) if the player is inside a van.
+        /// </summary>
+        public static bool ItemsBlocked(Component player, bool tried = false)
+        {
+            if (player == null || !InsideAnyVan(player.transform.position)) return false;
+            if (tried && player.GetComponentInParent<NetworkIdentity>() is NetworkIdentity id
+                && id.GetComponentInChildren<DonkaPhiPisa.Inventory.PlayerInventory>() is DonkaPhiPisa.Inventory.PlayerInventory inv)
+                inv.ShowLocalMessage(NoItemsMessage);
+            return true;
+        }
+
         private void Awake()
         {
             if (slidingDoor != null) _doorShut = slidingDoor.localPosition;
@@ -191,7 +223,7 @@ namespace DonkaPhiPisa.Props
                 for (int i = 0; i < 3; i++)
                 {
                     bool last = i == 2;
-                    PlayAt(() => Horn(last), HornPoint(), 1f, 120f, last ? "HornLong" : "Horn");
+                    PlayHorn(last);
                     yield return new WaitForSeconds(last ? 1.3f : 0.55f);
                 }
             }
@@ -1086,7 +1118,7 @@ namespace DonkaPhiPisa.Props
 
         /// <summary>Plays a made-in-code sound once at a spot (making and caching the clip under <paramref name="key"/> the first
         /// time).</summary>
-        private void PlayAt(System.Func<AudioClip> make, Vector3 at, float volume, float maxDistance, string key)
+        private void PlayAt(System.Func<AudioClip> make, Vector3 at, float volume, float maxDistance, string key, float minDistance = 5f)
         {
             if (!Cache.TryGetValue(key, out AudioClip clip) || clip == null) { clip = make(); Cache[key] = clip; }
             var go = new GameObject(key);
@@ -1094,12 +1126,40 @@ namespace DonkaPhiPisa.Props
             AudioSource src = go.AddComponent<AudioSource>();
             src.clip = clip;
             src.spatialBlend = 1f;
-            src.minDistance = 5f;
+            src.minDistance = minDistance;
             src.maxDistance = maxDistance;
             src.rolloffMode = AudioRolloffMode.Linear;
             src.volume = volume;
             src.Play();
             Destroy(go, clip.length + 0.1f);
+        }
+
+        /// <summary>
+        /// One honk that every player hears loud and clear wherever they are, coming from the van's direction (issue #276),
+        /// so it works as a "the van's over here" signal. Close up it's just played at the horn; further away it's played a
+        /// short way from your ears in the van's direction, a little quieter the further off you are.
+        /// </summary>
+        private void PlayHorn(bool longOne)
+        {
+            Vector3 horn = HornPoint();
+            string key = longOne ? "HornLong" : "Horn";
+            AudioListener ears = Ears();
+            if (ears == null) { PlayAt(() => Horn(longOne), horn, 1f, 400f, key); return; }
+
+            Vector3 me = ears.transform.position;
+            Vector3 toVan = horn - me;
+            float far = toVan.magnitude;
+            if (far < 12f) { PlayAt(() => Horn(longOne), horn, 1f, 60f, key, 10f); return; }
+            float volume = Mathf.Lerp(1f, 0.6f, Mathf.InverseLerp(12f, 300f, far));
+            PlayAt(() => Horn(longOne), me + toVan / far * 8f, volume, 60f, key, 10f); // within minDistance: full volume
+        }
+
+        /// <summary>The ears the local player is hearing through right now (their head, or the spectator camera).</summary>
+        private static AudioListener Ears()
+        {
+            foreach (AudioListener l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if (l.isActiveAndEnabled) return l;
+            return null;
         }
 
         /// <summary>The recorded honk (Resources/Sounds/Van/VanHorn, VanHornLong for the last one), or a made-up one.</summary>

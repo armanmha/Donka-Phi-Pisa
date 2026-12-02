@@ -69,6 +69,10 @@ namespace DonkaPhiPisa.Networking
         private readonly List<OnlineLobby> _lobbies = new List<OnlineLobby>();
         private float _signInStarted, _nextRefresh;
         private bool _searching, _inOnlineGame;
+        private string _joining;
+
+        /// <summary>The online lobby you're playing in ("Sam's lobby"), or null in a Wi-Fi / IP game. Shown in the pause menu (RejoinInfo).</summary>
+        public static string CurrentLobbyName { get; private set; }
 
         private void Awake()
         {
@@ -176,6 +180,7 @@ namespace DonkaPhiPisa.Networking
             Ready("");
             UseTransport(_eosTransport);
             _inOnlineGame = true;
+            CurrentLobbyName = $"{PlayerName.Value}'s lobby";
             _manager.StartHost();
         }
 
@@ -220,6 +225,7 @@ namespace DonkaPhiPisa.Networking
             if (lobby.Full) { Message = "That lobby is full."; return; }
             Status = State.Busy;
             Message = $"Joining {lobby.name}...";
+            _joining = lobby.name;
             _lobby.JoinLobby(lobby.details);
         }
 
@@ -242,6 +248,7 @@ namespace DonkaPhiPisa.Networking
             Ready("");
             UseTransport(_eosTransport);
             _inOnlineGame = true;
+            CurrentLobbyName = _joining;
             _manager.networkAddress = host; // the host's EOS product user id
             _manager.StartClient();
         }
@@ -265,6 +272,7 @@ namespace DonkaPhiPisa.Networking
             if (_inOnlineGame && !networking)
             {
                 _inOnlineGame = false;
+                CurrentLobbyName = null;
                 if (_lobby != null && _lobby.ConnectedToLobby) _lobby.LeaveLobby();
             }
             if (!_inOnlineGame && !networking && Status != State.Busy) UseTransport(_lanTransport);
