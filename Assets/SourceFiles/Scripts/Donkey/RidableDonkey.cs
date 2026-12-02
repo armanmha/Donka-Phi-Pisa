@@ -28,6 +28,10 @@ namespace DonkaPhiPisa.Donkey
     /// RidableDonkey.Herd.cs; on the forest maps DonkeySpawner puts them out in herds.
     /// </summary>
     [RequireComponent(typeof(NetworkIdentity), typeof(CharacterController))]
+    // Before the camera (CinemachineBrain, order 0) in LateUpdate: the rider is put in the saddle and their camera placed
+    // before the camera reads where it should be. Otherwise, when the camera happened to go first, it showed last frame's
+    // seat while the donkey was drawn where it is now, and the view shook as the frame time varied.
+    [DefaultExecutionOrder(-50)]
     public partial class RidableDonkey : NetworkBehaviour, IInteractable
     {
         [Header("Riding")]
@@ -67,6 +71,8 @@ namespace DonkaPhiPisa.Donkey
         public float seatGap = 0.015f;
         [Tooltip("The rider's own first-person eye height above the donkey's spine, metres. Only moves the rider's camera, not their body or how others see them. Lower shows more of the donkey's head.")]
         public float eyesAboveSpine = 0.7f;
+        [Tooltip("How much of the donkey's up-and-down gait the rider's camera feels (0 = perfectly steady, 1 = all of it). The camera is carried by the donkey itself, smoothed over bumps in the ground; this adds a little of the bounce back in so riding still feels like riding.")]
+        [Range(0f, 1f)] public float cameraGaitBob = 0.2f;
         [Tooltip("How far forward the rider's feet hang, metres.")]
         public float footForward = 0.1f;
         [Tooltip("How far below the top of the back the rider's feet hang, metres.")]
@@ -307,7 +313,7 @@ namespace DonkaPhiPisa.Donkey
         private void Wander()
         {
             float dt = Time.deltaTime;
-            _roamFallSpeed = _controller.isGrounded ? -2f : _roamFallSpeed + gravity * dt;
+            _roamFallSpeed = _controller.isGrounded ? -StickDown(_roamSpeedNow) : _roamFallSpeed + gravity * dt;
 
             if (!_roaming && Time.time >= _pauseUntil)
             {
@@ -379,11 +385,18 @@ namespace DonkaPhiPisa.Donkey
                 transform.Rotate(0f, move.x * turnSpeed * 0.7f * dt, 0f);
 
             _speed = Mathf.MoveTowards(_speed, targetSpeed, acceleration * dt);
-            _verticalSpeed = _controller.isGrounded ? -2f : _verticalSpeed + gravity * dt;
+            _verticalSpeed = _controller.isGrounded ? -StickDown(_speed) : _verticalSpeed + gravity * dt;
 
             Vector3 velocity = transform.forward * _speed + Vector3.up * _verticalSpeed;
             _controller.Move(velocity * dt);
         }
+
+        /// <summary>
+        /// How hard a grounded donkey is pressed down (m/s), so it follows the ground downhill instead of running off it.
+        /// A fixed 2 m/s wasn't enough at riding speed: going downhill it left the ground, dropped, landed and left it
+        /// again many times a second, which bounced the rider's view. Enough here to hug slopes up to about 50 degrees.
+        /// </summary>
+        private static float StickDown(float speed) => Mathf.Max(2f, Mathf.Abs(speed) * 1.2f);
 
         private readonly RiderPose _riderPose = new RiderPose();
         private Transform _backBone, _neckBone;
@@ -402,6 +415,44 @@ namespace DonkaPhiPisa.Donkey
 
         /// <summary>The base of the neck (the withers), for where the rider's hands rest.</summary>
         public Vector3 WithersPoint() => _neckBone != null ? _neckBone.position : SpinePoint();
+
+        private Vector3 _restSpine;        // the spine under the seat in the standing pose, in the donkey's own space
+        private bool _hasRestSpine, _eyesReady;
+        private float _groundHeight, _groundVelocity, _bob;
+
+        /// <summary>
+        /// Where the rider's eyes go this frame (their own first-person camera). Not the spine bone, which the gait
+        /// throws up and down (and forward and back) several times a second: the seat as it is in the standing pose,
+        /// carried along by the donkey itself, with bumps in the ground smoothed out and only a little of the gait's
+        /// bounce (Camera Gait Bob) added back.
+        /// </summary>
+        public Vector3 RiderEyePoint()
+        {
+            if (!_hasRestSpine)
+            {
+                InRestPose(() => _restSpine = transform.InverseTransformPoint(SpinePoint()));
+                _hasRestSpine = true;
+            }
+            float dt = Time.deltaTime;
+            float ground = transform.position.y;
+            Vector3 rest = transform.TransformPoint(_restSpine);
+            float bounce = SpinePoint().y - rest.y; // how far the gait has the back up or down right now
+            if (!_eyesReady)
+            {
+                _eyesReady = true;
+                _groundHeight = ground;
+                _groundVelocity = 0f;
+                _bob = 0f;
+            }
+            // the ground: follow slopes, iron out the little steps and drops (never more than 15 cm behind)
+            _groundHeight = Mathf.SmoothDamp(_groundHeight, ground, ref _groundVelocity, 0.08f, Mathf.Infinity, dt);
+            _groundHeight = Mathf.Clamp(_groundHeight, ground - 0.15f, ground + 0.15f);
+            // the gait: a softened share of the bounce
+            _bob = Mathf.Lerp(_bob, bounce * cameraGaitBob, 1f - Mathf.Exp(-6f * dt));
+
+            rest.y += _groundHeight - ground + _bob + eyesAboveSpine;
+            return rest;
+        }
 
         private float _measuredThickness = -1f, _measuredHalfWidth = -1f;
 
@@ -576,6 +627,7 @@ namespace DonkaPhiPisa.Donkey
             else _riderPose.Clear();
 
             Animate();
+            Hooves();
         }
 
         // ---------------- getting on and off (the rider's computer) ----------------
@@ -586,6 +638,7 @@ namespace DonkaPhiPisa.Donkey
             _wasLocalRider = true;
             LocalRide = this;
             _speed = 0f;
+            _eyesReady = false; // the camera starts where the donkey is now
 
             _riderController = rider.GetComponentInChildren<FirstPersonController>();
             _riderBody = rider.GetComponentInChildren<CharacterController>();
