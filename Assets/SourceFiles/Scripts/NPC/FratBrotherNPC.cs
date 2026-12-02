@@ -31,7 +31,7 @@ namespace DonkaPhiPisa.NPC
         [Header("References")]
         [Tooltip("A point at his face. The jump scare camera stares at this.")]
         public Transform face;
-        [Tooltip("Optional jump scare sound. Empty = a placeholder scream.")]
+        [Tooltip("The jump scare sound (the title screen's jumpscare, TitleScreen/Audio/jumpscare). Empty = a placeholder scream.")]
         public AudioClip jumpScareSound;
 
         [Header("Hazing sounds (only the pledge being hazed hears them)")]

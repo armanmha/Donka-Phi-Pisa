@@ -16,6 +16,7 @@ namespace DonkaPhiPisa.UI
     /// Debug switches and readouts any script can add to the debug menu (` key).
     ///   Checkbox:  if (DebugOptions.Get("wendigo.compass", "Compass", group: "Wendigo")) { ...draw it... }
     ///   Readout:   DebugOptions.AddInfo(this, "Wendigo", () => $"State: {state}");   (RemoveInfo(this) in OnDestroy)
+    ///   Buttons:   DebugOptions.AddButtons(this, "Voice Mimic", () => list of (label, action));  (a row each, rebuilt every frame)
     /// The first Get() adds the checkbox. Get() returns false when "Show debug info" is off (unless ignoreMaster),
     /// when the box is unticked, or in a real (non-development) build. Nothing is saved: every run starts with
     /// "Show debug info" off and every box at its default (off), so a playtest looks like the real game.
@@ -49,10 +50,18 @@ namespace DonkaPhiPisa.UI
             public Func<string> text;
         }
 
+        public class Buttons
+        {
+            public object owner;
+            public string group;
+            public Func<List<(string label, Action click)>> list;
+        }
+
         private const string Prefix = "debug.";
         private static readonly List<Option> Options = new List<Option>();
         private static readonly Dictionary<string, Option> ByKey = new Dictionary<string, Option>();
         private static readonly List<Info> Infos = new List<Info>();
+        private static readonly List<Buttons> ButtonLists = new List<Buttons>();
         private static bool? _showAll;
 
         /// <summary>Only in the editor and development builds, so players can't turn this on in the real game.</summary>
@@ -67,6 +76,7 @@ namespace DonkaPhiPisa.UI
 
         public static IReadOnlyList<Option> AllOptions => Options;
         public static IReadOnlyList<Info> AllInfo => Infos;
+        public static IReadOnlyList<Buttons> AllButtons => ButtonLists;
 
         /// <summary>Is this debug option on right now? Registers it (label, group, default) the first time.</summary>
         /// <param name="ignoreMaster">For switches that change behaviour (e.g. freeze) rather than show something.</param>
@@ -75,7 +85,7 @@ namespace DonkaPhiPisa.UI
             if (!Allowed) return false;
             if (!ByKey.TryGetValue(key, out Option o))
             {
-                o = new Option { key = key, label = label, group = group, on = defaultOn };
+                o = new Option { key = key, label = label, group = GroupOf(group), on = defaultOn };
                 ByKey[key] = o;
                 Options.Add(o);
             }
@@ -111,26 +121,37 @@ namespace DonkaPhiPisa.UI
             if (!Allowed) return;
             if (!ByKey.TryGetValue(key, out Option o))
             {
-                o = new Option { key = key, group = group };
+                o = new Option { key = key, group = GroupOf(group) };
                 ByKey[key] = o;
                 Options.Add(o);
             }
             o.label = label;
-            o.group = group;
+            o.group = GroupOf(group);
             o.action = run;
             o.available = available;
             o.waitingNote = note;
         }
 
         /// <summary>Section order in the menu. A group "NPCs/Name" is listed under an "NPCs" heading as its own sub-section.</summary>
-        public static readonly string[] GroupOrder = { "World", "NPCs/Frat Brothers", "NPCs/Wendigo", "NPCs/Blackout", "You" };
+        public static readonly string[] GroupOrder =
+            { "World", "NPCs/Frat Brothers", "NPCs/Wendigo", "NPCs/Blackout", "NPCs/Were-Donkey", "You" };
+
+        /// <summary>Sections listed under another name: e.g. the Voice Mimic's buttons go under NPCs > Were-Donkey.</summary>
+        private static readonly Dictionary<string, string> GroupAliases = new Dictionary<string, string>
+        {
+            { "Voice Mimic", "NPCs/Were-Donkey" },
+        };
+
+        /// <summary>The section a group is shown in (after <see cref="GroupAliases"/>).</summary>
+        public static string GroupOf(string group) =>
+            group != null && GroupAliases.TryGetValue(group, out string to) ? to : group ?? "General";
 
         public static int GroupRank(string group)
         {
             int i = Array.IndexOf(GroupOrder, group);
             if (i >= 0) return i * 10;
-            if (group.StartsWith("NPCs/")) return 35;       // any other NPC: after the Blackout
-            return 50;                                      // anything else: before You
+            if (group.StartsWith("NPCs/")) return 42;       // any other NPC: after the Were-Donkey
+            return 47;                                      // anything else: before You
         }
 
         /// <summary>Turns an option on or off by key (registering it first if nothing has asked for it yet).</summary>
@@ -145,16 +166,31 @@ namespace DonkaPhiPisa.UI
         public static void AddInfo(object owner, string group, Func<string> text)
         {
             if (!Allowed) return;
-            Infos.Add(new Info { owner = owner, group = group, text = text });
+            Infos.Add(new Info { owner = owner, group = GroupOf(group), text = text });
         }
 
-        public static void RemoveInfo(object owner) => Infos.RemoveAll(i => i.owner == owner);
+        /// <summary>
+        /// Adds a list of buttons to the debug menu under group, one row each. The list is asked for every frame, so it
+        /// can change (e.g. one button per saved voice line). Call RemoveInfo(owner) when the owner goes away.
+        /// </summary>
+        public static void AddButtons(object owner, string group, Func<List<(string label, Action click)>> list)
+        {
+            if (!Allowed) return;
+            ButtonLists.Add(new Buttons { owner = owner, group = GroupOf(group), list = list });
+        }
+
+        public static void RemoveInfo(object owner)
+        {
+            Infos.RemoveAll(i => i.owner == owner);
+            ButtonLists.RemoveAll(b => b.owner == owner);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOnPlay()
         {
             // play mode without domain reload keeps statics: start clean
             Infos.Clear();
+            ButtonLists.Clear();
             _showAll = false;
             foreach (Option o in Options) o.on = false;
         }
@@ -359,6 +395,8 @@ namespace DonkaPhiPisa.UI
             GUI.Label(r, text, style);
         }
 
+        private readonly List<(string group, string label, Action click)> _buttonRows = new List<(string, string, Action)>();
+
         private void OnGUI()
         {
             if (!IsOpen) return;
@@ -368,11 +406,21 @@ namespace DonkaPhiPisa.UI
 
             IReadOnlyList<DebugOptions.Option> options = DebugOptions.AllOptions;
             IReadOnlyList<DebugOptions.Info> infos = DebugOptions.AllInfo;
+            // this frame's buttons (each list is built once per frame, for measuring and drawing)
+            _buttonRows.Clear();
+            foreach (DebugOptions.Buttons b in DebugOptions.AllButtons)
+            {
+                List<(string, Action)> list = null;
+                try { list = b.list(); } catch { }
+                if (list == null) continue;
+                foreach ((string label, Action click) in list) _buttonRows.Add((b.group, label, click));
+            }
 
             // sections: World, NPCs (Frat Brothers, Wendigo, Blackout), You; anything else before You
             _groups.Clear();
             foreach (DebugOptions.Option o in options) if (!_groups.Contains(o.group)) _groups.Add(o.group);
             foreach (DebugOptions.Info i in infos) if (!_groups.Contains(i.group)) _groups.Add(i.group);
+            foreach ((string group, string, Action) b in _buttonRows) if (!_groups.Contains(b.group)) _groups.Add(b.group);
             var appeared = new List<string>(_groups);
             _groups.Sort((a, b) =>
             {
@@ -380,7 +428,9 @@ namespace DonkaPhiPisa.UI
                 return c != 0 ? c : appeared.IndexOf(a).CompareTo(appeared.IndexOf(b));
             });
 
-            float row = 30f * s, heading = 36f * s, subHeading = 30f * s, pad = 18f * s, width = 520f * s;
+            // rows never shrink below what a button needs (on a small window they used to overlap the next line)
+            float row = Mathf.Max(30f * s, 24f), heading = Mathf.Max(36f * s, 30f), subHeading = Mathf.Max(30f * s, 24f), pad = 18f * s;
+            float width = Mathf.Min(Mathf.Max(540f * s, 420f), Screen.width - 60f * s);
             float contentHeight = 0f;
             bool npcHeadingCounted = false;
             foreach (string g in _groups)
@@ -390,11 +440,13 @@ namespace DonkaPhiPisa.UI
                 contentHeight += npc ? subHeading : heading;
                 foreach (DebugOptions.Info i in infos) if (i.group == g) contentHeight += row;
                 foreach (DebugOptions.Option o in options) if (o.group == g) contentHeight += row;
+                foreach ((string group, string, Action) b in _buttonRows) if (b.group == g) contentHeight += row;
             }
             if (_groups.Count == 0) contentHeight = row;
 
             // "Show debug info" off: just the title, game info and that switch; the sections only appear when it's on
             bool expanded = DebugOptions.ShowAll;
+            contentHeight += 6f * s * _groups.Count; // a little air under each section
             float top = 46f * s + 3f * row + 10f * s + row + (expanded ? 12f * s : 0f); // title, game info, master switch, divider
             float height = Mathf.Min(pad * 2f + top + (expanded ? contentHeight : 0f), Screen.height - 60f * s);
             var panel = new Rect(30f * s, 30f * s, width, height);
@@ -453,6 +505,7 @@ namespace DonkaPhiPisa.UI
                 {
                     Label(new Rect(0f, cy, content.width, heading), g, _heading, HudTheme.Yellow);
                     cy += heading;
+                    HudTheme.Fill(new Rect(0f, cy - 2f * s, content.width, Mathf.Max(1f, 1f * s)), new Color(1f, 0.85f, 0.4f, 0.25f)); // under the heading
                 }
 
                 foreach (DebugOptions.Info i in infos)
@@ -487,6 +540,23 @@ namespace DonkaPhiPisa.UI
                     GUI.enabled = wasEnabled;
                     cy += row;
                 }
+                foreach ((string group, string label, Action click) b in _buttonRows)
+                {
+                    if (b.group != g) continue;
+                    if (b.click == null)
+                        Label(new Rect(indent + 10f * s, cy, content.width - indent - 10f * s, row), b.label, _label, dim); // a note, not a button
+                    else
+                    {
+                        // same look as every other button in the menu
+                        var br = new Rect(indent, cy + 2f * s, Mathf.Min(content.width - indent, _button.CalcSize(new GUIContent(b.label)).x + 24f * s), row - 4f * s);
+                        if (GUI.Button(br, b.label, _button))
+                        {
+                            try { b.click(); } catch (Exception e) { Debug.LogException(e); }
+                        }
+                    }
+                    cy += row;
+                }
+                cy += 6f * s;
             }
             GUI.EndScrollView();
         }

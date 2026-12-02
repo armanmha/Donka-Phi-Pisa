@@ -27,10 +27,25 @@ namespace DonkaPhiPisa.Sound
         public float hearRange = 30f;
 
         private Vector3 _last;
-        private float _speed, _sinceStep;
+        private float _speed, _sinceStep, _lastAnimationStep = -100f;
         private bool _started;
 
         private void OnEnable() => _started = false;
+
+        private void Start()
+        {
+            // its walk/run animations may mark when each foot lands ("OnFootstep", like the player's): listen for them
+            foreach (Animator a in GetComponentsInChildren<Animator>(true))
+                if (!a.TryGetComponent(out FootstepEventRelay _)) a.gameObject.AddComponent<FootstepEventRelay>().steps = this;
+        }
+
+        /// <summary>A foot landed, says the animation (FootstepEventRelay): step now. Takes over from the stride timing.</summary>
+        public void AnimationStep()
+        {
+            if (_speed < 0.4f) return; // the animation can still be blending out after it stopped
+            _lastAnimationStep = Time.time;
+            Step(Mathf.Clamp01(_speed / runSpeed));
+        }
 
         private void Update()
         {
@@ -45,6 +60,7 @@ namespace DonkaPhiPisa.Sound
             _speed = Mathf.Lerp(_speed, dist / dt, 1f - Mathf.Exp(-8f * dt)); // smoothed: network updates come in bursts
             if (_speed < 0.4f) { _sinceStep = stride * 0.6f; return; } // standing: the first step comes soon after it moves
 
+            if (Time.time - _lastAnimationStep < 1.5f) return; // the animation is marking the steps: it knows best
             float run = Mathf.Clamp01(_speed / runSpeed);
             _sinceStep += dist;
             if (_sinceStep < stride * Mathf.Lerp(1f, 1.7f, run)) return;

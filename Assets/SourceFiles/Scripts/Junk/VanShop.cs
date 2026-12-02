@@ -156,7 +156,11 @@ namespace DonkaPhiPisa.Junk
 
             // hand it over
             if (entry.kind == ShopKind.Upgrade) FlashlightUpgrades.ServerGrant(conn);
-            else inventory.TryAdd(item, entry.count);
+            else
+            {
+                inventory.TryAdd(item, entry.count);
+                MapCarryOver.ServerNoteCampItems(conn.connectionId, item.itemId, entry.count); // bought at the Camp: comes back full
+            }
             sold++;
             SoldThisRun[entry.itemId] = sold;
             inventory.TargetShowMessage(msg.swats ? $"{entry.name}: paid in swats." : $"{entry.name}: {entry.price} rep.");

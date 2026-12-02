@@ -65,6 +65,14 @@ namespace DonkaPhiPisa.Props
 
         /// <summary>The Camp's van: once the shop's open it stays parked (no timer, no drive-off) until the team walks out.</summary>
         [SyncVar] public bool staysParked;
+        /// <summary>Server: the Camp's van. It drops the team at the campfire, opens the shop, then drives off to wait at
+        /// the end of the firefly trail; climbing in there takes the team to the next forest (no rep count: nothing earned at camp).</summary>
+        [System.NonSerialized] public bool fromCamp;
+        /// <summary>The Camp's van: instead of driving off out of sight, it drives down the firefly trail (in full view)
+        /// and parks at its end (exitPosition).</summary>
+        [SyncVar] public bool drivesTrail;
+        /// <summary>The Camp's shop closes once nobody's near the van, or after this long (resting by the fire keeps it close).</summary>
+        private const double CampShopSeconds = 150.0;
 
         /// <summary>Where the van is in its night (synced).</summary>
         [SyncVar(hook = nameof(OnPhaseChanged))] public Phase phase;
@@ -175,7 +183,7 @@ namespace DonkaPhiPisa.Props
                 for (int i = 0; i < 3; i++)
                 {
                     bool last = i == 2;
-                    PlayAt(() => MakeHorn(last ? 1.1f : 0.35f), HornPoint(), 1f, 120f, last ? "HornLong" : "Horn");
+                    PlayAt(() => Horn(last), HornPoint(), 1f, 120f, last ? "HornLong" : "Horn");
                     yield return new WaitForSeconds(last ? 1.3f : 0.55f);
                 }
             }
@@ -267,8 +275,16 @@ namespace DonkaPhiPisa.Props
                 case Phase.Departing:
                     if (animate)
                     {
-                        DonkaPhiPisa.Junk.VanShop.ShowNotice("THE NIGHT BEGINS", "The van will be waiting somewhere when the work is done");
-                        StartCoroutine(DriveOff());
+                        if (drivesTrail)
+                        {
+                            DonkaPhiPisa.Junk.VanShop.ShowNotice("REST IS OVER", "Follow the fireflies to the van");
+                            StartCoroutine(DriveTrail());
+                        }
+                        else
+                        {
+                            DonkaPhiPisa.Junk.VanShop.ShowNotice("THE NIGHT BEGINS", "The van will be waiting somewhere when the work is done");
+                            StartCoroutine(DriveOff());
+                        }
                     }
                     else ShowPhase(Phase.AtExit, animate: false);
                     break;
@@ -421,6 +437,143 @@ namespace DonkaPhiPisa.Props
             if (driveAway != null) driveAway.transform.SetParent(null, true);
             SetVisible(false);
             StopEngine();
+        }
+
+        /// <summary>
+        /// The Camp's van leaving: it pulls away from the campfire and drives down the firefly trail, steering from one
+        /// bundle of fireflies to the next (CampFireflyTrail.TrailPoints), slows down and stops at the end of it
+        /// (exitPosition), engine idling. Everyone can watch it go. Same springy body and rolling wheels as DriveOff.
+        /// </summary>
+        private IEnumerator DriveTrail()
+        {
+            SetBackDoors(0f);
+            SetDoor(0f);
+            SetShopLight(false);
+            yield return new WaitForSeconds(0.5f);
+            Sfx("VanLock", DoorPoint(), 0.8f);
+            yield return new WaitForSeconds(0.7f);
+            StartEngine(withStart: true, farReaching: false);
+            yield return new WaitForSeconds(2.5f);
+
+            SetColliders(false); // it doesn't shove anyone on the way (and the ground checks don't hit it)
+            ParticleSystem exhaust = VanMist.Exhaust(transform, new Vector3(-0.62f, 0.27f, -3.05f));
+            FindWheels();
+
+            Vector3 end = exitPosition != Vector3.zero ? exitPosition : transform.position;
+            Vector3 endFwd = Vector3.ProjectOnPlane(exitRotation * Vector3.forward, Vector3.up).normalized;
+            List<Vector3> path = DonkaPhiPisa.Levels.CampFireflyTrail.TrailPoints(transform.position, end);
+            if (endFwd.sqrMagnitude > 0.01f) path.Insert(path.Count - 1, end - endFwd * 6f); // line up with where it parks
+            // never through the campfire or the brother keeping it: the route bends round them, and it swerves if close
+            List<Vector3> avoid = CampObstacles();
+            DetourAround(path, avoid);
+
+            Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            Vector3 pos = transform.position;
+            float y = pos.y, vy = 0f;
+            float pitch = Mathf.Asin(Mathf.Clamp(transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg, vPitch = 0f;
+            float roll = Mathf.Asin(Mathf.Clamp(transform.right.y, -1f, 1f)) * Mathf.Rad2Deg, vRoll = 0f;
+            var wheelLift = new float[_wheels.Length];
+            const float accel = 2.4f, topSpeed = 6.5f, lookAhead = 4.5f, turnRate = 50f;
+            float speed = 0f, spin = 0f;
+            int next = 1;
+            for (float t = 0f; t < departSeconds - 1f; t += Time.deltaTime)
+            {
+                float dt = Mathf.Min(Time.deltaTime, 0.05f);
+                // steer toward a point a little way along the path (pure pursuit), turning no faster than a van can
+                while (next < path.Count - 1 && Flat(pos, path[next]) < lookAhead) next++;
+                Vector3 aim = path[Mathf.Min(next, path.Count - 1)] - pos;
+                aim.y = 0f;
+                if (aim.sqrMagnitude > 0.01f) aim = aim.normalized + Repel(pos, fwd, avoid);
+                float left = Flat(pos, end);
+                if (aim.sqrMagnitude > 0.01f && left > 0.6f)
+                    fwd = Vector3.RotateTowards(fwd, aim.normalized, turnRate * Mathf.Deg2Rad * dt * Mathf.Clamp01(speed / 2f), 0f);
+                // ease to a stop at the end
+                float want = next >= path.Count - 1 ? Mathf.Min(topSpeed, Mathf.Sqrt(2f * 1.6f * Mathf.Max(0f, left - 0.2f))) : topSpeed;
+                speed = Mathf.MoveTowards(speed, want, (want < speed ? 3.5f : accel) * dt);
+                if (left < 0.25f && speed < 0.15f) break;
+                pos += fwd * speed * dt;
+                spin += speed * dt / WheelRadius * Mathf.Rad2Deg;
+
+                Vector3 right = Vector3.Cross(Vector3.up, fwd);
+                SampleGround(pos, fwd, right, out float groundY, out float groundPitch, out float groundRoll);
+                Spring(ref y, ref vy, groundY, 90f, 12f, dt);
+                Spring(ref pitch, ref vPitch, groundPitch, 55f, 7f, dt);
+                Spring(ref roll, ref vRoll, groundRoll, 55f, 7f, dt);
+                float pr = pitch * Mathf.Deg2Rad, rr = roll * Mathf.Deg2Rad;
+                Vector3 bodyFwd = (fwd * Mathf.Cos(pr) + Vector3.up * Mathf.Sin(pr)).normalized;
+                Vector3 bodyRight = (right * Mathf.Cos(rr) + Vector3.up * Mathf.Sin(rr)).normalized;
+                transform.SetPositionAndRotation(new Vector3(pos.x, y, pos.z), Quaternion.LookRotation(bodyFwd, Vector3.Cross(bodyFwd, bodyRight)));
+
+                for (int i = 0; i < _wheels.Length; i++)
+                {
+                    if (_wheels[i] == null) continue;
+                    Vector3 at = transform.TransformPoint(_wheelBase[i]);
+                    float ground = GroundY(at);
+                    float lift = float.IsNaN(ground) ? 0f
+                        : Mathf.Clamp(transform.InverseTransformPoint(new Vector3(at.x, ground, at.z)).y + WheelRadius - _wheelBase[i].y, -0.12f, 0.12f);
+                    wheelLift[i] = Mathf.Lerp(wheelLift[i], lift, 1f - Mathf.Exp(-30f * dt));
+                    _wheels[i].localPosition = _wheelBase[i] + Vector3.up * wheelLift[i];
+                    _wheels[i].localRotation = Quaternion.AngleAxis(spin, Vector3.right) * _wheelTurn[i];
+                }
+                if (_engine != null) _engine.pitch = 1f + speed * 0.04f;
+                yield return null;
+            }
+            if (exhaust != null) exhaust.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if (_engine != null) _engine.pitch = 1f; // idling at the end of the trail until the team climbs in
+        }
+
+        private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>How far the van's middle stays from the campfire / the brother (its half-length plus some room), m.</summary>
+        private const float AvoidClearance = 4f;
+
+        /// <summary>What the Camp's van must not drive through: the campfire and any frat brother (the one keeping it).</summary>
+        private static List<Vector3> CampObstacles()
+        {
+            var list = new List<Vector3>();
+            GameObject fire = GameObject.Find("Campfire");
+            if (fire != null) list.Add(fire.transform.position);
+            foreach (DonkaPhiPisa.NPC.FratBrotherNPC b in FindObjectsByType<DonkaPhiPisa.NPC.FratBrotherNPC>(FindObjectsSortMode.None))
+                list.Add(b.transform.position);
+            return list;
+        }
+
+        /// <summary>Where a leg of the route passes too close to something, adds a point that bends round it (the open side).</summary>
+        private static void DetourAround(List<Vector3> path, List<Vector3> avoid)
+        {
+            foreach (Vector3 o in avoid)
+                for (int i = 0; i < path.Count - 1; i++)
+                {
+                    Vector3 a = path[i], b = path[i + 1];
+                    Vector3 ab = new Vector3(b.x - a.x, 0f, b.z - a.z);
+                    float len = ab.magnitude;
+                    if (len < 0.01f) continue;
+                    Vector3 dir = ab / len;
+                    Vector3 ao = new Vector3(o.x - a.x, 0f, o.z - a.z);
+                    float along = Mathf.Clamp(Vector3.Dot(ao, dir), 0f, len);
+                    Vector3 closest = a + dir * along;
+                    Vector3 off = new Vector3(closest.x - o.x, 0f, closest.z - o.z);
+                    if (off.magnitude >= AvoidClearance) continue;
+                    // go round on the side the leg already leans to (straight through the middle: either side)
+                    Vector3 side = off.sqrMagnitude > 0.01f ? off.normalized : Vector3.Cross(Vector3.up, dir);
+                    Vector3 around = new Vector3(o.x, a.y, o.z) + side * (AvoidClearance + 1f);
+                    path.Insert(i + 1, around);
+                    i++; // the new leg is clear by construction
+                }
+        }
+
+        /// <summary>A last-moment swerve: pushes the heading away from anything close in front.</summary>
+        private static Vector3 Repel(Vector3 pos, Vector3 fwd, List<Vector3> avoid)
+        {
+            Vector3 push = Vector3.zero;
+            foreach (Vector3 o in avoid)
+            {
+                Vector3 d = new Vector3(o.x - pos.x, 0f, o.z - pos.z);
+                float dist = d.magnitude;
+                if (dist > AvoidClearance + 3f || dist < 0.01f || Vector3.Dot(d, fwd) < 0f) continue; // only what's ahead
+                push -= d / dist * (AvoidClearance + 3f - dist) / (AvoidClearance + 3f) * 2f;
+            }
+            return push;
         }
 
         private const float WheelRadius = 0.38f;
@@ -678,13 +831,23 @@ namespace DonkaPhiPisa.Props
                     bool anyoneNear = false;
                     foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
                         if (p != null && !p.isDead && Vector3.Distance(p.transform.position, transform.position) < shopRadius) anyoneNear = true;
-                    if (staysParked) break; // the Camp's van: open until the team walks out of the Camp
-                    if (!anyoneNear || since > shopSeconds) ServerSetPhase(Phase.Departing);
+                    if (staysParked) break; // a van told to stay: open for good
+                    if (!anyoneNear || since > (fromCamp ? CampShopSeconds : shopSeconds)) ServerSetPhase(Phase.Departing);
                     break;
                 }
                 case Phase.Departing:
                     // long enough for it to have driven out of everyone's sight (each game hides it as soon as it is)
-                    if (since > departSeconds) ServerSetPhase(Phase.AtExit);
+                    if (since > departSeconds)
+                    {
+                        ServerSetPhase(Phase.AtExit);
+                        // the Camp's van has no objective to wait for: it's ready to go as soon as it's parked
+                        if (fromCamp && !arrived)
+                        {
+                            arrived = true;
+                            if (!isClient) ShowArrived(playSounds: false);
+                            Debug.Log($"[Van] The Camp's van is waiting at the end of the firefly trail. Next stop: {nextScene}.");
+                        }
+                    }
                     break;
             }
         }
@@ -804,6 +967,15 @@ namespace DonkaPhiPisa.Props
         [Server]
         private IEnumerator ServerLeave()
         {
+            if (fromCamp)
+            {
+                // leaving the Camp: no rep count (nothing's earned resting), straight on to the next forest
+                RpcLeave();
+                yield return new WaitForSeconds(fadeTime + holdBlack);
+                DonkaPhiPisa.Junk.MapCarryOver.ServerLeavingMap(); // what's bought at camp, and everyone's health, come along
+                NetworkManager.singleton.ServerChangeScene(nextScene);
+                yield break;
+            }
             // junk still in pockets is handed over as the doors shut, and everyone who made it counts
             DonkaPhiPisa.Junk.VanShop.ServerHandInEveryone(this);
             DonkaPhiPisa.Junk.TeamRep.ServerEarn(_needed == 1 ? "1 pledge made it" : $"{_needed} pledges made it",
@@ -813,7 +985,11 @@ namespace DonkaPhiPisa.Props
             // so the Camp's exit sends the team to the other forest next
             DonkaPhiPisa.Levels.LevelExitZone.NoteLeft(gameObject.scene.name);
             // a few seconds in the dark van: the night's rep ticks up, then the next map
-            if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(nextScene)) NetworkManager.singleton.ServerChangeScene(nextScene);
+            if (!DonkaPhiPisa.Junk.VanRide.ServerBegin(nextScene))
+            {
+                if (DonkaPhiPisa.Levels.DemoRun.EndsHere) DonkaPhiPisa.Levels.DemoRun.ServerFinish(); // no ride: end the demo straight away
+                else NetworkManager.singleton.ServerChangeScene(nextScene);
+            }
         }
 
         [ClientRpc]
@@ -894,6 +1070,13 @@ namespace DonkaPhiPisa.Props
             src.volume = volume;
             src.Play();
             Destroy(go, clip.length + 0.1f);
+        }
+
+        /// <summary>The recorded honk (Resources/Sounds/Van/VanHorn, VanHornLong for the last one), or a made-up one.</summary>
+        private static AudioClip Horn(bool longOne)
+        {
+            AudioClip recorded = DonkaPhiPisa.Sound.SoundBank.Get(longOne ? "Van/VanHornLong" : "Van/VanHorn");
+            return recorded != null ? recorded : MakeHorn(longOne ? 1.1f : 0.35f);
         }
 
         /// <summary>A car horn: two flat, buzzy tones a third apart.</summary>

@@ -1,4 +1,5 @@
 using DonkaPhiPisa.Networking;
+using DonkaPhiPisa.Levels;
 using DonkaPhiPisa.UI;
 using DonkaPhiPisa.Voice;
 using Mirror;
@@ -60,6 +61,15 @@ namespace DonkaPhiPisa.TitleScreen
             Manager.StartHost();
         }
 
+        /// <summary>The demo button: hosts a demo game (Forest1 then Forest2, fixed objectives, then "Demo complete"). See DemoRun.</summary>
+        public void HostDemo()
+        {
+            if (Busy) return;
+            _hostOnlineWhenReady = false;
+            _message = "Starting demo...";
+            DonkaPhiPisa.Levels.DemoRun.HostDemo();
+        }
+
         public void HostOnline()
         {
             if (Busy) return;
@@ -74,6 +84,46 @@ namespace DonkaPhiPisa.TitleScreen
         }
 
         // ---------------- joining ----------------
+
+        //game mode
+        //which host button opened the game mode screen
+        private bool _hostOnline;
+        
+        //host online was pressed
+        public void ChooseOnline() => _hostOnline = true;
+
+        //host on wifi was pressed
+        public void ChooseWifi() => _hostOnline = false;
+
+        public void PlayTutorial() => StartGame(GameMode.Mode.Tutorial);
+        public void PlayForest() => StartGame(GameMode.Mode.Forest);
+
+        /// <summary> Forest1, Forest2, then Demo Complete, and back to the menu </summary>
+        public void PlayDemo()
+        {
+            GameMode.Current = GameMode.Mode.Demo;
+            HostDemo();
+        }
+
+        private void StartGame(GameMode.Mode mode)
+        {
+            if (Busy)
+            {
+                return;
+            }
+
+            GameMode.Current = mode;
+            Manager.onlineScene = GameMode.FirstScene(mode);
+            if (_hostOnline)
+            {
+                HostOnline();
+            }
+            else
+            {
+                HostWifi();
+            }
+        }
+
 
         public void JoinByIP()
         {
