@@ -149,6 +149,7 @@ namespace DonkaPhiPisa.TitleScreen
         {
             GameSettings.MasterVolume = GameSettings.DefaultMasterVolume;
             GameSettings.AmbienceVolume = GameSettings.DefaultAmbienceVolume;
+            GameSettings.VoiceLinesVolume = GameSettings.DefaultVoiceLinesVolume;
             ApplyAndSave();
         }
 
@@ -158,6 +159,7 @@ namespace DonkaPhiPisa.TitleScreen
             GameSettings.MicVolume = GameSettings.DefaultMicVolume;
             GameSettings.MicSensitivity = GameSettings.DefaultMicSensitivity;
             PlayerVoice.PushToTalk = false;
+            PlayerVoice.AllowMimic = true;
             if (PlayerVoice.Local != null) PlayerVoice.Local.UseMicrophone("");
             else PlayerVoice.ChosenMicrophone = ""; // Automatic
             ApplyAndSave();

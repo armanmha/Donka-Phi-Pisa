@@ -159,7 +159,7 @@ namespace DonkaPhiPisa.NPC
         [SyncVar] public State state;
 
         /// <summary>What he says (each is a folder of takes in Resources/Sounds/Voice/FratBro).</summary>
-        public enum Line : byte { JumpScare, Lurk, Spotted, Bump, Dazed, Win, Lose, StartPushUps, StartChug, StartRPS, PunishDrink, PunishPants, PunishSlap }
+        public enum Line : byte { JumpScare, Lurk, Spotted, Bump, Dazed, Win, Lose, StartPushUps, StartChug, StartRPS, PunishDrink, PunishPants, PunishSlap, Gotcha }
 
         /// <summary>Debug: why he isn't attacking right now (synced so the label works for clients too).</summary>
         [SyncVar, HideInInspector] public string debugInfo;
@@ -733,7 +733,10 @@ namespace DonkaPhiPisa.NPC
                     _agent.speed = sneakSpeed;
                     _agent.SetDestination(hit.position);
                 }
-                ServerSay(minigame == 1 ? Line.StartChug : minigame == 2 ? Line.StartRPS : Line.StartPushUps, priority: 2);
+                // he grabs you: GOTCHA, then what you're doing for him (once the gotcha's said)
+                // (each outranks the one before, so the boo's tail or the gotcha's breather can't swallow it)
+                ServerSay(Line.Gotcha, priority: 4, range: 40f);
+                ServerSay(minigame == 1 ? Line.StartChug : minigame == 2 ? Line.StartRPS : Line.StartPushUps, priority: 5, delay: 1.45f);
                 _target.ServerStartMinigame(minigame);
             }
             else

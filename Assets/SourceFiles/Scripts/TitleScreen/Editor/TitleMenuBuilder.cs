@@ -58,7 +58,8 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
 
         // settings screens
         private const float SettingsSpacing = 75f;  // settings rows sit a little closer than menu items
-        private const float TightSpacing = 66f;     // Voice: six rows above Back
+        private const float TightSpacing = 66f;     // Video: six rows above Back
+        private const float TighterSpacing = 58f;   // Voice: seven rows above Back
         private const float ValueSize = 32f;        // 80%, ON / OFF
         private const float MicValueSize = 40f;     // < Automatic > (VT323 is small for its size, so bigger)
         private const float SliderW = 250f, SliderH = 6f, KnobSize = 20f;
@@ -546,19 +547,21 @@ namespace DonkaPhiPisa.TitleScreen.EditorTools
             {
                 SliderRow(audio, "Master Volume", SettingsRow(0), TitleSliderSetting.MasterVolume),
                 SliderRow(audio, "Ambience Volume", SettingsRow(1), TitleSliderSetting.AmbienceVolume),
-                Button(audio, "Test Speakers", SettingsRow(2), b => UnityEventTools.AddPersistentListener(b.onClick, actions.TestSpeakers)),
-                Button(audio, "Reset to Defaults", SettingsRow(3), Open(confirmAudio)),
+                SliderRow(audio, "Voice Lines", SettingsRow(2), TitleSliderSetting.VoiceLinesVolume), // emotes, frat brothers
+                Button(audio, "Test Speakers", SettingsRow(3), b => UnityEventTools.AddPersistentListener(b.onClick, actions.TestSpeakers)),
+                Button(audio, "Reset to Defaults", SettingsRow(4), Open(confirmAudio)),
                 BackButton(audio, menu),
             });
 
             LinkVertically(new List<Selectable>
             {
-                SliderRow(voice, "Voice Chat Vol.", SettingsRow(0, TightSpacing), TitleSliderSetting.VoiceVolume),
-                SliderRow(voice, "Mic Volume", SettingsRow(1, TightSpacing), TitleSliderSetting.MicVolume),
-                SliderRow(voice, "Mic Sensitivity", SettingsRow(2, TightSpacing), TitleSliderSetting.MicSensitivity),
-                ChoiceRow(voice, "Microphone", SettingsRow(3, TightSpacing), TitleChoiceSetting.Microphone),
-                ChoiceRow(voice, "Push to Talk", SettingsRow(4, TightSpacing), TitleChoiceSetting.PushToTalk),
-                Button(voice, "Reset to Defaults", SettingsRow(5, TightSpacing), Open(confirmVoice)),
+                SliderRow(voice, "Voice Chat Vol.", SettingsRow(0, TighterSpacing), TitleSliderSetting.VoiceVolume),
+                SliderRow(voice, "Mic Volume", SettingsRow(1, TighterSpacing), TitleSliderSetting.MicVolume),
+                SliderRow(voice, "Mic Sensitivity", SettingsRow(2, TighterSpacing), TitleSliderSetting.MicSensitivity),
+                ChoiceRow(voice, "Microphone", SettingsRow(3, TighterSpacing), TitleChoiceSetting.Microphone),
+                ChoiceRow(voice, "Push to Talk", SettingsRow(4, TighterSpacing), TitleChoiceSetting.PushToTalk),
+                ChoiceRow(voice, "Monsters Use Voice", SettingsRow(5, TighterSpacing), TitleChoiceSetting.MonsterVoice), // the Were-Donkey's mimicry
+                Button(voice, "Reset to Defaults", SettingsRow(6, TighterSpacing), Open(confirmVoice)),
                 BackButton(voice, menu),
             });
 

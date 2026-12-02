@@ -26,6 +26,7 @@ namespace DonkaPhiPisa.UI
         public const float DefaultMasterVolume = 1f;
         public const float DefaultAmbienceVolume = 1f;
         public const float DefaultVoiceVolume = 1f;
+        public const float DefaultVoiceLinesVolume = 1f;
         public const float DefaultMicVolume = 1f;
         public const float DefaultMicSensitivity = 1f;
         public const float DefaultMouseSensitivity = 1f;
@@ -47,6 +48,9 @@ namespace DonkaPhiPisa.UI
 
         /// <summary>0..3, how loud other players' voices are (1 = normal, above 1 = boosted).</summary>
         public static float VoiceVolume = DefaultVoiceVolume;
+
+        /// <summary>0..3, how loud recorded voice lines are: emotes and the frat brothers (1 = normal, above 1 = boosted).</summary>
+        public static float VoiceLinesVolume = DefaultVoiceLinesVolume;
 
         /// <summary>0..3, how loud your microphone is sent (1 = normal).</summary>
         public static float MicVolume = DefaultMicVolume;
@@ -97,6 +101,7 @@ namespace DonkaPhiPisa.UI
             MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", DefaultMasterVolume);
             AmbienceVolume = PlayerPrefs.GetFloat(Prefix + "ambienceVolume", DefaultAmbienceVolume);
             VoiceVolume = PlayerPrefs.GetFloat(Prefix + "voiceVolume", DefaultVoiceVolume);
+            VoiceLinesVolume = PlayerPrefs.GetFloat(Prefix + "voiceLinesVolume", DefaultVoiceLinesVolume);
             MicVolume = PlayerPrefs.GetFloat(Prefix + "micVolume", DefaultMicVolume);
             MicSensitivity = PlayerPrefs.GetFloat(Prefix + "micSensitivity", DefaultMicSensitivity);
             MouseSensitivity = PlayerPrefs.GetFloat(Prefix + "mouseSensitivity", DefaultMouseSensitivity);
@@ -116,6 +121,7 @@ namespace DonkaPhiPisa.UI
             PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
             PlayerPrefs.SetFloat(Prefix + "ambienceVolume", AmbienceVolume);
             PlayerPrefs.SetFloat(Prefix + "voiceVolume", VoiceVolume);
+            PlayerPrefs.SetFloat(Prefix + "voiceLinesVolume", VoiceLinesVolume);
             PlayerPrefs.SetFloat(Prefix + "micVolume", MicVolume);
             PlayerPrefs.SetFloat(Prefix + "micSensitivity", MicSensitivity);
             PlayerPrefs.SetFloat(Prefix + "mouseSensitivity", MouseSensitivity);
@@ -134,6 +140,7 @@ namespace DonkaPhiPisa.UI
             MasterVolume = DefaultMasterVolume;
             AmbienceVolume = DefaultAmbienceVolume;
             VoiceVolume = DefaultVoiceVolume;
+            VoiceLinesVolume = DefaultVoiceLinesVolume;
             MicVolume = DefaultMicVolume;
             MicSensitivity = DefaultMicSensitivity;
             MouseSensitivity = DefaultMouseSensitivity;

@@ -9,7 +9,8 @@ namespace DonkaPhiPisa.Sound
     /// Recorded voice lines for anyone who talks: players' emotes and the frat brothers. One line at a time from their
     /// head (about 1.6 m up, following them), heard in 3D: full volume close up, fading out by <see cref="range"/>
     /// (jump scares carry further), muffled through walls and hills like a player's voice (checked every 0.2 s), at
-    /// the listener's Voice Chat Volume. Nothing's networked here: whoever calls Say decides (an RPC, so every game
+    /// the listener's Voice Lines Volume (Settings), boosted (<see cref="Boost"/>) to sit level with voice chat.
+    /// The recordings are all brought to the same average loudness (about -14 dB), so no take is quieter than another. Nothing's networked here: whoever calls Say decides (an RPC, so every game
     /// plays the same line at once).
     ///
     /// Each line has a priority. While one's playing (and for a short breather after), a new line only plays if it
@@ -26,11 +27,18 @@ namespace DonkaPhiPisa.Sound
         [Tooltip("Seconds of quiet after a line before the next ordinary one can play.")]
         public float cooldown = 0.6f;
 
+        /// <summary>
+        /// How much louder than recorded every line plays (before the listener's Voice Lines Volume), so lines sit level
+        /// with players' voice chat, which is boosted the same way. Above 1 works: VoiceLineGain soft-limits the peaks.
+        /// </summary>
+        public static float Boost = 2f;
+
         // through a wall: dull and a bit quieter (the same as a muffled player's voice)
         private const float MuffledCutoff = 900f, MuffledVolume = 0.55f;
 
         private AudioSource _source;
         private AudioLowPassFilter _lowPass;
+        private VoiceLineGain _gain;
         private float _busyUntil, _lineVolume = 1f, _nextWallCheck, _wallTarget, _wallBlend;
         private int _priority;
 
@@ -96,7 +104,8 @@ namespace DonkaPhiPisa.Sound
             _source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, curve);
             _source.minDistance = 2f;
             _source.maxDistance = range;
-            _lowPass = go.AddComponent<AudioLowPassFilter>();
+            _gain = go.AddComponent<VoiceLineGain>();          // after the AudioSource: louder than Unity's 1x cap...
+            _lowPass = go.AddComponent<AudioLowPassFilter>();  // ...then muffled through walls
             _lowPass.cutoffFrequency = 22000f;
         }
 
@@ -118,7 +127,10 @@ namespace DonkaPhiPisa.Sound
         private void ApplyVolume()
         {
             if (_source == null) return;
-            _source.volume = _lineVolume * GameSettings.VoiceVolume * Mathf.Lerp(1f, MuffledVolume, _wallBlend);
+            // the source does this line's volume and the wall muffle (0-1); the gain stage does the boost and the
+            // listener's Voice Lines Volume, which can both go past 1 (Unity caps an AudioSource's volume at 1)
+            _source.volume = Mathf.Clamp01(_lineVolume * Mathf.Lerp(1f, MuffledVolume, _wallBlend));
+            if (_gain != null) _gain.gain = Boost * GameSettings.VoiceLinesVolume; // Settings > Voice Lines Volume
         }
     }
 }
