@@ -481,7 +481,7 @@ namespace DonkaPhiPisa.NPC
             float bestScore = float.MinValue;
             foreach (KeyValuePair<PlayerHazing, Knowledge> kv in _known)
             {
-                if (!kv.Key.IsAlive || kv.Key.state != HazeState.None) continue;
+                if (!kv.Key.IsAlive || kv.Key.state != HazeState.None || !kv.Key.NPCTargetable) continue; // incl. the van's safe zone
                 // most recently sensed, sticking with his current target a bit, but leaving pledges other brothers
                 // are already after (or who were just scared) to someone else when there's a choice
                 float score = kv.Value.time + (kv.Key == _target ? 3f : 0f) - FratBrotherDirector.TargetPenalty(kv.Key, this);

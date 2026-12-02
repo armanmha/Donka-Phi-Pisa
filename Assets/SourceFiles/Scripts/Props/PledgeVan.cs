@@ -35,6 +35,9 @@ namespace DonkaPhiPisa.Props
         public float doorTravel = 1.15f;
         [Tooltip("The area inside the van, behind the sliding door, where the whole team has to be to leave (local to the van).")]
         public Vector3 zoneCentre = new Vector3(0f, 1.43f, -1.2f), zoneSize = new Vector3(1.8f, 1.9f, 3.4f);
+        [Tooltip("Once it has pulled up at the exit, anyone this close to it (m), or inside it, is safe: the frat brothers, " +
+                 "the Wendigo and the Blackout ignore them, as if they were invisible.")]
+        public float safeRadius = 8f;
         [Tooltip("Objects switched on when it arrives (headlights, their glow, the dash light).")]
         public GameObject[] onWhenArrived = new GameObject[0];
         public float fadeTime = 1.5f, holdBlack = 0.75f;
@@ -1014,6 +1017,23 @@ namespace DonkaPhiPisa.Props
             }
         }
 
+        /// <summary>
+        /// Safe zone: is this point at the exit van (inside it, or within <see cref="safeRadius"/> of it) after it has
+        /// arrived? The NPCs leave players there alone (PlayerHazing.NPCTargets).
+        /// </summary>
+        public static bool InSafeZone(Vector3 world)
+        {
+            foreach (PledgeVan van in Vans)
+            {
+                if (van == null || van.fromCamp || van.phase != Phase.AtExit || !van.arrived) continue; // the forest maps' exit van only
+                if (van.InZone(world + Vector3.up * 0.9f)) return true;
+                Vector3 d = world - van.transform.position;
+                d.y = 0f;
+                if (d.sqrMagnitude <= van.safeRadius * van.safeRadius) return true;
+            }
+            return false;
+        }
+
         /// <summary>Whether a point is inside the van, behind the sliding door (where the team and the haul have to be).</summary>
         public bool InZone(Vector3 world)
         {
@@ -1107,6 +1127,8 @@ namespace DonkaPhiPisa.Props
             Gizmos.color = new Color(0.3f, 1f, 0.45f, 0.35f);
             Gizmos.DrawCube(zoneCentre, zoneSize);
             Gizmos.matrix = Matrix4x4.identity;
+            Gizmos.color = new Color(0.3f, 1f, 0.45f, 0.6f);
+            Gizmos.DrawWireSphere(transform.position, safeRadius); // the safe zone once it's at the exit
         }
 
         // ---------------- sound (made in code: no sound files) ----------------

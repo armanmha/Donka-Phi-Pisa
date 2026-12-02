@@ -80,22 +80,25 @@ namespace DonkaPhiPisa.NPC
             if (Application.isEditor || Debug.isDebugBuild) debugHidden = on;
         }
 
-        /// <summary>Server: every player the NPCs can notice (everyone but debug-invisible ones). NPCs and their spawners
-        /// look through this instead of ServerPlayers.</summary>
+        /// <summary>Server: every player the NPCs can notice. NPCs and their spawners look through this instead of
+        /// ServerPlayers. Left out: debug-invisible players, and anyone in the exit van's safe zone (PledgeVan.InSafeZone).</summary>
         public static IEnumerable<PlayerHazing> NPCTargets
         {
             get
             {
                 foreach (PlayerHazing p in ServerPlayers)
-                    if (p != null && !p.debugHidden) yield return p;
+                    if (p != null && !p.debugHidden && !DonkaPhiPisa.Props.PledgeVan.InSafeZone(p.transform.position)) yield return p;
             }
         }
+
+        /// <summary>Server: may the NPCs go after this player right now? (Not debug-invisible, not in the van's safe zone.)</summary>
+        public bool NPCTargetable => !debugHidden && !DonkaPhiPisa.Props.PledgeVan.InSafeZone(transform.position);
 
         /// <summary>Local: the frat brother hazing us right now (for his sounds).</summary>
         public FratBrotherNPC Brother { get; private set; }
 
         /// <summary>Server: can the NPC start something on this player right now?</summary>
-        public bool ServerCanBeHazed => state == HazeState.None && IsAlive && connectionToClient != null;
+        public bool ServerCanBeHazed => state == HazeState.None && IsAlive && connectionToClient != null && NPCTargetable;
 
         // ---- server ----
         private FratBrotherNPC _hazer;

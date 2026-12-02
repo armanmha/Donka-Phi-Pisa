@@ -243,9 +243,7 @@ namespace DonkaPhiPisa.Monsters
         /// </summary>
         private bool Targetable(PlayerHazing p)
         {
-            if (p == null || !p.IsAlive || p.state != HazeState.None || p.debugHidden) return false;
-            foreach (DonkaPhiPisa.Props.PledgeVan van in _vans)
-                if (van != null && van.arrived && van.InZone(p.transform.position + Vector3.up * 0.9f)) return false;
+            if (p == null || !p.IsAlive || p.state != HazeState.None || !p.NPCTargetable) return false; // incl. the van's safe zone
             return true;
         }
 
