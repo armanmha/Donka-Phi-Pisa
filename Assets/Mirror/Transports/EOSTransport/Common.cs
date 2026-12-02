@@ -88,6 +88,13 @@ namespace EpicTransport {
                 return;
             }
 
+            // Donka Phi Pisa: a player who left and came back has a new socket; when Epic finally closes their OLD one,
+            // that must not drop the new connection (it used to, so rejoining a lobby said "Couldn't connect")
+            if (!IsCurrentSocket(result.RemoteUserId, result.SocketId)) {
+                Debug.Log("[EOS] An old connection from a player who has since reconnected closed; ignoring it.");
+                return;
+            }
+
             OnConnectionFailed(result.RemoteUserId);
 
             switch (result.Reason) {
@@ -347,5 +354,8 @@ namespace EpicTransport {
         protected abstract void OnReceiveInternalData(InternalMessages type, ProductUserId clientUserID, SocketId socketId);
         protected abstract void OnReceiveData(byte[] data, ProductUserId clientUserID, int channel);
         protected abstract void OnConnectionFailed(ProductUserId remoteId);
+
+        /// <summary>Is this the socket we're using with that user now? (The server checks; a client has only one.)</summary>
+        protected virtual bool IsCurrentSocket(ProductUserId remoteId, SocketId? socketId) => true;
     }
 }
