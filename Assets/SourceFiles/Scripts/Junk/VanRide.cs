@@ -93,6 +93,8 @@ namespace DonkaPhiPisa.Junk
         {
             if (!_serverRiding) yield break;
             _serverRiding = false;
+            // the demo's last map: no next map, the demo's over
+            if (DonkaPhiPisa.Levels.DemoRun.EndsHere) { DonkaPhiPisa.Levels.DemoRun.ServerFinish(); yield break; }
             MapCarryOver.ServerLeavingMap(); // what everyone's holding, and their health, come along
             yield return null;
             if (NetworkServer.active) NetworkManager.singleton.ServerChangeScene(_nextScene);
