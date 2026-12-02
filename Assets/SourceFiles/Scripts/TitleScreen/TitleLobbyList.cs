@@ -71,6 +71,7 @@ namespace DonkaPhiPisa.TitleScreen
 
             var fingerprint = new StringBuilder();
             foreach (var e in entries) fingerprint.Append(e.text).Append(e.canJoin).Append('|');
+            if (online != null) fingerprint.Append(online.Status).Append(online.Message).Append(online.HiddenOtherVersion);
             if (fingerprint.ToString() == _shown) return;
             _shown = fingerprint.ToString();
 
@@ -83,6 +84,15 @@ namespace DonkaPhiPisa.TitleScreen
                     : online.Status == OnlineLobbies.State.Failed ? $"Online play unavailable.  Searching this Wi-Fi..."
                     : online.Status == OnlineLobbies.State.SigningIn ? "Signing in...  Searching this Wi-Fi..."
                     : "No games found yet.  Searching...";
+            }
+
+            // say why a lobby someone else can see isn't here (a different game version, or the search failing)
+            if (emptyText != null && online != null && entries.Count == 0)
+            {
+                if (online.HiddenOtherVersion > 0)
+                    emptyText.text = $"{online.HiddenOtherVersion} online lobby hidden: it's game version {online.OtherVersion}, yours is {Application.version}.\nBoth of you need the same version.";
+                else if (online.Message.StartsWith("Couldn't"))
+                    emptyText.text = online.Message + "\nSearching this Wi-Fi...";
             }
         }
 
