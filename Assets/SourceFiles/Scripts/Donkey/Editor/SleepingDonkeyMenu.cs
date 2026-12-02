@@ -7,9 +7,9 @@ namespace DonkaPhiPisa.Donkey.EditorTools
     /// <summary>
     /// Tools > Donka Phi Pisa > Donkey > Make Sleeping Donkey Prefab (easter egg).
     /// Builds Assets/Prefabs/Donkey/SleepingDonkey.prefab from Models/Donkey/ShrekDonkey/"Donkey Avatar anims.fbx"
-    /// (that file has the mesh as well as the animations): a decoration that loops its sleeping animation. It isn't
-    /// networked (it's part of whichever scene it's placed in, so everyone sees it) and isn't placed anywhere yet:
-    /// drag the prefab into a scene. Safe to run again.
+    /// (that file has the mesh as well as the animations): a decoration that loops its sleeping animation. It has a
+    /// NetworkIdentity because DonkeySpawner puts one out on every forest map for everyone (it does nothing else).
+    /// Safe to run again.
     /// </summary>
     public static class SleepingDonkeyMenu
     {
@@ -70,8 +70,10 @@ namespace DonkaPhiPisa.Donkey.EditorTools
                 animation.playAutomatically = true;
                 animation.cullingType = AnimationCullingType.BasedOnRenderers; // costs nothing when nobody's looking
 
+                root.AddComponent<Mirror.NetworkIdentity>(); // spawned by the server (DonkeySpawner)
+
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
-                Debug.Log($"[Donkey] Made {PrefabPath}, looping \"{sleep.name}\". Drag it into a scene to place it.");
+                Debug.Log($"[Donkey] Made {PrefabPath}, looping \"{sleep.name}\". DonkeySpawner puts one out on each forest map.");
             }
             finally
             {

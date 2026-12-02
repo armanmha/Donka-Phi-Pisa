@@ -193,6 +193,12 @@ namespace DonkaPhiPisa.NPC.EditorTools
             Fill(ref npc.failSound, "game_fail.wav");
             Fill(ref npc.strikeWriteSound, "pencil_writing.wav");
             Fill(ref npc.gulpSound, "gulp.wav");
+            if (npc.jumpScareSound == null)
+            {
+                // the same jumpscare as the title screen
+                npc.jumpScareSound = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SourceFiles/TitleScreen/Audio/jumpscare.mp3");
+                changed |= npc.jumpScareSound != null;
+            }
             return changed;
         }
 

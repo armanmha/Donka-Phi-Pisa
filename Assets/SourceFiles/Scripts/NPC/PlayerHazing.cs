@@ -41,7 +41,10 @@ namespace DonkaPhiPisa.NPC
         public float scareShake = 0.12f;
         [Tooltip("Field of view while staring at his face (lower = more zoomed in).")]
         public float scareFov = 45f;
-        [Range(0f, 1f)] public float scareVolume = 1f;
+        [Tooltip("Volume of the jump scare sound (the same as the title screen's jumpscare).")]
+        [Range(0f, 1f)] public float jumpScareVolume = 0.55f;
+        [Tooltip("The last this-many seconds of the jump scare sound fade out, so it never ends abruptly (as on the title screen).")]
+        public float jumpScareFadeOut = 0.8f;
 
         [Header("Minigame cutscene camera")]
         [Tooltip("How far to the side the third-person camera sits.")]
@@ -88,6 +91,7 @@ namespace DonkaPhiPisa.NPC
         private Vector3 _cutsceneSide;
         private HazingMinigame _minigame;
         private AudioSource _audio;
+        private AudioSource _scareAudio;
         private Texture2D _white;
         private static AudioClip _sting;
 
@@ -113,6 +117,7 @@ namespace DonkaPhiPisa.NPC
         {
             if (isServer) TrackSpeed();
             if (isLocalPlayer && _mode != CamMode.None && Time.time > _safetyReleaseAt) LocalRelease(); // server never answered
+            TaperScareSound();
         }
 
         private void TrackSpeed()
@@ -189,7 +194,7 @@ namespace DonkaPhiPisa.NPC
             _safetyReleaseAt = Time.time + duration + 8f;
             UpdateScareCamera();
 
-            PlayLocal(Brother != null && Brother.jumpScareSound != null ? Brother.jumpScareSound : GetSting(), scareVolume);
+            PlayScareSound(Brother != null && Brother.jumpScareSound != null ? Brother.jumpScareSound : GetSting());
         }
 
         [TargetRpc]
@@ -383,6 +388,33 @@ namespace DonkaPhiPisa.NPC
                 _audio.spatialBlend = 0f; // right in your ears
             }
             _audio.PlayOneShot(clip, volume);
+        }
+
+        /// <summary>
+        /// The jump scare sound, right in the victim's ears, set up like the title screen's jumpscare: plays from the
+        /// start at jumpScareVolume, and fades out over its last jumpScareFadeOut seconds.
+        /// </summary>
+        private void PlayScareSound(AudioClip clip)
+        {
+            if (clip == null) return;
+            if (_scareAudio == null)
+            {
+                _scareAudio = gameObject.AddComponent<AudioSource>();
+                _scareAudio.playOnAwake = false;
+                _scareAudio.spatialBlend = 0f;
+            }
+            _scareAudio.clip = clip;
+            _scareAudio.volume = jumpScareVolume;
+            _scareAudio.Play();
+        }
+
+        // fades the jump scare sound over its last few moments, going by where the sound actually is
+        private void TaperScareSound()
+        {
+            if (_scareAudio == null || _scareAudio.clip == null || !_scareAudio.isPlaying) return;
+            float left = _scareAudio.clip.length - _scareAudio.time;
+            float k = Mathf.Clamp01(left / Mathf.Max(0.01f, jumpScareFadeOut));
+            _scareAudio.volume = jumpScareVolume * k * k;
         }
 
         /// <summary>Placeholder scream: a screeching dissonant saw sweep, a noise burst and a low thump. Swap for a real clip on the NPC.</summary>
