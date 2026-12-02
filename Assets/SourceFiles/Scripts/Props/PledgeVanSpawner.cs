@@ -127,9 +127,11 @@ namespace DonkaPhiPisa.Props
         public static bool CampInRotation => Application.CanStreamedLevelBeLoaded(CampScene);
 
         /// <summary>
-        /// Server: the Camp's van. It's parked by the spawn with the team inside (the same clear-of-trees search as a
-        /// forest drop-off), opens its shop once everyone's out, and stays parked with the shop open until the team
-        /// walks out through the Camp's exit. No drive-off, no timer.
+        /// Server: the Camp's van, the only way out of the Camp. It's parked by the campfire with the team inside (the same
+        /// clear-of-trees search as a forest drop-off) and opens its shop once everyone's out. When nobody's near it any
+        /// more (or after a while) it drives off and waits at the end of the firefly trail, where the Camp's old walk-out
+        /// exit was, headlights back toward the camp; the fireflies light up the way to it (CampFireflyTrail). Climbing in
+        /// there takes the team to the other forest map. The old exit zone is switched off.
         /// </summary>
         [Server]
         public static void ServerSpawnCamp()
@@ -137,13 +139,75 @@ namespace DonkaPhiPisa.Props
             GameObject prefab = Resources.Load<GameObject>(PledgeVan.PrefabResource);
             if (prefab == null || !DropOffPose(out Vector3 at, out Quaternion rot)) return;
             if (_van != null) NetworkServer.Destroy(_van);
+
+            // the van is the only way out now: the old walk-out exit is off (its spot is where the van waits)
+            Vector3? trailEnd = null;
+            foreach (LevelExitZone zone in Object.FindObjectsByType<LevelExitZone>(FindObjectsSortMode.None))
+            {
+                trailEnd = zone.transform.position;
+                zone.enabled = false;
+            }
+
             _van = Object.Instantiate(prefab, at, rot);
             PledgeVan van = _van.GetComponent<PledgeVan>();
             van.phase = PledgeVan.Phase.DropOff;
-            van.staysParked = true;
-            van.exitPosition = Vector3.zero;
+            van.fromCamp = true;
+            van.staysParked = false;
+            van.drivesTrail = true;
+            van.nextScene = NextForestFromCamp();
+            if (trailEnd.HasValue && TrailEndPose(trailEnd.Value, at, out Vector3 exitAt, out Quaternion exitRot))
+            {
+                van.exitPosition = exitAt;
+                van.exitRotation = exitRot;
+            }
+            else
+            {
+                van.exitPosition = at; // nowhere to go: it leaves from the campfire
+                van.exitRotation = rot;
+                Debug.LogWarning("[Van] No clear spot at the end of the Camp's firefly trail: the van waits by the campfire instead.");
+            }
             NetworkServer.Spawn(_van);
-            Debug.Log($"[Van] The Camp's van (with the shop) is parked at {at}.");
+            Debug.Log($"[Van] The Camp's van (with the shop) is parked at {at}; it'll wait at {van.exitPosition}. Next stop: {van.nextScene}.");
+        }
+
+        /// <summary>The forest after the one the team just left (Forest1 -> Forest2 -> Forest1...); Forest1 if unknown.</summary>
+        public static string NextForestFromCamp()
+        {
+            int last = System.Array.IndexOf(MapLoop, LevelExitZone.LastLevel);
+            return MapLoop[(last + 1 + MapLoop.Length) % MapLoop.Length];
+        }
+
+        /// <summary>
+        /// Where the Camp's van waits: as close to the end of the firefly trail as it fits (clear of trees and anything
+        /// solid, on flat ground), facing on along the trail, the way it drove in (away from the camp).
+        /// </summary>
+        private static bool TrailEndPose(Vector3 end, Vector3 camp, out Vector3 at, out Quaternion rot)
+        {
+            at = default;
+            rot = Quaternion.identity;
+            Vector3 toCamp = camp - end;
+            toCamp.y = 0f;
+            float baseYaw = toCamp.sqrMagnitude > 0.01f ? Quaternion.LookRotation(-toCamp).eulerAngles.y : 0f; // nose away from camp
+            List<Vector3> trees = TreesNear(end, 40f);
+            Physics.SyncTransforms();
+            float best = float.MaxValue;
+            foreach (Vector3 offset in Offsets())
+                foreach (float turnBy in new[] { 0f, -15f, 15f, -30f, 30f, -45f, 45f })
+                {
+                    Vector3 p = end + offset;
+                    float yaw = baseYaw + turnBy;
+                    Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+                    if (!Clear(p, turn * Vector3.forward, turn * Vector3.right, trees)) continue;
+                    if (!ExitPoint.MeasureGround(p, yaw, out float groundY, out Vector3 groundUp, out float slope, out float bump)) continue;
+                    if (slope > ExitPoint.RuntimeMaxSlope || bump > ExitPoint.RuntimeMaxBump) continue;
+                    if (!SolidClear(new Vector3(p.x, groundY, p.z), turn)) continue;
+                    float score = offset.magnitude + Mathf.Abs(turnBy) / 15f + slope * 0.15f;
+                    if (score >= best) continue;
+                    best = score;
+                    at = new Vector3(p.x, groundY, p.z);
+                    rot = Quaternion.FromToRotation(Vector3.up, groundUp) * turn;
+                }
+            return best < float.MaxValue;
         }
 
         /// <summary>
