@@ -81,6 +81,9 @@ namespace StarterAssets
         [Tooltip("Hide your own body from your own camera (it still casts a shadow). Other players always see it.")]
         public bool HideOwnBody = true;
 
+        /// <summary>Scales mouse look (aiming down a sight slows it). Set by FireworkLauncher; 1 = normal.</summary>
+        public static float AimSensitivityScale = 1f;
+
         [Tooltip("Root of the visible body meshes (the 'Geometry' object). Leave empty to hide every renderer on the player except the camera.")]
         public Transform BodyRoot;
 
@@ -308,7 +311,7 @@ namespace StarterAssets
 
                 // up/down: tilt only the camera pivot
                 // the player's Mouse Sensitivity / Invert Y settings scale this
-                float sensitivity = DonkaPhiPisa.UI.GameSettings.MouseSensitivity;
+                float sensitivity = DonkaPhiPisa.UI.GameSettings.MouseSensitivity * AimSensitivityScale;
                 float invert = DonkaPhiPisa.UI.GameSettings.InvertY ? -1f : 1f;
                 _cameraPitch += _input.look.y * deltaTimeMultiplier * LookSensitivity.y * sensitivity * invert;
                 _cameraPitch = ClampAngle(_cameraPitch, BottomClamp, TopClamp);
@@ -481,7 +484,12 @@ namespace StarterAssets
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)
             {
-                if (FootstepAudioClips.Length > 0)
+                // what's underfoot (dirt, grass, water, wood: DonkaPhiPisa.Sound.Footsteps), else the usual steps
+                var surface = DonkaPhiPisa.Sound.Footsteps.Under(transform.position);
+                AudioClip clip = DonkaPhiPisa.Sound.Footsteps.Clip(surface);
+                if (clip != null)
+                    DonkaPhiPisa.Sound.Footsteps.PlayAt(clip, transform.position, FootstepAudioVolume * DonkaPhiPisa.Sound.Footsteps.Loudness(surface));
+                else if (FootstepAudioClips.Length > 0)
                 {
                     var index = Random.Range(0, FootstepAudioClips.Length);
                     AudioSource.PlayClipAtPoint(FootstepAudioClips[index], transform.TransformPoint(_controller.center), FootstepAudioVolume);
@@ -493,7 +501,13 @@ namespace StarterAssets
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)
             {
-                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
+                // land with a heavier step on whatever you came down on (a splash in the water)
+                var surface = DonkaPhiPisa.Sound.Footsteps.Under(transform.position);
+                AudioClip clip = DonkaPhiPisa.Sound.Footsteps.Clip(surface);
+                if (clip != null)
+                    DonkaPhiPisa.Sound.Footsteps.PlayAt(clip, transform.position, FootstepAudioVolume * 1.4f, pitch: 0.85f, pitchSpread: 0.03f);
+                if (clip == null || surface != DonkaPhiPisa.Sound.Footsteps.Surface.Water)
+                    AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume * (clip != null ? 0.5f : 1f));
             }
         }
 

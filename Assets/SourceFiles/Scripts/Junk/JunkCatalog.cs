@@ -129,7 +129,7 @@ namespace DonkaPhiPisa.Junk
             new ShopEntry("tp_roll", "TP Roll", 12, "Mark paths, slow things down"),
             new ShopEntry(WalkieTalkieId, "Walkie-Talkies", 40, "A pair: talk to whoever has the other one, anywhere on the map",
                 count: 2),
-            new ShopEntry(FireworkId, "Firework Launcher", 20, "3 firework rockets: F fires one, a loud light show that pulls monsters away",
+            new ShopEntry(FireworkId, "Firework Launcher", 20, "3 firework rockets: left-click fires one. Scares off the Wendigo, dazes frat brothers",
                 count: 3),
             new ShopEntry(FoundersPaddleId, "Founder's Paddle", 150, "Slam it down: every dead teammate rises, and everyone's fired up for 30 s",
                 stockPerRun: 1, swats: false),

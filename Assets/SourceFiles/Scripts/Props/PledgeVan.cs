@@ -757,7 +757,7 @@ namespace DonkaPhiPisa.Props
                 return;
             }
             AudioClip idle = DonkaPhiPisa.Sound.SoundBank.Get("Van/VanIdle");
-            _engineClip ??= idle != null ? idle : MakeEngine();
+            if (_engineClip == null) _engineClip = idle != null ? idle : MakeEngine(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             _engine = gameObject.AddComponent<AudioSource>();
             _engine.clip = _engineClip;
             _engine.loop = true;

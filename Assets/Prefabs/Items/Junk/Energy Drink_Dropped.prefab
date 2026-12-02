@@ -14,8 +14,8 @@ GameObject:
   - component: {fileID: 1477087109082508012}
   - component: {fileID: 621481902471164522}
   - component: {fileID: 3918426285840661336}
-  - component: {fileID: 8280770300460878286}
-  - component: {fileID: 6306805624964166709}
+  - component: {fileID: 6329012593802144952}
+  - component: {fileID: 3726184860678622941}
   m_Layer: 0
   m_Name: Energy Drink_Dropped
   m_TagString: Untagged
@@ -144,7 +144,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &8280770300460878286
+--- !u!114 &6329012593802144952
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -157,7 +157,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &6306805624964166709
+--- !u!114 &3726184860678622941
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

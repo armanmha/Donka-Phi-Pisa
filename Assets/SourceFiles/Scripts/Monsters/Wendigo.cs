@@ -170,6 +170,13 @@ namespace DonkaPhiPisa.Monsters
         {
             _agent = GetComponent<NavMeshAgent>();
             _agent.enabled = false; // only the server walks it around
+            // its footsteps, on every game: soft creeping when it stalks, stomps when it chases or flees
+            if (!TryGetComponent(out Sound.WalkerFootsteps steps)) steps = gameObject.AddComponent<Sound.WalkerFootsteps>();
+            steps.monster = true;
+            steps.stride = 1.1f;
+            steps.runSpeed = chaseCruiseSpeed;
+            steps.volume = 1f;
+            steps.hearRange = 35f;
         }
 
         public override void OnStartServer()
@@ -514,6 +521,22 @@ namespace DonkaPhiPisa.Monsters
             back.y = 0f;
             Vector3 behind = targetPos + back.normalized * stalkMinDistance;
             if (NavMesh.SamplePosition(behind, out NavMeshHit hit, 3f, NavMesh.AllAreas)) _agent.SetDestination(hit.position);
+        }
+
+        /// <summary>
+        /// Server: a firework burst near it (FireworkLauncher): the flash and bang send it running, like a flashlight
+        /// does, away from whoever fired (or from the burst, if nobody did). Whatever it was doing, even mid-attack.
+        /// </summary>
+        [Server]
+        public void ServerScare(Vector3 burst, PlayerHazing shooter)
+        {
+            if (!_ready || state == State.Starting) return;
+            if (shooter != null) { Retreat(shooter); return; }
+            _retreatFrom = null;
+            SetState(State.Retreating);
+            ClearPause();
+            _agent.speed = retreatSpeed;
+            RunFrom(burst);
         }
 
         /// <summary>Scared off: run until it's at least retreatToDistance from whoever scared it.</summary>

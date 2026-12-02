@@ -136,8 +136,8 @@ GameObject:
   - component: {fileID: 3303939276871393727}
   - component: {fileID: 7117573523523713959}
   - component: {fileID: 6843990096043065922}
-  - component: {fileID: 1384963767306151470}
-  - component: {fileID: 122794045241447956}
+  - component: {fileID: 6320921924575026923}
+  - component: {fileID: 7265245675537923326}
   m_Layer: 0
   m_Name: Red Cup_Dropped
   m_TagString: Untagged
@@ -266,7 +266,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &1384963767306151470
+--- !u!114 &6320921924575026923
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -279,7 +279,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &122794045241447956
+--- !u!114 &7265245675537923326
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

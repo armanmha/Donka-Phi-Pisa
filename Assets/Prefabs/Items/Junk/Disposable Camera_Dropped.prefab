@@ -105,8 +105,8 @@ GameObject:
   - component: {fileID: 4430072637903917495}
   - component: {fileID: 1871432988958493284}
   - component: {fileID: 3782100606272944679}
-  - component: {fileID: 4215987850540008544}
-  - component: {fileID: 5573420328830904740}
+  - component: {fileID: 7770344513767454696}
+  - component: {fileID: 2848345934566953566}
   m_Layer: 0
   m_Name: Disposable Camera_Dropped
   m_TagString: Untagged
@@ -235,7 +235,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &4215987850540008544
+--- !u!114 &7770344513767454696
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -248,7 +248,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &5573420328830904740
+--- !u!114 &2848345934566953566
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

@@ -78,8 +78,8 @@ GameObject:
   - component: {fileID: 854574986620391483}
   - component: {fileID: 1860000714289966680}
   - component: {fileID: 7671097449974350721}
-  - component: {fileID: 2350341970415290792}
-  - component: {fileID: 9102086506474195395}
+  - component: {fileID: 685801677456364191}
+  - component: {fileID: 1755918900686972645}
   m_Layer: 0
   m_Name: Trophy_Dropped
   m_TagString: Untagged
@@ -208,7 +208,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &2350341970415290792
+--- !u!114 &685801677456364191
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -221,7 +221,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &9102086506474195395
+--- !u!114 &1755918900686972645
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

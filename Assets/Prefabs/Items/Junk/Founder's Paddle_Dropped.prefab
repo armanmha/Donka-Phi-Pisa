@@ -14,8 +14,8 @@ GameObject:
   - component: {fileID: 2228103072985150479}
   - component: {fileID: 3010320292739259240}
   - component: {fileID: 2020791649271601358}
-  - component: {fileID: 5344414733262843281}
-  - component: {fileID: 1555161137583351300}
+  - component: {fileID: 1822412424415591651}
+  - component: {fileID: 306192622382302034}
   m_Layer: 0
   m_Name: Founder's Paddle_Dropped
   m_TagString: Untagged
@@ -144,7 +144,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &5344414733262843281
+--- !u!114 &1822412424415591651
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -157,7 +157,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &1555161137583351300
+--- !u!114 &306192622382302034
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

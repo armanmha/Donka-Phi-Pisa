@@ -22,6 +22,17 @@ namespace DonkaPhiPisa.Sound
             return clip;
         }
 
+        private static readonly Dictionary<string, AudioClip[]> Folders = new Dictionary<string, AudioClip[]>();
+
+        /// <summary>Every clip in the folder Resources/Sounds/<paramref name="folder"/> (empty if there are none).</summary>
+        public static AudioClip[] GetAll(string folder)
+        {
+            if (Folders.TryGetValue(folder, out AudioClip[] clips)) return clips;
+            clips = Resources.LoadAll<AudioClip>("Sounds/" + folder);
+            Folders[folder] = clips;
+            return clips;
+        }
+
         /// <summary>
         /// A one-shot at a point in the world (or riding along with <paramref name="follow"/>), after <paramref name="delay"/>
         /// seconds. Falls off naturally between <paramref name="minDistance"/> and <paramref name="maxDistance"/>.

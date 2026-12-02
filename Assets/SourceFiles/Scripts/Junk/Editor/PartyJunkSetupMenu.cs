@@ -186,8 +186,8 @@ namespace DonkaPhiPisa.Junk.EditorTools
             yield return new Spec
             {
                 id = JunkCatalog.FireworkId, name = "Firework", weight = 2.5f, build = Firework, maxStack = 3,
-                description = "A rocket launcher loaded with fireworks. F fires one where you're looking: a loud, bright burst " +
-                              "that pulls anything listening toward it. Each one in the stack is a shot.",
+                description = "A rocket launcher loaded with fireworks. Left-click fires one where you're looking (right-click to aim): " +
+                              "a loud, bright burst that sends the Wendigo running and dazes any frat brother it hits. Each one in the stack is a shot.",
                 configure = i => { i.displayName = "Firework Launcher"; i.throwable = false; },
             };
             yield return new Spec

@@ -104,8 +104,8 @@ GameObject:
   - component: {fileID: 3415009467237344784}
   - component: {fileID: 1592909399871441151}
   - component: {fileID: 5850301261339535760}
-  - component: {fileID: 5713112889897926466}
-  - component: {fileID: 7797601361489345796}
+  - component: {fileID: 7488956097772781023}
+  - component: {fileID: 5989987481855566942}
   m_Layer: 0
   m_Name: Paddle Tape_Dropped
   m_TagString: Untagged
@@ -234,7 +234,7 @@ MonoBehaviour:
   amount: 1
   itemIdOverride: 
   pickable: 1
---- !u!114 &5713112889897926466
+--- !u!114 &7488956097772781023
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -247,7 +247,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &7797601361489345796
+--- !u!114 &5989987481855566942
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

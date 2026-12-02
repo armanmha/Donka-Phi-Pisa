@@ -42,7 +42,7 @@ namespace DonkaPhiPisa.Junk
         [ClientRpc]
         private void RpcClatter(Vector3 at)
         {
-            _clatter ??= MakeClatter();
+            if (_clatter == null) _clatter = MakeClatter(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var go = new GameObject("Can Clatter");
             go.transform.position = at;
             AudioSource src = go.AddComponent<AudioSource>();
