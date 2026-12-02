@@ -16,7 +16,7 @@ namespace DonkaPhiPisa.UI
     /// Debug switches and readouts any script can add to the debug menu (` key).
     ///   Checkbox:  if (DebugOptions.Get("wendigo.compass", "Compass", group: "Wendigo")) { ...draw it... }
     ///   Readout:   DebugOptions.AddInfo(this, "Wendigo", () => $"State: {state}");   (RemoveInfo(this) in OnDestroy)
-    ///   Buttons:   DebugOptions.AddButtons(this, "Voice Mimic", () => list of (label, action));  (a row each, rebuilt every frame)
+    ///   Buttons:   DebugOptions.AddButtons(this, "World", () => list of (label, action));  (a row each, rebuilt every frame)
     /// The first Get() adds the checkbox. Get() returns false when "Show debug info" is off (unless ignoreMaster),
     /// when the box is unticked, or in a real (non-development) build. Nothing is saved: every run starts with
     /// "Show debug info" off and every box at its default (off), so a playtest looks like the real game.
@@ -136,10 +136,9 @@ namespace DonkaPhiPisa.UI
         public static readonly string[] GroupOrder =
             { "World", "NPCs/Frat Brothers", "NPCs/Wendigo", "NPCs/Blackout", "NPCs/Were-Donkey", "You" };
 
-        /// <summary>Sections listed under another name: e.g. the Voice Mimic's buttons go under NPCs > Were-Donkey.</summary>
+        /// <summary>Sections listed under another name, e.g. { "Old Name", "NPCs/Were-Donkey" }. None right now.</summary>
         private static readonly Dictionary<string, string> GroupAliases = new Dictionary<string, string>
         {
-            { "Voice Mimic", "NPCs/Were-Donkey" },
         };
 
         /// <summary>The section a group is shown in (after <see cref="GroupAliases"/>).</summary>
