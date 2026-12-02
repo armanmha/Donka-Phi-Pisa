@@ -274,7 +274,7 @@ namespace DonkaPhiPisa.Flashlight
         }
 
         /// <summary>Bends shoulder and elbow so the wrist reaches the target, with the elbow towards the hint.</summary>
-        private static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 hint)
+        internal static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 hint)
         {
             Vector3 shoulder = upper.position;
             float upperLength = Vector3.Distance(shoulder, lower.position);

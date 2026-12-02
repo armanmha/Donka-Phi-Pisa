@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Firework
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemData
   itemId: firework
-  displayName: Firework
+  displayName: Firework Launcher
   icon: {fileID: 0}
-  maxStack: 1
-  description: 'Throw it: a moment later it goes off, loud and bright, and pulls anything listening toward it.'
+  maxStack: 3
+  description: 'A rocket launcher loaded with fireworks. Left-click fires one where you''re looking (right-click to aim): a loud, bright burst that sends the Wendigo running and dazes any frat brother it hits. Each one in the stack is a shot.'
   worldPrefab: {fileID: 5982970522653428294, guid: 0238e27cd12874a79884a1fc27294ec4, type: 3}
-  weight: 0.25
-  throwable: 1
+  weight: 2.5
+  throwable: 0
   minThrowSpeed: 4
   maxThrowSpeed: 11
   chargeTime: 0.7

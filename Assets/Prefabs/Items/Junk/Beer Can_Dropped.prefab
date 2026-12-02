@@ -105,8 +105,8 @@ GameObject:
   - component: {fileID: 4500190649543346326}
   - component: {fileID: 9184606374538194188}
   - component: {fileID: 5002889567951413709}
-  - component: {fileID: 6592142752890577492}
-  - component: {fileID: 6665277078408835586}
+  - component: {fileID: 4771516512990159210}
+  - component: {fileID: 5720520449568938809}
   m_Layer: 0
   m_Name: Beer Can_Dropped
   m_TagString: Untagged
@@ -251,7 +251,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   noiseRange: 25
---- !u!114 &6592142752890577492
+--- !u!114 &4771516512990159210
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -264,7 +264,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DonkaPhiPisa.Inventory.ItemPhysics
   fallbackWeight: 0.5
---- !u!114 &6665277078408835586
+--- !u!114 &5720520449568938809
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

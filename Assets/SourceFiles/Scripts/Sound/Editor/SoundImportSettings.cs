@@ -25,6 +25,7 @@ namespace DonkaPhiPisa.Sound.EditorTools
             "Assets/SourceFiles/Resources/Sounds/Tree",
             "Assets/SourceFiles/Resources/Sounds/Altar",
             "Assets/SourceFiles/Resources/Sounds/Shop",
+            "Assets/SourceFiles/Resources/Sounds/Footsteps", // player, frat brother and Wendigo steps (Footsteps)
         };
 
         // bigger than this on disk = a long track worth streaming (a stereo OGG is ~1.3 MB a minute)

@@ -44,7 +44,8 @@ namespace DonkaPhiPisa.Junk.EditorTools
                 BuildOne(spec);
                 built.Add(spec.name);
             }
-            ItemModels.UpgradeExistingItems(); // the battery and the flashlight get real models too
+            ItemModels.UpgradeExistingItems(); // the battery, flashlight, TP, basketball, flare, key and donkey juice too
+            ItemModels.BuildFireworkVisuals(); // the launcher's rocket and bursts
             AssetDatabase.SaveAssets();
             Debug.Log($"[Junk] Built {built.Count} party junk items: {string.Join(", ", built)}. They spawn on the forest maps by themselves.");
         }
@@ -184,19 +185,10 @@ namespace DonkaPhiPisa.Junk.EditorTools
             };
             yield return new Spec
             {
-                id = JunkCatalog.FireworkId, name = "Firework", weight = 0.25f, build = Firework, firework = true,
-                description = "Throw it: a moment later it goes off, loud and bright, and pulls anything listening toward it.",
-                configure = i =>
-                {
-                    i.throwable = true;
-                    i.throwVerb = "Throw";
-                    i.minThrowSpeed = 4f;
-                    i.maxThrowSpeed = 11f;
-                    i.chargeTime = 0.7f;
-                    i.throwArc = 0.3f;
-                    i.throwSpin = 4f;
-                    i.showLandingMarker = true;
-                },
+                id = JunkCatalog.FireworkId, name = "Firework", weight = 2.5f, build = Firework, maxStack = 3,
+                description = "A rocket launcher loaded with fireworks. Left-click fires one where you're looking (right-click to aim): " +
+                              "a loud, bright burst that sends the Wendigo running and dazes any frat brother it hits. Each one in the stack is a shot.",
+                configure = i => { i.displayName = "Firework Launcher"; i.throwable = false; },
             };
             yield return new Spec
             {

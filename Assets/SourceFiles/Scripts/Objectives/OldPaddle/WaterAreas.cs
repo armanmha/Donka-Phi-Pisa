@@ -91,7 +91,24 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             return false;
         }
 
-        private static bool Under(Area a, Vector3 p, System.Func<Vector3, float> groundAt)
+        /// <summary>
+        /// True if someone with their feet at <paramref name="feet"/> is standing in the water: over a water area, the
+        /// ground there is below the surface, and they're down at the water (not on a bridge or a jetty above it).
+        /// </summary>
+        public bool Wading(Vector3 feet)
+        {
+            foreach (Area a in _areas)
+            {
+                Bounds b = a.Bounds;
+                if (feet.x < b.min.x || feet.x > b.max.x || feet.z < b.min.z || feet.z > b.max.z) continue;
+                if (feet.y > a.Surface + 0.35f) continue;
+                float ground = TerrainHeight(feet);
+                if (float.IsNaN(ground) || ground < a.Surface + 0.05f) return true;
+            }
+            return false;
+        }
+
+        private static bool Under(Area a,Vector3 p, System.Func<Vector3, float> groundAt)
         {
             if (p.x < a.Bounds.min.x || p.x > a.Bounds.max.x || p.z < a.Bounds.min.z || p.z > a.Bounds.max.z) return false;
             return groundAt(p) < a.Surface + 0.15f; // the shore counts too

@@ -7,11 +7,19 @@ using UnityEngine.InputSystem;
 
 namespace DonkaPhiPisa.Networking
 {
+/// <summary>
+/// Hold B for the emote wheel, point at an emote and let go of B (or click it) to play it.
+/// One wheel for the whole game, made on its own, so it works on every map (it used to only be in the forest scenes);
+/// a copy left in a scene just removes itself. While it's open the camera stops following the mouse, and the
+/// cursor's freed and put in the middle of the screen. Not while typing in the chat, paused or dead.
+/// </summary>
 [AddComponentMenu("Donka Phi Pisa/Emote Wheel")]
 public class EmoteWheel : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
     public static event System.Action<int, string> EmoteSelected;
+
+    private static EmoteWheel _instance;
 
     [Range(1f, 4f)] public float scale = 2f;
     public string[] emotes = { "Wave", "Laugh", "Cheer", "Dance", "Sigh", "Scared"};
@@ -29,19 +37,35 @@ public class EmoteWheel : MonoBehaviour
     public Color hoverColor = new Color(0.12f, 0.30f, 0.95f, 1f);
     [Range(0f, 0.8f)] public float dimBackground = 0.25f;
 
-    private CursorLockMode _oldLock;
-    private bool _oldVisible;
     private Texture2D _wedge;
     private int _builtCount;
     private float _builtRatio;
     private float _builtGap;
     private float _builtOuter;
     private GUIStyle _label;
+    private int _hover = -1;
+    private StarterAssets.StarterAssetsInputs _inputs;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Create()
+    {
+        if (_instance != null) return;
+        var go = new GameObject("Emote Wheel");
+        DontDestroyOnLoad(go);
+        _instance = go.AddComponent<EmoteWheel>();
+    }
+
+    private void Awake()
+    {
+        // the scenes that still have their own wheel: the game-wide one does the job
+        if (_instance != null && _instance != this) Destroy(this);
+    }
 
     private void Update()
     {
-        bool inGame = NetworkClient.isConnected && NetworkClient.ready;
-        if (!inGame || SettingsMenu.IsOpen)
+        if (_instance != this) return;
+        bool inGame = NetworkClient.isConnected && NetworkClient.ready && NetworkClient.localPlayer != null;
+        if (!inGame || SettingsMenu.IsOpen || PauseMenu.IsOpen || Keybinds.Blocked || Dead())
         {
             if (IsOpen) Close();
             return;
@@ -51,10 +75,28 @@ public class EmoteWheel : MonoBehaviour
         {
             if (BPressedThisFrame()) Open();   // press B -> show wheel
         }
-        else if (!BHeld())
+        else
         {
-            Close();                           // release B -> hide wheel
+            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            {
+                // something (regaining window focus, another script) locked the mouse again: free it
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            if (_inputs != null) _inputs.look = Vector2.zero; // the camera stays put while you pick
+            if (!BHeld())
+            {
+                if (_hover >= 0) Select(_hover);  // let go over an emote -> play it
+                else Close();                     // let go in the middle -> never mind
+            }
         }
+    }
+
+    private static bool Dead()
+    {
+        DonkaPhiPisa.Health.PlayerHealth h = NetworkClient.localPlayer != null
+            ? NetworkClient.localPlayer.GetComponentInChildren<DonkaPhiPisa.Health.PlayerHealth>() : null;
+        return h != null && h.isDead;
     }
 
     private static bool BPressedThisFrame()
@@ -78,22 +120,42 @@ public class EmoteWheel : MonoBehaviour
     private void Open()
     {
         IsOpen = true;
-        _oldLock = Cursor.lockState;
-        _oldVisible = Cursor.visible;
+        _hover = -1;
+        _inputs = NetworkClient.localPlayer.GetComponentInChildren<StarterAssets.StarterAssetsInputs>();
+        if (_inputs != null)
+        {
+            _inputs.cursorLocked = false;       // so regaining window focus doesn't lock the mouse mid-pick
+            _inputs.cursorInputForLook = false; // and moving the mouse doesn't turn you
+            _inputs.look = Vector2.zero;
+        }
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+#if ENABLE_INPUT_SYSTEM
+        // start from the middle of the screen, so the pick is always relative to the centre
+        if (Mouse.current != null) Mouse.current.WarpCursorPosition(new Vector2(Screen.width, Screen.height) * 0.5f);
+#endif
     }
 
     private void Close()
     {
         IsOpen = false;
-        Cursor.lockState = _oldLock;
-        Cursor.visible = _oldVisible;
+        _hover = -1;
+        if (_inputs != null)
+        {
+            _inputs.cursorLocked = true;
+            _inputs.cursorInputForLook = true;
+            _inputs.look = Vector2.zero;
+        }
+        _inputs = null;
+        // back to playing (unless a menu took over the mouse in the meantime)
+        bool menu = PauseMenu.IsOpen || SettingsMenu.IsOpen;
+        Cursor.lockState = menu ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = menu;
     }
 
     private void OnDisable()
     {
-        if (IsOpen) Close();
+        if (IsOpen && _instance == this) Close();
     }
 
     private void OnDestroy()
@@ -117,11 +179,12 @@ public class EmoteWheel : MonoBehaviour
         // slice 0 is centered at the top, going clockwise
         int hover = -1;
         float dist = delta.magnitude;
-        if (dist > innerRadius && dist < outerRadius)
+        if (dist > innerRadius * 0.6f) // anywhere past most of the hole picks the slice it points at
         {
             float angle = Mathf.Atan2(delta.x, -delta.y) * Mathf.Rad2Deg;
             hover = (int)(Mathf.Repeat(angle + step * 0.5f, 360f) / step) % n;
         }
+        if (e.type == EventType.Repaint || e.type == EventType.MouseMove || e.type == EventType.Layout) _hover = hover;
 
         if (e.type == EventType.MouseDown && e.button == 0)
         {

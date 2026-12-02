@@ -324,7 +324,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
         private void DrawRitualOverlay()
         {
             if (_overlay <= 0.001f || Event.current.type != EventType.Repaint) return;
-            _smokeTex ??= MakeSmokeTexture();
+            if (_smokeTex == null) _smokeTex = MakeSmokeTexture(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             int depth = GUI.depth;
             GUI.depth = -1000;
             Color old = GUI.color;
@@ -373,7 +373,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private void StartHum(float t)
         {
-            _humClip ??= MakeHumSound();
+            if (_humClip == null) _humClip = MakeHumSound(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var go = new GameObject("RitualHum");
             go.transform.SetParent(_floatingPaddle != null ? _floatingPaddle : transform, false);
             _hum = go.AddComponent<AudioSource>();
@@ -389,7 +389,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         private static void PlayClip(ref AudioClip clip, System.Func<AudioClip> make, Vector3 at, float volume, float maxDistance)
         {
-            clip ??= make();
+            if (clip == null) clip = make(); // == null, not ??=: Unity objects destroyed since (a new game) must be remade
             var go = new GameObject(clip.name);
             go.transform.position = at;
             AudioSource src = go.AddComponent<AudioSource>();
