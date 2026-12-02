@@ -14,6 +14,7 @@ namespace DonkaPhiPisa.Junk
     {
         public string itemId;
         public bool swats; // pay with paddle swats instead of rep
+        public uint forPlayer; // a lost paddle: whose (their netId)
     }
 
     // Server -> everyone: something was just bought at the van (the till rings)
@@ -69,6 +70,7 @@ namespace DonkaPhiPisa.Junk
         /// <summary>Hooks up the shop's message handlers whenever the server or client starts (and forgets sold-out goods once disconnected).</summary>
         private void Update()
         {
+            if (NetworkServer.active && InCamp && Time.unscaledTime >= _nextLostCheck) ServerMarkLostPaddles();
             if (!NetworkServer.active) _serverHooked = false;
             else if (!_serverHooked)
             {
@@ -89,6 +91,20 @@ namespace DonkaPhiPisa.Junk
         // Server
         // =====================================================================
 
+        private float _nextLostCheck;
+
+        /// <summary>Server, in the Camp: twice a second, marks which dead players' paddles are lost (for the shop's slots).</summary>
+        private void ServerMarkLostPaddles()
+        {
+            _nextLostCheck = Time.unscaledTime + 0.5f;
+            foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
+            {
+                if (p == null) continue;
+                bool lost = DonkaPhiPisa.Revive.RevivePaddleItem.ServerPaddleIsLost(p);
+                if (p.paddleLost != lost) p.paddleLost = lost;
+            }
+        }
+
         /// <summary>The player behind a connection, if they're alive and at the back of an open shop.</summary>
         private static bool AtShop(NetworkConnectionToClient conn, out PledgeVan van, out PlayerHealth health, out PlayerInventory inventory)
         {
@@ -107,6 +123,7 @@ namespace DonkaPhiPisa.Junk
         {
             if (!AtShop(conn, out _, out PlayerHealth health, out PlayerInventory inventory)) return;
             if (!JunkCatalog.TryGetShop(msg.itemId, out ShopEntry entry)) return;
+            if (entry.campOnly && !InCamp) return;
 
             // in stock? (the Founder's Paddle: one for the whole run)
             SoldThisRun.TryGetValue(entry.itemId, out int sold);
@@ -126,6 +143,21 @@ namespace DonkaPhiPisa.Junk
                     inventory.TargetShowMessage(entry.count > 1 ? $"No room in your pockets for {entry.count}." : "No room in your pockets.");
                     return;
                 }
+            }
+            else if (entry.kind == ShopKind.LostPaddle)
+            {
+                // whose: the teammate on the slot they picked (still dead, and still nobody has their paddle)
+                NetworkServer.spawned.TryGetValue(msg.forPlayer, out NetworkIdentity owner);
+                PlayerHealth lost = owner != null ? owner.GetComponentInChildren<PlayerHealth>() : null;
+                if (lost == null || !DonkaPhiPisa.Revive.RevivePaddleItem.ServerPaddleIsLost(lost))
+                {
+                    inventory.TargetShowMessage(lost == null ? "They aren't here any more."
+                        : !lost.isDead ? "They're not dead." : "Someone already has their paddle.");
+                    return;
+                }
+                item = ItemDatabase.Get(DonkaPhiPisa.Revive.RevivePaddleItem.IdFor(owner));
+                if (item == null) { inventory.TargetShowMessage("The brothers are out of that."); return; }
+                if (FreeRoom(inventory, item) < 1) { inventory.TargetShowMessage("No room in your pockets."); return; }
             }
             else if (entry.kind == ShopKind.Upgrade && FlashlightUpgrades.ServerHas(conn))
             {
@@ -161,6 +193,7 @@ namespace DonkaPhiPisa.Junk
 
             // hand it over
             if (entry.kind == ShopKind.Upgrade) FlashlightUpgrades.ServerGrant(conn);
+            else if (entry.kind == ShopKind.LostPaddle) inventory.TryAdd(item, 1); // whose it is: in its name
             else
             {
                 inventory.TryAdd(item, entry.count);
@@ -168,13 +201,17 @@ namespace DonkaPhiPisa.Junk
             }
             sold++;
             SoldThisRun[entry.itemId] = sold;
-            inventory.TargetShowMessage(msg.swats ? $"{entry.name}: paid in swats." : $"{entry.name}: {entry.price} rep.");
+            string what = entry.kind == ShopKind.LostPaddle ? item.displayName : entry.name;
+            inventory.TargetShowMessage(msg.swats ? $"{what}: paid in swats." : $"{what}: {entry.price} rep.");
 
             bool soldOut = entry.stockPerRun > 0 && sold >= entry.stockPerRun;
             NetworkServer.SendToAll(new ShopSoldMessage { itemId = entry.itemId, soldOut = soldOut }); // the till rings for everyone nearby
-            Debug.Log($"[Shop] {PlayerRoster.ServerNameOf(conn)} bought {entry.name} " +
+            Debug.Log($"[Shop] {PlayerRoster.ServerNameOf(conn)} bought {what} " +
                       (msg.swats ? $"for {Swats(swats)}." : $"for {entry.price} rep ({TeamRep.ServerRep} left)."));
         }
+
+        /// <summary>True in Anita's Camp (its van has a few extra goods).</summary>
+        public static bool InCamp => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == PledgeVanSpawner.CampScene;
 
         /// <summary>Server: how many of each thing have been bought this run (for stock limits; forgotten when the game ends).</summary>
         private static readonly Dictionary<string, int> SoldThisRun = new Dictionary<string, int>();

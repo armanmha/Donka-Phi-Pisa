@@ -34,9 +34,20 @@ namespace DonkaPhiPisa.Junk
         private readonly System.Collections.Generic.Dictionary<string, GameObject> _goods =
             new System.Collections.Generic.Dictionary<string, GameObject>();
 
-        /// <summary>Gone from the shelf once it's sold out for the run (the Founder's Paddle: there's only one).</summary>
+        // the Camp only: lost paddles hang in a row on the front of the counter, one per dead teammate whose paddle
+        // nobody carried out (up to 3: everyone else on a team of 4), their name on the tag. Pick who comes back.
+        private const int LostSlots = 3;
+        private const float LostY = 0.8f, LostZ = -2.85f, LostGap = 0.5f, LostLength = 0.42f; // the cabinet's front, above the door sill
+        private readonly GameObject[] _lostSlot = new GameObject[LostSlots];
+        private readonly VanShopItem[] _lostItem = new VanShopItem[LostSlots];
+        private readonly TextMeshPro[] _lostTag = new TextMeshPro[LostSlots];
+        private float _nextLostRefresh;
+        private const string EmptyHook = "Lost paddles\n<b>(empty)</b>";
+
+        /// <summary>Gone from the shelf once it's sold out for the run (the Founder's Paddle: there's only one). In the Camp, the lost paddles.</summary>
         private void Update()
         {
+            if (_lostSlot[0] != null && Time.unscaledTime >= _nextLostRefresh) RefreshLostPaddles();
             if (VanShop.SoldOut.Count == 0) return;
             foreach (string id in VanShop.SoldOut)
                 if (_goods.TryGetValue(id, out GameObject go) && go != null && go.activeSelf) go.SetActive(false);
@@ -50,7 +61,13 @@ namespace DonkaPhiPisa.Junk
                 if (old.name.StartsWith(SlotPrefix)) old.gameObject.SetActive(false);
             foreach (ShopEntry entry in JunkCatalog.Shop)
             {
+                if (entry.kind == ShopKind.LostPaddle)
+                {
+                    if (VanShop.InCamp) SetOutLostPaddles(entry);
+                    continue;
+                }
                 if (!Layout.TryGetValue(entry.itemId, out Vector3 at)) continue;
+                if (entry.campOnly && !VanShop.InCamp) continue; // the Camp's extra goods
                 var slot = new GameObject("Goods:" + entry.itemId).transform;
                 slot.SetParent(transform, false);
                 slot.localPosition = at;
@@ -63,6 +80,47 @@ namespace DonkaPhiPisa.Junk
                 Transform holder = Unstretched(sign);
                 Card(holder, new Vector3(0f, 0f, 0f), new Vector2(1.1f, 0.16f), new Color(0.1f, 0.07f, 0.05f));
                 Label(holder, "PLEDGE COMMISSARY", new Vector3(0f, 0f, -0.002f), new Vector2(1.02f, 0.13f), MenuStyle.Bone, title: true);
+            }
+        }
+
+        /// <summary>The Camp: three hooks on the front of the counter for lost paddles (shown when someone's paddle is lost).</summary>
+        private void SetOutLostPaddles(ShopEntry entry)
+        {
+            for (int i = 0; i < LostSlots; i++)
+            {
+                var slot = new GameObject($"Goods:{entry.itemId}:{i + 1}").transform;
+                slot.SetParent(transform, false);
+                slot.localPosition = new Vector3((i - 1) * LostGap, LostY, LostZ);
+                (_lostItem[i], _lostTag[i]) = SetOut(slot, entry, lost: true);
+                _lostSlot[i] = slot.gameObject;
+                _lostItem[i].gameObject.SetActive(false); // an empty hook until someone's paddle is lost
+            }
+            RefreshLostPaddles();
+        }
+
+        /// <summary>Every game, a few times a second: one hook per dead teammate whose paddle is lost (in join order), with their name.</summary>
+        private void RefreshLostPaddles()
+        {
+            _nextLostRefresh = Time.unscaledTime + 0.25f;
+            var lost = new System.Collections.Generic.List<DonkaPhiPisa.Health.PlayerHealth>();
+            foreach (DonkaPhiPisa.Health.PlayerHealth p in FindObjectsByType<DonkaPhiPisa.Health.PlayerHealth>(FindObjectsSortMode.None))
+                if (p != null && p.isDead && p.paddleLost) lost.Add(p);
+            lost.Sort((a, b) => a.netId.CompareTo(b.netId));
+            for (int i = 0; i < LostSlots; i++)
+            {
+                DonkaPhiPisa.Health.PlayerHealth who = i < lost.Count ? lost[i] : null;
+                // the hooks and tag always show; the paddle (and buying it) only when someone's is lost
+                GameObject paddle = _lostItem[i].gameObject;
+                if (paddle.activeSelf != (who != null)) paddle.SetActive(who != null);
+                _lostItem[i].forPlayer = who;
+                if (who == null)
+                {
+                    if (_lostTag[i].text != EmptyHook) _lostTag[i].text = EmptyHook;
+                    continue;
+                }
+                string name = DonkaPhiPisa.Networking.PlayerRoster.NameOf(who.GetComponentInParent<Mirror.NetworkIdentity>());
+                string text = $"{name}'s Paddle\n<b>{_lostItem[i].entry.price} rep</b>";
+                if (_lostTag[i].text != text) _lostTag[i].text = text;
             }
         }
 
@@ -83,12 +141,13 @@ namespace DonkaPhiPisa.Junk
         /// Puts one item on display at <paramref name="slot"/>: a looks-only copy of its model (or a plain box), sized to fit,
         /// stood on the shelf, hung on the pegs or the wall hooks, with an E trigger to buy it and a price tag in front.
         /// </summary>
-        private static void SetOut(Transform slot, ShopEntry entry)
+        private static (VanShopItem, TextMeshPro) SetOut(Transform slot, ShopEntry entry, bool lost = false)
         {
             // hangs on the pegs: the Founder's Paddle (the revive paddle's look, if it hasn't been built yet)
             bool paddle = entry.itemId == JunkCatalog.FoundersPaddleId;
             // hangs sideways on two hooks on the wall, like a gun on a rack: the firework launcher
-            bool hung = entry.itemId == JunkCatalog.FireworkId;
+            // (and the lost paddle, on the other side of the shelf)
+            bool hung = entry.itemId == JunkCatalog.FireworkId || lost;
             ItemData item = ItemDatabase.Find(entry.looksLike ?? entry.itemId);
             if (item == null && paddle) item = ItemDatabase.Find(DonkaPhiPisa.Revive.RevivePaddleItem.BaseId);
             Transform holder = Unstretched(slot);
@@ -138,7 +197,7 @@ namespace DonkaPhiPisa.Junk
             Bounds seen = hung ? TransformBounds(Matrix4x4.Rotate(turn), b) : b; // its size as it hangs
 
             // sized to fit its spot: small things as they are, the rope and the paddle no bigger than the shelf allows
-            float limit = paddle ? 0.85f : hung ? 0.55f : 0.3f;
+            float limit = paddle ? 0.85f : lost ? LostLength : hung ? 0.55f : 0.3f;
             float biggest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
             float scale = biggest > limit ? limit / biggest : 1f;
             display.localScale = Vector3.one * scale;
@@ -159,11 +218,13 @@ namespace DonkaPhiPisa.Junk
 
             // the price tag, propped in front
             Vector3 tagAt = paddle ? new Vector3(0f, -b.size.y * scale * 0.5f - 0.06f, -0.02f)
+                : lost ? new Vector3(0f, -0.12f, -0.012f) // pinned to the counter's front, under the paddle
                 : hung ? new Vector3(0f, -0.17f + 0.035f, ShelfZ - 0.11f - WallZ) // propped on the shelf below it
                 : new Vector3(0f, 0.035f, -0.11f);
             Card(holder, tagAt, new Vector2(0.15f, 0.07f), new Color(0.86f, 0.82f, 0.7f));
-            Label(holder, $"{entry.name}\n<b>{entry.price} rep</b>", tagAt + new Vector3(0f, 0f, -0.002f), new Vector2(0.14f, 0.062f),
+            TextMeshPro tag = Label(holder, $"{entry.name}\n<b>{entry.price} rep</b>", tagAt + new Vector3(0f, 0f, -0.002f), new Vector2(0.14f, 0.062f),
                 new Color(0.14f, 0.1f, 0.08f), title: false);
+            return (buy, tag);
         }
 
         /// <summary>Two dark hooks sticking out of the wall, under each end of something hung there (size: as it hangs).</summary>
@@ -225,7 +286,7 @@ namespace DonkaPhiPisa.Junk
         }
 
         /// <summary>Centred text that shrinks to fit <paramref name="size"/>, in the menu's title or body font.</summary>
-        private static void Label(Transform parent, string text, Vector3 at, Vector2 size, Color colour, bool title)
+        private static TextMeshPro Label(Transform parent, string text, Vector3 at, Vector2 size, Color colour, bool title)
         {
             var go = new GameObject("Label", typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -242,6 +303,7 @@ namespace DonkaPhiPisa.Junk
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.textWrappingMode = TextWrappingModes.Normal;
             tmp.text = text;
+            return tmp;
         }
     }
 }

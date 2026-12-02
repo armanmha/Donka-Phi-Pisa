@@ -48,6 +48,11 @@ namespace DonkaPhiPisa.Health
         public bool debugKeys = true;
 
         [SyncVar(hook = nameof(OnHealthChanged))] public int health = 100;
+        /// <summary>
+        /// Dead with no body to show: they died on an earlier map (and arrive in the van still dead), or dropped out and
+        /// came back. No ragdoll slumped in the van seats, just nothing there. Before isDead so it's known when that changes.
+        /// </summary>
+        [SyncVar(hook = nameof(OnNoBodyChanged))] public bool noBody;
         [SyncVar(hook = nameof(OnDeadChanged))] public bool isDead;
 
         /// <summary>Every player's health on the server (used by DamageZone and future enemies).</summary>
@@ -320,6 +325,12 @@ namespace DonkaPhiPisa.Health
         [SyncVar] public bool rejoinedSpectator;
 
         /// <summary>
+        /// Dead, and nobody has their paddle (nobody carried it out of the forest): the Camp's shop sells it back, one
+        /// slot per lost paddle with their name on it. Kept up to date by the server while in the Camp (VanShop).
+        /// </summary>
+        [SyncVar] public bool paddleLost;
+
+        /// <summary>
         /// Server: makes a player who just rejoined a spectator. Dead, but not a death: no paddle is dropped (so they
         /// can't be revived until the next map, or by the Founder's Paddle), it isn't in the run report, and it can't
         /// end the run.
@@ -329,6 +340,7 @@ namespace DonkaPhiPisa.Health
         {
             if (isDead) return;
             rejoinedSpectator = true;
+            noBody = true;
             health = 0;
             isDead = true;
         }
@@ -343,6 +355,7 @@ namespace DonkaPhiPisa.Health
         {
             if (isDead) return;
             rejoinedSpectator = false;
+            noBody = true; // no body in the van seats
             health = 0;
             isDead = true;
         }
@@ -352,6 +365,8 @@ namespace DonkaPhiPisa.Health
         {
             if (!isDead) return;
             rejoinedSpectator = false;
+            noBody = false;
+            paddleLost = false;
             health = Mathf.Clamp(Mathf.RoundToInt(maxHealth * healthFraction), 1, maxHealth);
             isDead = false;
             ServerRevived?.Invoke(this);
@@ -380,6 +395,7 @@ namespace DonkaPhiPisa.Health
         {
             yield return new WaitForSeconds(respawnDelay);
             health = maxHealth;
+            noBody = false;
             isDead = false;
             TargetRespawn();
         }
@@ -424,6 +440,12 @@ namespace DonkaPhiPisa.Health
             HealthChanged?.Invoke(oldValue, newValue);
         }
 
+        // the body hides (or shows) as soon as we know there isn't one
+        private void OnNoBodyChanged(bool before, bool after)
+        {
+            if (isDead) SetBodyVisible(false);
+        }
+
         private void OnDeadChanged(bool wasDead, bool nowDead)
         {
             if (nowDead) RespawnAt = Time.time + respawnDelay;
@@ -439,10 +461,11 @@ namespace DonkaPhiPisa.Health
         {
             // dead players vanish (only their paddle is left); remember what we hid so revive restores exactly that.
             // With a PlayerRagdoll the body stays instead: it collapses on the floor until the revive.
-            bool ragdoll = TryGetComponent(out DonkaPhiPisa.Characters.RagdollOnDeath ragdollOnDeath) && ragdollOnDeath.enabled;
+            // (not one who has no body: they died on an earlier map, so there's nothing to collapse)
+            bool ragdoll = !noBody && TryGetComponent(out DonkaPhiPisa.Characters.RagdollOnDeath ragdollOnDeath) && ragdollOnDeath.enabled;
             if (!ragdoll && !visible)
             {
-                _hiddenRenderers.Clear();
+                // (can run twice; the list is only cleared once they're shown again)
                 foreach (Renderer r in GetComponentsInChildren<Renderer>())
                 {
                     if (!r.enabled) continue;

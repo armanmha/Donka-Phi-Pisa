@@ -142,6 +142,37 @@ namespace DonkaPhiPisa.Revive
             }
         }
 
+        /// <summary>
+        /// Server: true if this player is dead and their paddle is lost: nobody has it in their pockets and it isn't lying
+        /// anywhere on this map (nobody carried it out of the forest). The Camp shop sells these back. Not someone who
+        /// just rejoined: they never had one.
+        /// </summary>
+        [Server]
+        public static bool ServerPaddleIsLost(PlayerHealth p)
+        {
+            if (p == null || !p.isDead || p.rejoinedSpectator) return false;
+            NetworkIdentity owner = p.GetComponentInParent<NetworkIdentity>();
+            return owner != null && !ServerPaddleExists(owner);
+        }
+
+        /// <summary>Server: true if this player's paddle is in someone's pockets, on the ground, or carried the old way.</summary>
+        [Server]
+        private static bool ServerPaddleExists(NetworkIdentity owner)
+        {
+            string prefix = $"{Prefix}{owner.netId}:";
+            foreach (WorldItem w in Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None))
+                if (w != null && w.itemIdOverride != null && w.itemIdOverride.StartsWith(prefix)) return true;
+            foreach (PlayerHealth p in PlayerHealth.ServerPlayers)
+            {
+                if (p == null || !p.TryGetComponent(out PlayerInventory inv)) continue;
+                foreach (InventorySlot slot in inv.slots)
+                    if (!slot.IsEmpty && slot.itemId.StartsWith(prefix)) return true;
+            }
+            foreach (RevivePaddle paddle in RevivePaddle.ServerPaddles)
+                if (paddle != null && paddle.owner == owner) return true;
+            return false;
+        }
+
         /// <summary>Server: the first slot holding a teammate's paddle (the held one first), or -1.</summary>
         public static int SlotWithPaddle(PlayerInventory inventory)
         {
