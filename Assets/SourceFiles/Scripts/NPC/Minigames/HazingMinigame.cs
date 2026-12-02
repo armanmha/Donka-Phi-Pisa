@@ -23,6 +23,12 @@ namespace DonkaPhiPisa.NPC.Minigames
 
         public static int Count => All.Length;
         public static Type Get(int index) => index >= 0 && index < All.Length ? All[index] : null;
+
+        /// <summary>Short names for the label other players see over a hazed pledge (same order as All).</summary>
+        private static readonly string[] Names = { "PUSH-UPS", "CHUGGING", "ROCK PAPER SCISSORS" };
+
+        /// <summary>The minigame's short name, or null if there isn't one.</summary>
+        public static string Name(int index) => index >= 0 && index < Names.Length ? Names[index] : null;
     }
 
     /// <summary>
