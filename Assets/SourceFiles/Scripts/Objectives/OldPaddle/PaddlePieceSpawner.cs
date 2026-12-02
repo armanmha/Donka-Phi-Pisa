@@ -171,6 +171,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             DonkaPhiPisa.NPC.FratBrotherSpawning brothers = DonkaPhiPisa.NPC.FratBrotherSpawner.Settings;
             if (brothers != null) Register(manager, brothers.prefab);
             Register(manager, DonkaPhiPisa.NPC.BlackoutSpawner.Prefab);
+            Register(manager, DonkaPhiPisa.Monsters.RakeSpawner.Prefab);
             Register(manager, Resources.Load<GameObject>(DonkaPhiPisa.Objectives.TPTrees.TPTreeMark.PrefabResource));
             var ids = new List<string>(PaddlePiece.ItemIds) { LighterItemId, DonkaPhiPisa.Revive.RevivePaddleItem.BaseId };
             foreach (string id in ids)
@@ -263,6 +264,9 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             if (forestMap) StartCoroutine(DonkaPhiPisa.NPC.FratBrotherSpawner.ServerRun());
 
             if (forestMap) StartCoroutine(DonkaPhiPisa.NPC.BlackoutSpawner.ServerRun());
+
+            // the Rake (the Wendigo AI in the Rake's body): one per forest map, once the van has driven off
+            if (forestMap) StartCoroutine(DonkaPhiPisa.Monsters.RakeSpawner.ServerRun());
 
             // party junk around the landmarks, and the brothers' wanted list for tonight (on the cooler)
             if (forestMap) DonkaPhiPisa.Junk.JunkSpawner.ServerSpawn();
