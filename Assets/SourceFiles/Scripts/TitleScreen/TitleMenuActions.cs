@@ -97,6 +97,23 @@ namespace DonkaPhiPisa.TitleScreen
         //host on wifi was pressed
         public void ChooseWifi() => _hostOnline = false;
 
+        /// <summary>
+        /// Set by TitleLobbyScreen: shows the Your Name screen, then runs the action once you've confirmed it. Returns false
+        /// if it can't ask (no such screen), and the action just goes ahead.
+        /// </summary>
+        public static System.Func<System.Action, bool> AskName;
+        private bool _nameGiven;
+
+        /// <summary>
+        /// Hosting and joining ask for your name first: true means the name screen is up and will run
+        /// <paramref name="then"/> (which comes back through here and goes ahead) once you've confirmed it.
+        /// </summary>
+        private bool AskedNameFirst(System.Action then)
+        {
+            if (_nameGiven) { _nameGiven = false; return false; }
+            return AskName != null && AskName(() => { _nameGiven = true; then(); });
+        }
+
         public void PlayTutorial() => StartGame(GameMode.Mode.Tutorial);
         public void PlayForest() => StartGame(GameMode.Mode.Forest);
 
@@ -104,6 +121,7 @@ namespace DonkaPhiPisa.TitleScreen
         public void PlayDemo()
         {
             if (Busy) return;
+            if (AskedNameFirst(PlayDemo)) return;
             GameMode.Current = GameMode.Mode.Demo;
             // online or Wi-Fi, whichever Play button led here (it used to always host on Wi-Fi)
             DonkaPhiPisa.Levels.DemoRun.Prepare();
@@ -118,6 +136,7 @@ namespace DonkaPhiPisa.TitleScreen
             {
                 return;
             }
+            if (AskedNameFirst(() => StartGame(mode))) return;
 
             GameMode.Current = mode;
             Manager.onlineScene = GameMode.FirstScene(mode);
@@ -142,6 +161,7 @@ namespace DonkaPhiPisa.TitleScreen
                 _message = "Type the host's IP address first.";
                 return;
             }
+            if (AskedNameFirst(JoinByIP)) return;
 
             // "192.168.1.5:7777" sets the port too
             int colon = address.LastIndexOf(':');
@@ -160,6 +180,7 @@ namespace DonkaPhiPisa.TitleScreen
         {
             if (Busy || Online == null) return;
             if (lobby.Full) { _message = "That lobby is full."; return; }
+            if (AskedNameFirst(() => JoinOnline(lobby))) return;
             _target = lobby.name;
             Online.Join(lobby);
         }
@@ -167,6 +188,7 @@ namespace DonkaPhiPisa.TitleScreen
         public void JoinLan(LanLobbyFinder.LanGame game)
         {
             if (Busy || Lan == null) return;
+            if (AskedNameFirst(() => JoinLan(game))) return;
             _target = game.Address;
             Lan.Join(game);
         }
