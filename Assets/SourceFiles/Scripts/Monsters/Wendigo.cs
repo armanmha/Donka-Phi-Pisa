@@ -17,14 +17,21 @@ namespace DonkaPhiPisa.Monsters
     ///     until it sees or hears a player, or decides to hunt someone (huntAfter).
     ///   - Stalking: picks that player and creeps closer, only moving to spots they can't see (behind them,
     ///     behind trees), getting a bit closer each time. Once close, it waits behind them.
-    ///   - Retreating: if anyone shines a flashlight on it (within flashlightScareRange), it runs off until it's
-    ///     retreatToDistance from them, then goes back to stalking, or wanders if its target is giveUpDistance away.
+    ///   - Retreating: flashlights fill a light meter (closer, more of its body lit, more lights = faster). Once full
+    ///     (lightToScare s of one close beam; lightToBreakChase s while it's chasing) it flinches, screeching, then runs
+    ///     off until it's retreatToDistance from them, then goes back to stalking, or wanders if its target is
+    ///     giveUpDistance away. Each time it's driven off it takes longer to scare (it gets used to the light), until it
+    ///     hasn't been scared for lightToleranceReset s.
     ///   - Angry: if a player stares at it up close in the dark (within chaseIfSeenWithin, flashlight off), it chases them:
     ///     a fast burst for a couple of seconds, then slower, so a sprinting player can still get away.
     ///   - Attacking: catching them hits them (damagePerHit) and it stops for a moment, so they can run; it keeps
     ///     chasing and hitting until it gives up or they die. Then Cooldown: it leaves and won't stalk anyone for a while.
     /// "Looking at it" only counts with a clear view: walls, hills and tree trunks (TreeOcclusion) block it.
-    /// Not done yet: an anger meter for being stared at too long.
+    /// It also hears voice chat (yelling carries further), and loud noises (NoiseEvents: fireworks, thrown cans, TP
+    /// rolls) pull it off whoever it was after to search where the noise was. It leaves alone anyone being jump scared
+    /// or hazed by a frat brother, and anyone already inside the Pledge Van that came to pick the team up.
+    /// In the game it wears the Rake's body: Resources/Monsters/Rake (RakeAnimation plays its clips, RakeSpawner puts
+    /// one on each forest map). Not done yet: an anger meter for being stared at too long.
     ///
     /// Setup: an object with a NetworkIdentity, a NetworkTransform (Server To Client), a NavMeshAgent and this.
     /// A capsule is fine for now. Place it in a forest scene (no baking needed: RuntimeNavMesh builds one).
@@ -45,6 +52,10 @@ namespace DonkaPhiPisa.Monsters
         public float roamRadius = 30f;
         [Tooltip("Seconds after the level loads before it starts doing anything.")]
         public float startDelay = 5f;
+        [Tooltip("Height of its eyes above its feet (m). Set from the model's height by the Rake builder.")]
+        public float eyeHeight = 1.8f;
+        [Tooltip("Height of its chest above its feet (m): what players have to look / shine at.")]
+        public float chestHeight = 1.1f;
 
         [Header("Senses")]
         [Tooltip("How far it can see a player in front of it (m).")]
@@ -55,6 +66,15 @@ namespace DonkaPhiPisa.Monsters
         public float sprintNoiseRange = 25f, walkNoiseRange = 12f, crouchNoiseRange = 4f;
         [Tooltip("Seconds it remembers where a player was after losing them.")]
         public float memoryTime = 20f;
+        [Tooltip("Hears players talking on voice chat from this far at a normal volume, and from Yell Range when they yell (m). 0 = deaf to voices.")]
+        public float talkHearRange = 10f, yellHearRange = 25f;
+
+        [Header("Noises (fireworks, thrown cans, TP rolls...)")]
+        [Tooltip("Goes to check out loud noises (NoiseEvents) it's within this many times their range of, forgetting who it was after.")]
+        public float noiseLureMultiplier = 1.5f;
+        [Tooltip("How long it searches around a noise before going back to hunting on its own (s).")]
+        public float investigateTime = 14f;
+        public float investigateSpeed = 6f;
 
         [Header("Hunting")]
         [Tooltip("Seconds of wandering before it goes after someone on its own (even if it hasn't seen or heard them).")]
@@ -84,8 +104,22 @@ namespace DonkaPhiPisa.Monsters
         public float flashlightBeamAngle = 22f;
         [Tooltip("How close to the centre of a player's view it has to be to count as stared at (degrees).")]
         public float playerViewAngle = 18f;
-        [Tooltip("Someone has to keep the light / their eyes on it this long (s) before it reacts, so a quick sweep past doesn't count.")]
+        [Tooltip("Someone has to keep their eyes on it this long (s) before it reacts, so a quick glance doesn't count.")]
         public float noticeTime = 0.4f;
+        [Tooltip("Seconds of one close, centred flashlight beam it takes before it flinches and backs off (while wandering / stalking). " +
+                 "A far beam, a beam on only part of it, or a dying battery counts for less; two lights count double.")]
+        public float lightToScare = 0.6f;
+        [Tooltip("The same, while it's chasing someone: you have to turn and hold the light on it to break the chase.")]
+        public float lightToBreakChase = 1.6f;
+        [Tooltip("How fast the light meter drains when nothing's on it (seconds of light lost per second).")]
+        public float lightMeterDrain = 0.5f;
+        [Tooltip("Each time the light drives it off, it takes this much longer next time (0.5 = +50%), up to Light Tolerance Max times as long.")]
+        public float lightToleranceGain = 0.5f;
+        public float lightToleranceMax = 3f;
+        [Tooltip("After this long (s) without being driven off by light, it's back to its normal tolerance.")]
+        public float lightToleranceReset = 60f;
+        [Tooltip("When the light gets to it, it stands and screeches this long (s) before running off.")]
+        public float lightFlinchTime = 0.9f;
         [Tooltip("When scared off, it keeps running until it's at least this far from whoever scared it (m).")]
         public float retreatToDistance = 35f;
         [Tooltip("After running away: if its target is this far away (m), it gives up on them and wanders instead.")]
@@ -96,6 +130,8 @@ namespace DonkaPhiPisa.Monsters
         [Header("Chasing")]
         [Tooltip("If a player stares at it this close or closer without a flashlight on it, it chases them (m).")]
         public float chaseIfSeenWithin = 15f;
+        [Tooltip("Before a chase it stands still this long (s), facing them: the Rake screeches here. A warning to run. 0 = straight away.")]
+        public float chaseWindup = 0f;
         [Tooltip("Speed for the first part of a chase: the lunge. Players sprint at 7.")]
         public float chaseBurstSpeed = 9.5f;
         [Tooltip("How long the lunge lasts (s) before it slows down.")]
@@ -139,6 +175,12 @@ namespace DonkaPhiPisa.Monsters
         /// <summary>netId of the player it's stalking or chasing (0 = nobody). For the debug menu.</summary>
         [SyncVar] public uint targetNetId;
         [SyncVar, HideInInspector] public string debugInfo;
+        /// <summary>Goes up by one every time it hits someone (the model plays its attack: RakeAnimation).</summary>
+        [SyncVar, HideInInspector] public int hitCount;
+        /// <summary>NetworkTime until which it's stopped to look around (the model plays its search animation).</summary>
+        [SyncVar, HideInInspector] public double searchingUntil;
+        /// <summary>Goes up by one every time a flashlight drives it off (the model flinches and screeches: RakeAnimation).</summary>
+        [SyncVar, HideInInspector] public int lightScareCount;
 
         private struct Knowledge { public Vector3 position; public float time; }
 
@@ -155,16 +197,43 @@ namespace DonkaPhiPisa.Monsters
         private PlayerHazing _spotter;     // stared at it (no flashlight) up close for at least noticeTime -> chase
         private PlayerHazing _looker;      // staring at it right now
         private float _lookedAtFor;
-        private PlayerHazing _flashSpotter; // has kept a flashlight on it for at least noticeTime -> run away
-        private PlayerHazing _flasher;      // has a flashlight on it right now
-        private float _flashedFor;
+        private PlayerHazing _flashSpotter; // filled its light meter this think -> flinch and back off
+        private PlayerHazing _flasher;      // lighting it up most right now
+        private float _lightMeter;          // seconds of (full-strength) light it's taken
+        private float _lightTolerance = 1f; // grows each time it's driven off, so it gets bolder
+        private float _lastLightScare = -100f;
         private PlayerHazing _retreatFrom;
         private readonly Dictionary<PlayerHazing, PlayerFlashlight> _flashlights = new Dictionary<PlayerHazing, PlayerFlashlight>();
         private readonly Dictionary<PlayerHazing, Knowledge> _known = new Dictionary<PlayerHazing, Knowledge>();
 
-        private Vector3 Eye => transform.position + Vector3.up * 1.8f;
-        private Vector3 Head => transform.position + Vector3.up * 1.8f;
-        private Vector3 Chest => transform.position + Vector3.up * 1.1f;
+        private Vector3 Eye => transform.position + Vector3.up * eyeHeight;
+        private Vector3 Head => transform.position + Vector3.up * eyeHeight;
+        private Vector3 Chest => transform.position + Vector3.up * chestHeight;
+
+        private float _investigateUntil;
+        private bool Investigating => Time.time < _investigateUntil;
+
+        /// <summary>
+        /// Can it go after this player? Not if they're dead, stuck in a frat brother's jump scare / hazing minigame
+        /// (they can't move), or already inside the Pledge Van that came to pick the team up.
+        /// </summary>
+        private bool Targetable(PlayerHazing p)
+        {
+            if (p == null || !p.IsAlive || p.state != HazeState.None) return false;
+            foreach (DonkaPhiPisa.Props.PledgeVan van in _vans)
+                if (van != null && van.arrived && van.InZone(p.transform.position + Vector3.up * 0.9f)) return false;
+            return true;
+        }
+
+        private DonkaPhiPisa.Props.PledgeVan[] _vans = new DonkaPhiPisa.Props.PledgeVan[0];
+        private float _nextVanLookup;
+
+        private void RefreshVans()
+        {
+            if (Time.time < _nextVanLookup) return;
+            _nextVanLookup = Time.time + 2f;
+            _vans = FindObjectsByType<DonkaPhiPisa.Props.PledgeVan>(FindObjectsSortMode.None);
+        }
 
         private void Awake()
         {
@@ -196,6 +265,46 @@ namespace DonkaPhiPisa.Monsters
             _startAt = Time.time + startDelay;
             SetState(State.Starting);
             _ready = true;
+            NoiseEvents.ServerHeard -= OnNoise;
+            NoiseEvents.ServerHeard += OnNoise;
+        }
+
+        public override void OnStopServer() => NoiseEvents.ServerHeard -= OnNoise;
+
+        /// <summary>
+        /// Server: a loud noise somewhere (a firework, a thrown can, a TP roll, the rope...). If it's close enough to
+        /// hear, it drops whoever it was after and goes to search around the noise. Fireworks from the van shop are
+        /// sold as "pulls monsters away": this is what makes that true.
+        /// </summary>
+        private void OnNoise(Vector3 position, float range, GameObject maker)
+        {
+            if (!_ready || this == null) return;
+            if (state == State.Starting || state == State.Angry || state == State.Attacking ||
+                state == State.Retreating || state == State.Cooldown) return;
+            if (Vector3.Distance(transform.position, position) > range * noiseLureMultiplier) return;
+            if (!NavMesh.SamplePosition(position, out NavMeshHit hit, 6f, NavMesh.AllAreas)) return;
+
+            _target = null;
+            _known.Clear();
+            StartRoaming();
+            _investigateUntil = Time.time + investigateTime;
+            _agent.speed = investigateSpeed;
+            _agent.SetDestination(hit.position);
+        }
+
+        /// <summary>
+        /// Server: moves it straight to a spot (out of everyone's sight, picked by RakeSpawner) and starts it wandering
+        /// there. Used when it has drifted far from every player.
+        /// </summary>
+        [Server]
+        public void ServerWarpTo(Vector3 position)
+        {
+            if (!_ready || !_agent.enabled) return;
+            _agent.Warp(position);
+            _target = null;
+            _known.Clear();
+            _investigateUntil = 0f;
+            StartRoaming();
         }
 
         // =====================================================================
@@ -244,6 +353,7 @@ namespace DonkaPhiPisa.Monsters
 
         private void Think()
         {
+            RefreshVans();
             UpdateSenses();
 
             switch (state)
@@ -254,8 +364,21 @@ namespace DonkaPhiPisa.Monsters
 
                 case State.Roaming:
                     if (_flashSpotter != null) { Retreat(_flashSpotter); break; }
-                    if (PickTarget() || (Time.time - _roamingSince >= huntAfter && HuntSomeone())) { StartStalking(); break; }
+                    // checking out a noise: only someone it actually sees or hears there pulls it off the search
+                    if (PickTarget() || (!Investigating && Time.time - _roamingSince >= huntAfter && HuntSomeone()))
+                    {
+                        _investigateUntil = 0f;
+                        StartStalking();
+                        break;
+                    }
                     if (Paused) break;
+                    if (Investigating)
+                    {
+                        // got to where the noise was: look around there until the search runs out
+                        if (Arrived()) StartPause(wanderPause, true);
+                        break;
+                    }
+                    _agent.speed = wanderSpeed;
                     if (Arrived() || _stateTime > 15f)
                     {
                         // sometimes stop and look around before heading off again
@@ -297,6 +420,7 @@ namespace DonkaPhiPisa.Monsters
                     break;
 
                 case State.Angry:
+                    if (_flashSpotter != null) { Retreat(_flashSpotter); break; } // held a light on it long enough: chase broken
                     TickChase();
                     break;
 
@@ -313,31 +437,27 @@ namespace DonkaPhiPisa.Monsters
 
         private void UpdateSenses()
         {
-            PlayerHazing looker = null, flasher = null;
-            float closestSpotter = float.MaxValue, closestFlasher = float.MaxValue;
+            PlayerHazing looker = null;
+            float closestSpotter = float.MaxValue;
 
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
             {
-                if (p == null || !p.IsAlive) continue;
+                if (!Targetable(p)) continue;
                 Vector3 pos = p.transform.position;
                 float d = Vector3.Distance(transform.position, pos);
 
                 bool sees = d <= sightRange
                             && NPCVision.FlatAngle(transform.forward, pos - transform.position) <= sightAngle
                             && CanSee(Eye, p.EyePosition);
-                bool hears = d <= NoiseRange(p.ServerSpeed);
+                bool hears = d <= NoiseRange(p.ServerSpeed) || d <= VoiceRange(p);
                 if (sees || hears) _known[p] = new Knowledge { position = pos, time = Time.time };
 
                 bool canBeSpotted = state != State.Starting && state != State.Angry && state != State.Attacking &&
                                     state != State.Cooldown && state != State.Retreating;
                 if (!canBeSpotted) continue;
 
-                if (d <= flashlightScareRange && d < closestFlasher && ShiningOnMe(p))
-                {
-                    closestFlasher = d;
-                    flasher = p;
-                }
-                else if (d <= chaseIfSeenWithin && d < closestSpotter && PlayerSeesMe(p))
+                // someone with a light on it isn't "staring at it in the dark"
+                if (d <= chaseIfSeenWithin && d < closestSpotter && LightFrom(p) <= 0f && PlayerSeesMe(p))
                 {
                     closestSpotter = d;
                     looker = p;
@@ -345,14 +465,11 @@ namespace DonkaPhiPisa.Monsters
             }
 
             // locked on: it always knows where its target is while stalking them
-            if (alwaysKnowsTarget && _target != null && _target.IsAlive &&
+            if (alwaysKnowsTarget && Targetable(_target) &&
                 (state == State.Stalking || state == State.Lurking || state == State.Retreating))
                 _known[_target] = new Knowledge { position = _target.transform.position, time = Time.time };
 
-            // only counts once someone has kept the light / their eyes on it for noticeTime
-            _flashedFor = flasher != null && flasher == _flasher ? _flashedFor + ThinkInterval : (flasher != null ? ThinkInterval : 0f);
-            _flasher = flasher;
-            _flashSpotter = _flasher != null && _flashedFor >= noticeTime ? _flasher : null;
+            UpdateLightMeter();
 
             _lookedAtFor = looker != null && looker == _looker ? _lookedAtFor + ThinkInterval : (looker != null ? ThinkInterval : 0f);
             _looker = looker;
@@ -367,11 +484,75 @@ namespace DonkaPhiPisa.Monsters
             return 0f;                                  // standing still = silent
         }
 
+        /// <summary>How far away it can hear this player on voice chat right now (0 = they're quiet). Like the frat brother.</summary>
+        private float VoiceRange(PlayerHazing p)
+        {
+            if (talkHearRange <= 0f) return 0f;
+            if (!_voices.TryGetValue(p, out DonkaPhiPisa.Voice.PlayerVoice voice))
+            {
+                voice = p.GetComponentInParent<DonkaPhiPisa.Voice.PlayerVoice>();
+                if (voice == null) voice = p.GetComponentInChildren<DonkaPhiPisa.Voice.PlayerVoice>();
+                _voices[p] = voice;
+            }
+            if (voice == null || !voice.ServerIsTalking) return 0f;
+            return Mathf.Lerp(talkHearRange, yellHearRange, voice.ServerLoudness);
+        }
+
+        private readonly Dictionary<PlayerHazing, DonkaPhiPisa.Voice.PlayerVoice> _voices =
+            new Dictionary<PlayerHazing, DonkaPhiPisa.Voice.PlayerVoice>();
+
         /// <summary>Is this player looking right at it with nothing in the way?</summary>
         private bool PlayerSeesMe(PlayerHazing p) => InView(p, playerViewAngle);
 
-        /// <summary>Is this player's flashlight on (with battery) and pointed at it, with nothing in the way?</summary>
-        private bool ShiningOnMe(PlayerHazing p)
+        // ---------------- the light meter ----------------
+
+        /// <summary>
+        /// Server, every think: fills the light meter from every flashlight on it (closer, more of its body in the beam
+        /// and more lights = faster), drains it slowly when nothing's on it, and once it's full sets _flashSpotter to
+        /// whoever lit it most, which makes it flinch and back off. Full takes lightToScare seconds of one close,
+        /// centred beam (lightToBreakChase while chasing), times its tolerance, which grows each time it's driven off.
+        /// </summary>
+        private void UpdateLightMeter()
+        {
+            _flashSpotter = null;
+
+            // it gets used to the light, then forgets it again
+            if (_lightTolerance > 1f && Time.time - _lastLightScare > lightToleranceReset) _lightTolerance = 1f;
+
+            bool lightWorks = state != State.Starting && state != State.Retreating && state != State.Cooldown;
+            float lit = 0f, best = 0f;
+            PlayerHazing brightest = null;
+            if (lightWorks)
+            {
+                foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
+                {
+                    if (p == null || !p.IsAlive) continue;
+                    float amount = LightFrom(p);
+                    lit += amount;
+                    if (amount > best) { best = amount; brightest = p; }
+                }
+            }
+
+            if (lit > 0f) _lightMeter += lit * ThinkInterval;
+            else _lightMeter = Mathf.Max(0f, _lightMeter - ThinkInterval * lightMeterDrain);
+            _flasher = brightest; // for the debug text
+
+            float needed = (state == State.Angry ? lightToBreakChase : lightToScare) * _lightTolerance;
+            if (brightest != null && _lightMeter >= needed)
+            {
+                _flashSpotter = brightest;
+                _lightMeter = 0f;
+                _lastLightScare = Time.time;
+                _lightTolerance = Mathf.Min(lightToleranceMax, _lightTolerance * (1f + lightToleranceGain));
+            }
+        }
+
+        /// <summary>
+        /// How strongly this player's flashlight is on it right now (0 = not at all, 1 = a centred beam from close by).
+        /// Uses where the beam really points (up/down too) and its real cone, checks its head, chest and legs separately
+        /// (the more of it is lit, the more it counts) and fades with distance. Walls, hills and tree trunks block it.
+        /// </summary>
+        private float LightFrom(PlayerHazing p)
         {
             if (!_flashlights.TryGetValue(p, out PlayerFlashlight light) || light == null)
             {
@@ -379,8 +560,25 @@ namespace DonkaPhiPisa.Monsters
                 if (light == null) light = p.GetComponentInChildren<PlayerFlashlight>();
                 _flashlights[p] = light;
             }
-            if (light == null || !light.isOn || light.charge <= 0f) return false;
-            return InView(p, flashlightBeamAngle); // the beam points where they look
+            if (light == null || !light.isOn || light.IsDead || light.charge <= 0f) return 0f;
+
+            Vector3 eye = light.Eyes != null ? light.Eyes.position : p.EyePosition;
+            float distance = Vector3.Distance(eye, Chest);
+            if (distance > Mathf.Min(flashlightScareRange, light.range)) return 0f;
+
+            Vector3 aim = light.Aim * Vector3.forward;
+            float halfCone = Mathf.Max(flashlightBeamAngle, light.spotAngle * 0.5f);
+            Vector3 legs = transform.position + Vector3.up * (chestHeight * 0.4f);
+            int litParts = 0;
+            if (Vector3.Angle(aim, Head - eye) <= halfCone && CanSee(eye, Head)) litParts++;
+            if (Vector3.Angle(aim, Chest - eye) <= halfCone && CanSee(eye, Chest)) litParts++;
+            if (Vector3.Angle(aim, legs - eye) <= halfCone && CanSee(eye, legs)) litParts++;
+            if (litParts == 0) return 0f;
+
+            float coverage = litParts / 3f;
+            float closeness = Mathf.Lerp(1f, 0.35f, distance / flashlightScareRange); // far beams are weak
+            float battery = light.charge < 0.15f ? 0.5f : 1f;                        // a dying, flickering battery
+            return coverage * closeness * battery;
         }
 
         private bool InView(PlayerHazing p, float angle)
@@ -397,7 +595,7 @@ namespace DonkaPhiPisa.Monsters
         private bool KnowsWhere(PlayerHazing p, out Vector3 position)
         {
             position = default;
-            if (p == null || !p.IsAlive || !_known.TryGetValue(p, out Knowledge k)) return false;
+            if (!Targetable(p) || !_known.TryGetValue(p, out Knowledge k)) return false;
             if (Time.time - k.time > memoryTime) return false;
             position = k.position;
             return true;
@@ -425,7 +623,7 @@ namespace DonkaPhiPisa.Monsters
             float bestD = Mathf.Min(huntRange, stalkRange); // don't go after someone it'd give up on straight away
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
             {
-                if (p == null || !p.IsAlive) continue;
+                if (!Targetable(p)) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
                 if (d <= bestD) { bestD = d; best = p; }
             }
@@ -451,7 +649,7 @@ namespace DonkaPhiPisa.Monsters
             float best = Mathf.Min(stalkRange, targetDistance - switchTargetMargin);
             foreach (PlayerHazing p in PlayerHazing.ServerPlayers)
             {
-                if (p == null || !p.IsAlive || p == _target) continue;
+                if (!Targetable(p) || p == _target) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
                 if (d < best) { best = d; closest = p; }
             }
@@ -520,10 +718,15 @@ namespace DonkaPhiPisa.Monsters
         private void Retreat(PlayerHazing scarer)
         {
             _retreatFrom = scarer;
+            _investigateUntil = 0f;
             SetState(State.Retreating);
             ClearPause();
             _agent.speed = retreatSpeed;
-            RunFrom(scarer.transform.position);
+            _agent.stoppingDistance = 0.3f; // a chase sets it to 0
+            lightScareCount++;              // every game: it flinches and screeches (RakeAnimation)
+            // stands there screeching in the light for a moment, so you can see it worked, then runs (TickRetreat)
+            if (lightFlinchTime > 0f) StartPause(new Vector2(lightFlinchTime, lightFlinchTime), false);
+            else RunFrom(scarer.transform.position);
         }
 
         /// <summary>Picks somewhere retreatToDistance..+10 m from that point, hidden if possible, away from it otherwise.</summary>
@@ -548,13 +751,14 @@ namespace DonkaPhiPisa.Monsters
 
         private void TickRetreat()
         {
+            if (Paused) return; // still flinching in the light
             Vector3 from = _retreatFrom != null ? _retreatFrom.transform.position : transform.position;
             bool farEnough = Vector3.Distance(transform.position, from) >= retreatToDistance;
 
             if (farEnough || _stateTime > 20f)
             {
                 // its target ran off far enough: forget them and wander. Otherwise back to stalking.
-                if (_target == null || !_target.IsAlive ||
+                if (!Targetable(_target) ||
                     Vector3.Distance(transform.position, _target.transform.position) >= giveUpDistance)
                 {
                     Forget(_target);
@@ -571,25 +775,28 @@ namespace DonkaPhiPisa.Monsters
         private void StartChase(PlayerHazing player)
         {
             _target = player;
+            _known[player] = new Knowledge { position = player.transform.position, time = Time.time }; // to face them
+            _investigateUntil = 0f;
             SetState(State.Angry);
             ClearPause();
             _agent.speed = chaseBurstSpeed;
             _agent.stoppingDistance = 0f;
-            _agent.SetDestination(player.transform.position);
+            if (chaseWindup > 0f) StartPause(new Vector2(chaseWindup, chaseWindup), false); // screech first, facing them
+            else _agent.SetDestination(player.transform.position);
         }
 
         private void TickChase()
         {
-            if (_target == null || !_target.IsAlive) { StartCooldown(); return; }
-            if (Paused) return; // recovering after a hit
+            if (!Targetable(_target)) { StartCooldown(); return; } // dead, being hazed, or safe in the van
+            if (Paused) return; // screeching before the lunge, or recovering after a hit
 
             Vector3 pos = _target.transform.position;
             _known[_target] = new Knowledge { position = pos, time = Time.time }; // it's locked on, it always knows
             float d = Vector3.Distance(transform.position, pos);
 
             if (d <= catchDistance) { Hit(_target); return; }
-            if (_stateTime >= giveUpChaseAfter || d > loseChaseDistance) { StartCooldown(); return; }
-            _agent.speed = _stateTime < chaseBurstTime ? chaseBurstSpeed : chaseCruiseSpeed; // lunge, then slow down
+            if (_stateTime >= giveUpChaseAfter + chaseWindup || d > loseChaseDistance) { StartCooldown(); return; }
+            _agent.speed = _stateTime < chaseWindup + chaseBurstTime ? chaseBurstSpeed : chaseCruiseSpeed; // lunge, then slow down
             _agent.SetDestination(pos);
         }
 
@@ -607,6 +814,7 @@ namespace DonkaPhiPisa.Monsters
             }
 
             health.TakeDamage(damagePerHit);
+            hitCount++; // every game plays the attack (RakeAnimation)
             if (health.isDead) { StartCooldown(); return; } // that was the last hit
 
             StartPause(new Vector2(hitRecovery, hitRecovery), false); // stays Angry, faces them while it recovers
@@ -693,8 +901,10 @@ namespace DonkaPhiPisa.Monsters
         /// <summary>Stand still for a random time in range. scan = look around; otherwise watch its target.</summary>
         private void StartPause(Vector2 range, bool scan)
         {
-            _pauseUntil = Time.time + Random.Range(range.x, range.y);
+            float seconds = Random.Range(range.x, range.y);
+            _pauseUntil = Time.time + seconds;
             _scanning = scan;
+            searchingUntil = scan ? NetworkTime.time + seconds : 0;
             _scanYaw = transform.eulerAngles.y + Random.Range(-120f, 120f);
             _agent.ResetPath();
             _agent.updateRotation = false;
@@ -704,6 +914,7 @@ namespace DonkaPhiPisa.Monsters
         {
             _pauseUntil = 0f;
             _justPaused = false;
+            if (searchingUntil != 0) searchingUntil = 0;
         }
 
         /// <summary>Looking around: turns slowly to a random direction, then another.</summary>
@@ -731,7 +942,8 @@ namespace DonkaPhiPisa.Monsters
             string target = KnowsWhere(_target, out Vector3 p)
                 ? $"{_target.name} {Vector3.Distance(transform.position, p):0.0}m" : "none";
             string seen = _looker != null ? $"{_looker.name} ({_lookedAtFor:0.0}s)" : "-";
-            string lit = _flasher != null ? $"{_flasher.name} ({_flashedFor:0.0}s)" : "-";
+            float needed = (state == State.Angry ? lightToBreakChase : lightToScare) * _lightTolerance;
+            string lit = $"{_lightMeter:0.0}/{needed:0.0}s" + (_flasher != null ? $" ({_flasher.name})" : "");
             string st = Paused ? $"{state}, paused" : state.ToString();
             return $"{st} ({_stateTime:0}s)\ntarget: {target}\nstared at by: {seen}\nflashlight on it: {lit}";
         }
@@ -792,6 +1004,7 @@ namespace DonkaPhiPisa.Monsters
         {
             if (_debugMaterial != null) Destroy(_debugMaterial);
             DebugOptions.RemoveInfo(this);
+            NoiseEvents.ServerHeard -= OnNoise;
         }
 
         // ---------------- debug menu readouts (` key) ----------------

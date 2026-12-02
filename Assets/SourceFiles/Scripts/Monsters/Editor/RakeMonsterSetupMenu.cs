@@ -1,0 +1,260 @@
+using System.Collections.Generic;
+using Mirror;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace DonkaPhiPisa.Monsters.EditorTools
+{
+    /// <summary>
+    /// Tools > Donka Phi Pisa > Monsters.
+    ///   Build Rake Monster              makes Resources/Monsters/Rake.prefab: the network body (NetworkIdentity,
+    ///                                   NetworkTransform, NavMeshAgent, collider) with Anita's Wendigo AI and
+    ///                                   RakeAnimation, wearing Arman's Rake.prefab as its "Model" child; and
+    ///                                   RakeMonster.controller (Locomotion blend tree, Search, Screech, Attack1/2, GetUp).
+    ///                                   Also caps the Rake's textures at 2048 (the big normal map). Safe to run again:
+    ///                                   the AI's settings on an existing prefab are kept, the model and controller are remade.
+    ///   Play Mode: Spawn Rake Near Me   brings it out 20-30 m from you straight away (as host).
+    /// The forest maps spawn it on their own (RakeSpawner), once the van has driven off.
+    /// </summary>
+    public static class RakeMonsterSetupMenu
+    {
+        private const string Menu = "Tools/Donka Phi Pisa/Monsters/";
+        private const string RakeFolder = "Assets/SourceFiles/Characters/Monsters/Rake";
+        private const string ModelPrefabPath = RakeFolder + "/Rake.prefab";
+        private const string FbxPath = RakeFolder + "/rake remake fingers.fbx";
+        private const string ControllerPath = RakeFolder + "/RakeMonster.controller";
+        private const string ResourcesFolder = "Assets/SourceFiles/Resources/Monsters";
+        private const string PrefabPath = ResourcesFolder + "/Rake.prefab";
+
+        // how long the one-shot animations take in game (s); the clips are sped up / slowed down to fit
+        private const float ScreechSeconds = 1.0f;  // = the AI's chaseWindup (it stands still while screeching)
+        private const float AttackSeconds = 1.0f;   // = the AI's hitRecovery (it stands still after a hit)
+        private const float MaxGetUpSeconds = 3.5f;
+
+        [MenuItem(Menu + "Build Rake Monster", priority = 1)]
+        public static void Build()
+        {
+            if (Application.isPlaying) { Debug.LogWarning("[Rake] Leave Play mode first."); return; }
+
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPrefabPath);
+            if (model == null) { Debug.LogError($"[Rake] Couldn't find {ModelPrefabPath}."); return; }
+
+            CapTextures();
+            Dictionary<string, AnimationClip> clips = LoadClips();
+            AnimatorController controller = BuildController(clips, out float getUpSeconds);
+            BuildPrefab(model, controller, getUpSeconds);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Rake] Built {PrefabPath} and {ControllerPath}. Open a forest map, Host, and it comes out once " +
+                      "the van has driven off (or use Tools > Donka Phi Pisa > Monsters > Play Mode: Spawn Rake Near Me).");
+        }
+
+        [MenuItem(Menu + "Play Mode: Spawn Rake Near Me", priority = 20)]
+        public static void SpawnNearMe()
+        {
+            if (!Application.isPlaying || !NetworkServer.active)
+            {
+                Debug.LogWarning("[Rake] Enter Play mode and host a game first.");
+                return;
+            }
+            RakeSpawner.ServerSpawnNow();
+        }
+
+        // ---------------- textures ----------------
+
+        private static void CapTextures()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { RakeFolder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.maxTextureSize > 2048)
+                {
+                    importer.maxTextureSize = 2048;
+                    importer.SaveAndReimport();
+                    Debug.Log($"[Rake] {path}: max size set to 2048 (saves video memory).");
+                }
+            }
+        }
+
+        // ---------------- animations ----------------
+
+        private static Dictionary<string, AnimationClip> LoadClips()
+        {
+            var clips = new Dictionary<string, AnimationClip>();
+            foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(FbxPath))
+                if (o is AnimationClip c && !c.name.StartsWith("__preview__")) clips[c.name] = c;
+            if (clips.Count == 0) Debug.LogWarning($"[Rake] No animation clips found in {FbxPath}.");
+            return clips;
+        }
+
+        private static AnimationClip Clip(Dictionary<string, AnimationClip> clips, string name)
+        {
+            if (clips.TryGetValue(name, out AnimationClip c)) return c;
+            Debug.LogWarning($"[Rake] Clip {name} is missing from the FBX; that animation is skipped.");
+            return null;
+        }
+
+        private static AnimatorController BuildController(Dictionary<string, AnimationClip> clips, out float getUpSeconds)
+        {
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null) AssetDatabase.DeleteAsset(ControllerPath);
+            AnimatorController ctrl = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+
+            ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.SpeedParam, type = AnimatorControllerParameterType.Float });
+            ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.LocoSpeedParam, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+            ctrl.AddParameter(new AnimatorControllerParameter { name = RakeAnimation.SearchingParam, type = AnimatorControllerParameterType.Bool });
+
+            AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
+
+            // walking / running: Idle -> Walk -> Run by speed (m/s); thresholds match RakeAnimation's clip speeds
+            AnimatorState loco = ctrl.CreateBlendTreeInController(RakeAnimation.LocomotionState, out BlendTree tree, 0);
+            tree.blendType = BlendTreeType.Simple1D;
+            tree.blendParameter = RakeAnimation.SpeedParam;
+            tree.useAutomaticThresholds = false;
+            AnimationClip idle = Clip(clips, "Rake_Idle"), walk = Clip(clips, "Rake_Walk"), run = Clip(clips, "Rake_Run");
+            if (idle != null) tree.AddChild(idle, 0f);
+            if (walk != null) tree.AddChild(walk, 2f);
+            if (run != null) tree.AddChild(run, 6f);
+            loco.speedParameterActive = true;
+            loco.speedParameter = RakeAnimation.LocoSpeedParam;
+            sm.defaultState = loco;
+
+            // stopped to look around
+            AnimationClip searchClip = Clip(clips, "Rake_Search");
+            if (searchClip != null)
+            {
+                AnimatorState search = sm.AddState("Search");
+                search.motion = searchClip;
+                AnimatorStateTransition toSearch = loco.AddTransition(search);
+                toSearch.hasExitTime = false;
+                toSearch.duration = 0.25f;
+                toSearch.AddCondition(AnimatorConditionMode.If, 0f, RakeAnimation.SearchingParam);
+                AnimatorStateTransition back = search.AddTransition(loco);
+                back.hasExitTime = false;
+                back.duration = 0.25f;
+                back.AddCondition(AnimatorConditionMode.IfNot, 0f, RakeAnimation.SearchingParam);
+            }
+
+            // one-shots, played from code (RakeAnimation), each going back to walking/running when done
+            OneShot(sm, loco, RakeAnimation.ScreechState, Clip(clips, "Rake_Screech"), ScreechSeconds);
+            OneShot(sm, loco, RakeAnimation.Attack1State, Clip(clips, "Rake_Attack1"), AttackSeconds);
+            OneShot(sm, loco, RakeAnimation.Attack2State, Clip(clips, "Rake_Attack2"), AttackSeconds);
+            AnimationClip getUp = Clip(clips, "Rake_GetUp1");
+            getUpSeconds = getUp != null ? Mathf.Min(getUp.length, MaxGetUpSeconds) : 0f;
+            OneShot(sm, loco, RakeAnimation.GetUpState, getUp, getUpSeconds);
+
+            EditorUtility.SetDirty(ctrl);
+            return ctrl;
+        }
+
+        private static void OneShot(AnimatorStateMachine sm, AnimatorState back, string name, AnimationClip clip, float seconds)
+        {
+            if (clip == null) return;
+            AnimatorState s = sm.AddState(name);
+            s.motion = clip;
+            s.speed = seconds > 0.05f ? Mathf.Max(0.1f, clip.length / seconds) : 1f;
+            AnimatorStateTransition t = s.AddTransition(back);
+            t.hasExitTime = true;
+            t.exitTime = 0.85f;
+            t.duration = 0.15f;
+        }
+
+        // ---------------- the prefab ----------------
+
+        private static void BuildPrefab(GameObject modelPrefab, AnimatorController controller, float getUpSeconds)
+        {
+            EnsureFolder(ResourcesFolder);
+            bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) != null;
+            GameObject root = exists ? PrefabUtility.LoadPrefabContents(PrefabPath) : new GameObject("Rake");
+            try
+            {
+                // the model, remade every time (so changes to Rake.prefab come through)
+                Transform old = root.transform.Find("Model");
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(modelPrefab, root.transform);
+                model.name = "Model";
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                Animator animator = model.GetComponentInChildren<Animator>();
+                if (animator == null) animator = model.AddComponent<Animator>();
+                animator.runtimeAnimatorController = controller;
+                animator.applyRootMotion = false;
+                foreach (Collider c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+                float height = MeasureHeight(root, model);
+
+                // networking: the host runs it, everyone sees it move
+                if (!root.TryGetComponent(out NetworkIdentity _)) root.AddComponent<NetworkIdentity>();
+                if (!root.TryGetComponent(out NetworkTransformReliable nt)) nt = root.AddComponent<NetworkTransformReliable>();
+                nt.target = root.transform;
+                nt.syncDirection = SyncDirection.ServerToClient;
+                nt.syncScale = false;
+
+                // walking (the AI sets speeds itself)
+                if (!root.TryGetComponent(out NavMeshAgent agent)) agent = root.AddComponent<NavMeshAgent>();
+                agent.radius = 0.4f;
+                agent.height = Mathf.Clamp(height, 1f, 4f);
+                agent.baseOffset = 0f;
+
+                // something solid for players to bump into
+                if (!root.TryGetComponent(out CapsuleCollider body)) body = root.AddComponent<CapsuleCollider>();
+                body.height = Mathf.Clamp(height, 1f, 4f);
+                body.radius = 0.35f;
+                body.center = new Vector3(0f, body.height * 0.5f, 0f);
+
+                // the brain: Anita's Wendigo. First build only sets the Rake's settings; later builds keep your tuning.
+                bool newBrain = !root.TryGetComponent(out Wendigo brain);
+                if (newBrain) brain = root.AddComponent<Wendigo>();
+                brain.eyeHeight = Mathf.Clamp(height * 0.92f, 0.8f, 3.5f);
+                brain.chestHeight = Mathf.Clamp(height * 0.6f, 0.5f, 2.5f);
+                if (newBrain)
+                {
+                    brain.showDebug = false;     // no floating state text
+                    brain.colorByState = false;  // keep the real materials (no solid debug colours)
+                    brain.showCompass = false;   // no compass on everyone's screen
+                    brain.chaseWindup = ScreechSeconds;
+                    brain.hitRecovery = AttackSeconds;
+                    brain.startDelay = getUpSeconds + 0.5f; // rises out of the ground first
+                }
+
+                if (!root.TryGetComponent(out RakeAnimation anim)) anim = root.AddComponent<RakeAnimation>();
+                anim.animator = animator;
+
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+                Debug.Log($"[Rake] Model height measured at {height:0.00} m (eyes {brain.eyeHeight:0.00} m).");
+            }
+            finally
+            {
+                if (exists) PrefabUtility.UnloadPrefabContents(root);
+                else Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>How tall the model stands above the root (from its visible meshes). 2.2 m if it can't tell.</summary>
+        private static float MeasureHeight(GameObject root, GameObject model)
+        {
+            bool any = false;
+            var b = new Bounds();
+            foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (!any) return 2.2f;
+            float top = b.max.y - root.transform.position.y;
+            float bottom = b.min.y - root.transform.position.y;
+            if (Mathf.Abs(bottom) > 0.3f)
+                Debug.LogWarning($"[Rake] The model's feet are {bottom:0.00} m from its root, so it may float or sink. " +
+                                 "Move the Model child up/down in Resources/Monsters/Rake.prefab.");
+            return top < 0.5f || top > 6f ? 2.2f : top;
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+    }
+}
