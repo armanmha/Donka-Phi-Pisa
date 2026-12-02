@@ -313,10 +313,31 @@ namespace DonkaPhiPisa.Health
         }
 
         /// <summary>Brings a dead player back at a position (a RevivePoint) and moves them there on every screen.</summary>
+        /// <summary>
+        /// True for a player who dropped out and came back on the same map (RejoinMemory, issue #269): dead and
+        /// spectating until the next map. Their screen says so instead of "you died".
+        /// </summary>
+        [SyncVar] public bool rejoinedSpectator;
+
+        /// <summary>
+        /// Server: makes a player who just rejoined a spectator. Dead, but not a death: no paddle is dropped (so they
+        /// can't be revived until the next map, or by the Founder's Paddle), it isn't in the run report, and it can't
+        /// end the run.
+        /// </summary>
+        [Server]
+        public void ServerMakeRejoinSpectator()
+        {
+            if (isDead) return;
+            rejoinedSpectator = true;
+            health = 0;
+            isDead = true;
+        }
+
         [Server]
         public void ServerRevive(Vector3 position, Quaternion rotation, float healthFraction)
         {
             if (!isDead) return;
+            rejoinedSpectator = false;
             health = Mathf.Clamp(Mathf.RoundToInt(maxHealth * healthFraction), 1, maxHealth);
             isDead = false;
             ServerRevived?.Invoke(this);

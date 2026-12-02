@@ -168,6 +168,13 @@ namespace DonkaPhiPisa.Voice
         private const float AgcTargetRms = 0.2f;
         private int _packetsSent, _packetsReceived;
 
+        // ---- speaker icon (issue #262) ----
+        private float _heardAt = -10f;   // when we last got a packet of this player's voice
+        private float _heardLevel;       // how loud it was (0-1), smoothed
+        private float _iconAlpha;
+        private DonkaPhiPisa.Health.PlayerHealth _health;
+        private static Texture2D _speakerIcon;
+
         // ---- toast ----
         private string _toast;
         private float _toastUntil;
@@ -629,6 +636,14 @@ namespace DonkaPhiPisa.Voice
             if (samples <= 0) return;
             float gain = voiceVolume * DonkaPhiPisa.UI.GameSettings.VoiceVolume / 32768f; // the listener's Voice Chat Volume setting too
             if (VoiceMutes.IsMuted(netIdentity)) gain = 0f; // muted from the Tab player list
+            else
+            {
+                // for the speaker icon over their head: they're talking, and this loud
+                int peak = 0;
+                for (int i = 0; i < samples; i += 8) { int a = Math.Abs((int)_pcmIn[i]); if (a > peak) peak = a; }
+                _heardAt = Time.time;
+                _heardLevel = Mathf.Max(_heardLevel * 0.8f, Mathf.Clamp01(peak / 12000f));
+            }
             for (int i = 0; i < samples; i++) _floatIn[i] = _pcmIn[i] * gain;
             _buffer.Write(_floatIn, samples);
         }
@@ -863,6 +878,7 @@ namespace DonkaPhiPisa.Voice
         {
             if (DonkaPhiPisa.UI.PauseMenu.IsOpen) return; // the pause menu hides the HUD
             if (ShowDebugOverlay) DrawDebugLine();
+            DrawSpeakerIcon();
             if (!isLocalPlayer) return;
             if (_micFailed && Microphone.devices.Length == 0 && Time.time < 8f) Toast("No microphone: others can't hear you");
             if (string.IsNullOrEmpty(_toast) || Time.time > _toastUntil) return;
@@ -870,6 +886,105 @@ namespace DonkaPhiPisa.Voice
             _toastStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = 14, wordWrap = true };
             _toastStyle.normal.textColor = Color.white;
             GUI.Label(new Rect(20f, 40f, Screen.width - 40f, 44f), _toast, _toastStyle);
+        }
+
+        // ---------------- speaker icon (issue #262) ----------------
+
+        /// <summary>
+        /// A speaker over the head of anyone you can hear talking (it pulses with how loud they are and fades when they
+        /// stop), smaller the further off they are. For you: a small one beside your hotbar while your mic is sending,
+        /// so you know you're being heard. Not over dead players or people you've muted.
+        /// </summary>
+        private void DrawSpeakerIcon()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (_health == null) _health = GetComponent<DonkaPhiPisa.Health.PlayerHealth>();
+            bool dead = _health != null && _health.isDead;
+
+            bool talking = isLocalPlayer ? IsTransmitting : Time.time - _heardAt < 0.3f;
+            _iconAlpha = Mathf.MoveTowards(_iconAlpha, talking && !dead ? 1f : 0f, Time.unscaledDeltaTime / (talking ? 0.08f : 0.35f));
+            if (!isLocalPlayer) _heardLevel = Mathf.MoveTowards(_heardLevel, 0f, Time.unscaledDeltaTime * 2f);
+            if (_iconAlpha <= 0.01f) return;
+
+            float s = HudTheme.Scale;
+            float level = isLocalPlayer ? Mathf.Clamp01(Loudness01(_lastLevel)) : _heardLevel;
+            Rect r;
+            if (isLocalPlayer)
+            {
+                // to the left of the hotbar
+                var hud = GetComponent<DonkaPhiPisa.Inventory.InventoryHUD>();
+                if (hud != null && hud.Hidden) return; // dead: the hotbar's gone
+                Rect bar = hud != null ? hud.HotbarRect : new Rect(Screen.width / 2f - 160f * s, Screen.height - 92f * s, 320f * s, 72f * s);
+                float size = 34f * s;
+                r = new Rect(bar.x - size - 14f * s, bar.center.y - size / 2f, size, size);
+            }
+            else
+            {
+                Camera cam = Camera.main;
+                if (cam == null) return;
+                Vector3 head = transform.position + Vector3.up * 2.15f;
+                Vector3 p = cam.WorldToScreenPoint(head);
+                if (p.z <= 0.1f) return; // behind you
+                float distance = Vector3.Distance(cam.transform.position, head);
+                if (distance > hearingRange + 5f && !WalkieTalkie.Linked(Local, this)) return;
+                float size = Mathf.Lerp(40f, 20f, Mathf.InverseLerp(2f, hearingRange, distance)) * s;
+                r = new Rect(p.x - size / 2f, Screen.height - p.y - size / 2f, size, size);
+            }
+
+            // a little bigger and brighter the louder they are
+            float grow = 1f + 0.18f * level;
+            r = new Rect(r.center.x - r.width * grow / 2f, r.center.y - r.height * grow / 2f, r.width * grow, r.height * grow);
+            Texture2D icon = SpeakerIcon();
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.55f * _iconAlpha); // drop shadow, readable on bright and dark
+            GUI.DrawTexture(new Rect(r.x + 2f * s, r.y + 2f * s, r.width, r.height), icon);
+            Color tint = Color.Lerp(new Color(0.85f, 0.95f, 0.85f), HudTheme.Green, 0.4f + 0.6f * level);
+            tint.a = _iconAlpha;
+            GUI.color = tint;
+            GUI.DrawTexture(r, icon);
+            GUI.color = old;
+        }
+
+        /// <summary>A white speaker with two sound waves, drawn once (smoothed edges), tinted when drawn.</summary>
+        private static Texture2D SpeakerIcon()
+        {
+            if (_speakerIcon != null) return _speakerIcon;
+            const int size = 64, sub = 4;
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int hits = 0;
+                for (int sy = 0; sy < sub; sy++)
+                for (int sx = 0; sx < sub; sx++)
+                {
+                    float fx = x + (sx + 0.5f) / sub, fy = size - (y + (sy + 0.5f) / sub); // y down, like the screen
+                    if (InSpeaker(fx, fy)) hits++;
+                }
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(255 * hits / (sub * sub)));
+            }
+            _speakerIcon = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave,
+            };
+            _speakerIcon.SetPixels32(px);
+            _speakerIcon.Apply();
+            return _speakerIcon;
+        }
+
+        /// <summary>Is this point (64x64, y down) part of the speaker shape: the box, the cone, or one of the two waves?</summary>
+        private static bool InSpeaker(float x, float y)
+        {
+            const float cy = 32f;
+            if (x >= 6f && x <= 18f && y >= 24f && y <= 40f) return true;                   // the box
+            if (x >= 18f && x <= 32f)                                                         // the cone, opening right
+            {
+                float half = Mathf.Lerp(8f, 20f, (x - 18f) / 14f);
+                if (Mathf.Abs(y - cy) <= half) return true;
+            }
+            float dx = x - 32f, dy = y - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
+            if (dx <= 0f || Mathf.Abs(Mathf.Atan2(dy, dx)) > 0.85f) return false;           // waves only to the right
+            return d >= 9f && d <= 14f || d >= 19f && d <= 24f;
         }
 
         // ---------------- debug overlay (F8) ----------------

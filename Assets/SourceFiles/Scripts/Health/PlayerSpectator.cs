@@ -120,7 +120,7 @@ namespace DonkaPhiPisa.Health
             }
 
             if (_deadSince < 0f) _deadSince = Time.time;
-            if (Time.time - _deadSince < startDelay) return;
+            if (Time.time - _deadSince < startDelay && !_health.rejoinedSpectator) return; // a rejoin goes straight to watching
 
             // keep watching someone who's alive; if nobody is, fall back to the death screen
             if (_target == null || _target.isDead)
@@ -288,7 +288,10 @@ namespace DonkaPhiPisa.Health
             float s = HudTheme.Scale;
 
             // top: who you're watching
-            HudTheme.Text(new Rect(0, 26f * s, Screen.width, 34f * s), "YOU ARE DEAD", HudTheme.Heading(28f), HudTheme.Red);
+            if (_health.rejoinedSpectator)
+                HudTheme.Text(new Rect(0, 26f * s, Screen.width, 34f * s), "YOU REJOINED  -  SPECTATING UNTIL THE NEXT MAP", HudTheme.Heading(28f), HudTheme.Yellow);
+            else
+                HudTheme.Text(new Rect(0, 26f * s, Screen.width, 34f * s), "YOU ARE DEAD", HudTheme.Heading(28f), HudTheme.Red);
             RevivePaddle paddle = MyPaddle();
             HudTheme.Text(new Rect(0, 62f * s, Screen.width, 50f * s), $"SPECTATING  {NameOf(_target).ToUpperInvariant()}",
                 HudTheme.Heading(44f), HudTheme.White);
