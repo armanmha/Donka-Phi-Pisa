@@ -1,4 +1,5 @@
 using DonkaPhiPisa.Networking;
+using DonkaPhiPisa.Levels;
 using DonkaPhiPisa.UI;
 using DonkaPhiPisa.Voice;
 using Mirror;
@@ -74,6 +75,40 @@ namespace DonkaPhiPisa.TitleScreen
         }
 
         // ---------------- joining ----------------
+
+        //game mode
+        //which host button opened the game mode screen
+        private bool _hostOnline;
+        
+        //host online was pressed
+        public void ChooseOnline() => _hostOnline = true;
+
+        //host on wifi was pressed
+        public void ChooseWifi() => _hostOnline = false;
+
+        public void PlayTutorial() => StartGame(GameMode.Mode.Tutorial);
+        public void PlayForest() => StartGame(GameMode.Mode.Forest);
+        public void PlayDemo() => StartGame(GameMode.Mode.Demo);
+
+        private void StartGame(GameMode.Mode mode)
+        {
+            if (Busy)
+            {
+                return;
+            }
+
+            GameMode.Current = mode;
+            Manager.onlineScene = GameMode.FirstScene(mode);
+            if (_hostOnline)
+            {
+                HostOnline();
+            }
+            else
+            {
+                HostWifi();
+            }
+        }
+
 
         public void JoinByIP()
         {
