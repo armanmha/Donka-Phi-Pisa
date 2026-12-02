@@ -119,7 +119,7 @@ namespace DonkaPhiPisa.Monsters
         [Tooltip("After this long (s) without being driven off by light, it's back to its normal tolerance.")]
         public float lightToleranceReset = 60f;
         [Tooltip("When the light gets to it, it stands and screeches this long (s) before running off.")]
-        public float lightFlinchTime = 0.9f;
+        public float lightFlinchTime = 0.3f;
         [Tooltip("When scared off, it keeps running until it's at least this far from whoever scared it (m).")]
         public float retreatToDistance = 35f;
         [Tooltip("After running away: if its target is this far away (m), it gives up on them and wanders instead.")]

@@ -46,7 +46,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
 
         /// <summary>
         /// TESTING: the on-screen waypoints (name + distance, through walls) over the paddle pieces, the altar, junk and
-        /// the other objective things. Off by default: tick "Waypoints (test markers)" under Objectives in the debug
+        /// the other objective things. Off by default: tick "Highlight interactables" under World in the debug
         /// menu (` key), or Tools > Donka Phi Pisa > Objectives > Broken Paddle Pieces > Show Test Markers.
         /// Editor and development builds only.
         /// </summary>
@@ -56,7 +56,7 @@ namespace DonkaPhiPisa.Objectives.OldPaddle
             set => DonkaPhiPisa.UI.DebugOptions.Set(MarkersKey, MarkersLabel, value, MarkersGroup);
         }
 
-        private const string MarkersKey = "objectives.waypoints", MarkersLabel = "Waypoints (test markers)", MarkersGroup = "Objectives";
+        private const string MarkersKey = "objectives.waypoints", MarkersLabel = "Highlight interactables", MarkersGroup = "World";
 
         /// <summary>Puts the checkbox in the debug menu from the start, even before any marker exists.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

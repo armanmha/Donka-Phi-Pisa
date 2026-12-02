@@ -16,7 +16,8 @@ namespace DonkaPhiPisa.UI
     ///   Checkbox:  if (DebugOptions.Get("wendigo.compass", "Compass", group: "Wendigo")) { ...draw it... }
     ///   Readout:   DebugOptions.AddInfo(this, "Wendigo", () => $"State: {state}");   (RemoveInfo(this) in OnDestroy)
     /// The first Get() adds the checkbox. Get() returns false when "Show debug info" is off (unless ignoreMaster),
-    /// when the box is unticked, or in a real (non-development) build. Checkboxes are remembered between runs.
+    /// when the box is unticked, or in a real (non-development) build. Nothing is saved: every run starts with
+    /// "Show debug info" off and every box at its default (off), so a playtest looks like the real game.
     /// </summary>
     public static class DebugOptions
     {
@@ -57,8 +58,8 @@ namespace DonkaPhiPisa.UI
         /// <summary>The master switch: off hides every debug display at once.</summary>
         public static bool ShowAll
         {
-            get => _showAll ??= PlayerPrefs.GetInt(Prefix + "showAll", 1) == 1;
-            set { _showAll = value; PlayerPrefs.SetInt(Prefix + "showAll", value ? 1 : 0); }
+            get => _showAll ??= false;
+            set => _showAll = value;
         }
 
         public static IReadOnlyList<Option> AllOptions => Options;
@@ -71,7 +72,7 @@ namespace DonkaPhiPisa.UI
             if (!Allowed) return false;
             if (!ByKey.TryGetValue(key, out Option o))
             {
-                o = new Option { key = key, label = label, group = group, on = PlayerPrefs.GetInt(Prefix + key, defaultOn ? 1 : 0) == 1 };
+                o = new Option { key = key, label = label, group = group, on = defaultOn };
                 ByKey[key] = o;
                 Options.Add(o);
             }
@@ -81,7 +82,7 @@ namespace DonkaPhiPisa.UI
         public static void Set(Option o, bool on)
         {
             o.on = on;
-            PlayerPrefs.SetInt(Prefix + o.key, on ? 1 : 0);
+            if (on) ShowAll = true; // ticking a box means you want to see it: turn the master switch on with it
         }
 
         /// <summary>
@@ -116,7 +117,13 @@ namespace DonkaPhiPisa.UI
         public static void RemoveInfo(object owner) => Infos.RemoveAll(i => i.owner == owner);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOnPlay() => Infos.Clear(); // play mode without domain reload keeps statics
+        private static void ResetOnPlay()
+        {
+            // play mode without domain reload keeps statics: start clean
+            Infos.Clear();
+            _showAll = false;
+            foreach (Option o in Options) o.on = false;
+        }
     }
 
     /// <summary>
@@ -245,15 +252,70 @@ namespace DonkaPhiPisa.UI
             return n;
         }
 
+        // ---------------- look: plain Arial everywhere, no hover effects except red on the checkboxes ----------------
+
+        private static Font _arial;
+        private GUIStyle _label, _labelRight, _heading, _title;
+
+        internal static Font Arial
+        {
+            get
+            {
+                if (_arial != null) return _arial;
+                _arial = Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Helvetica", "Liberation Sans" }, 16);
+                if (_arial == null) _arial = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); // Unity's built-in Arial
+                return _arial;
+            }
+        }
+
+        private static readonly Color HoverRed = new Color(1f, 0.32f, 0.28f);
+
+        private static GUIStyle MakeLabel(int size, TextAnchor anchor, FontStyle fontStyle = FontStyle.Normal)
+        {
+            var st = new GUIStyle(GUI.skin.label) { font = Arial, fontSize = size, alignment = anchor, fontStyle = fontStyle,
+                                                    wordWrap = false, clipping = TextClipping.Clip, richText = false };
+            st.hover = st.normal; // plain text: looks the same whether the mouse is over it or not
+            st.active = st.normal;
+            st.focused = st.normal;
+            return st;
+        }
+
+        private void BuildStyles(float s)
+        {
+            int body = Mathf.RoundToInt(17f * s), head = Mathf.RoundToInt(20f * s), title = Mathf.RoundToInt(26f * s);
+            if (_label != null && _label.fontSize == body) return;
+            _label = MakeLabel(body, TextAnchor.MiddleLeft);
+            _labelRight = MakeLabel(body, TextAnchor.MiddleRight);
+            _heading = MakeLabel(head, TextAnchor.LowerLeft, FontStyle.Bold);
+            _title = MakeLabel(title, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            _toggle = new GUIStyle(GUI.skin.toggle) { font = Arial, fontSize = body, wordWrap = false };
+            _toggle.padding.left = Mathf.RoundToInt(24f * s);
+            Color white = HudTheme.White;
+            _toggle.normal.textColor = _toggle.onNormal.textColor = white;
+            // hovering a checkbox just turns its text red (the checkbox picture itself doesn't change)
+            _toggle.hover.background = _toggle.normal.background;
+            _toggle.onHover.background = _toggle.onNormal.background;
+            _toggle.hover.textColor = _toggle.onHover.textColor = HoverRed;
+            _toggle.active.background = _toggle.normal.background;
+            _toggle.onActive.background = _toggle.onNormal.background;
+            _toggle.active.textColor = _toggle.onActive.textColor = HoverRed;
+            _toggle.focused = _toggle.normal;
+            _toggle.onFocused = _toggle.onNormal;
+        }
+
+        private static void Label(Rect r, string text, GUIStyle style, Color color)
+        {
+            style.normal.textColor = style.hover.textColor = style.active.textColor = color;
+            GUI.Label(r, text, style);
+        }
+
         private void OnGUI()
         {
             if (!IsOpen) return;
 
             float s = HudTheme.Scale;
-            _toggle ??= new GUIStyle(GUI.skin.toggle);
-            _toggle.fontSize = Mathf.RoundToInt(20f * s);
-            _toggle.normal.textColor = _toggle.onNormal.textColor = _toggle.hover.textColor = _toggle.onHover.textColor = HudTheme.White;
-            _toggle.padding.left = Mathf.RoundToInt(26f * s);
+            BuildStyles(s);
 
             IReadOnlyList<DebugOptions.Option> options = DebugOptions.AllOptions;
             IReadOnlyList<DebugOptions.Info> infos = DebugOptions.AllInfo;
@@ -263,7 +325,7 @@ namespace DonkaPhiPisa.UI
             foreach (DebugOptions.Option o in options) if (!_groups.Contains(o.group)) _groups.Add(o.group);
             foreach (DebugOptions.Info i in infos) if (!_groups.Contains(i.group)) _groups.Add(i.group);
 
-            float row = 30f * s, heading = 40f * s, pad = 18f * s, width = 440f * s;
+            float row = 28f * s, heading = 36f * s, pad = 18f * s, width = 520f * s;
             float contentHeight = 0f;
             foreach (string g in _groups)
             {
@@ -273,27 +335,27 @@ namespace DonkaPhiPisa.UI
             }
             if (_groups.Count == 0) contentHeight = row;
 
-            float top = 50f * s + 3f * row + 10f * s + row + 12f * s; // title, game info, master switch, divider
+            float top = 46f * s + 3f * row + 10f * s + row + 12f * s; // title, game info, master switch, divider
             float height = Mathf.Min(pad * 2f + top + contentHeight, Screen.height - 60f * s);
             var panel = new Rect(30f * s, 30f * s, width, height);
             HudTheme.Panel(panel);
 
             float x = panel.x + pad, y = panel.y + pad, w = width - pad * 2f;
-            Color dim = new Color(1f, 1f, 1f, 0.6f);
-            GUIStyle body = HudTheme.Body(19f, TextAnchor.MiddleLeft);
+            Color white = HudTheme.White;
+            Color dim = new Color(white.r, white.g, white.b, 0.6f);
 
-            HudTheme.Text(new Rect(x, y, w, 36f * s), "Debug", HudTheme.Heading(30f, TextAnchor.MiddleLeft), HudTheme.White);
-            HudTheme.Text(new Rect(x, y, w, 36f * s), "` to close", HudTheme.Body(18f, TextAnchor.MiddleRight), dim);
-            y += 50f * s;
+            Label(new Rect(x, y, w, 34f * s), "Debug", _title, white);
+            Label(new Rect(x, y, w, 34f * s), "` to close", _labelRight, dim);
+            y += 46f * s;
 
             // game info
             string role = NetworkServer.active ? "Host" : "Client";
-            HudTheme.Text(new Rect(x, y, w, row), $"Scene: {SceneManager.GetActiveScene().name}", body, HudTheme.White); y += row;
-            HudTheme.Text(new Rect(x, y, w, row), $"Players in lobby: {PlayerCount()}", body, HudTheme.White); y += row;
-            HudTheme.Text(new Rect(x, y, w, row), $"You are: {role}", body, HudTheme.White); y += row + 10f * s;
+            Label(new Rect(x, y, w, row), $"Scene: {SceneManager.GetActiveScene().name}", _label, white); y += row;
+            Label(new Rect(x, y, w, row), $"Players in lobby: {PlayerCount()}", _label, white); y += row;
+            Label(new Rect(x, y, w, row), $"You are: {role}", _label, white); y += row + 10f * s;
 
             // master switch
-            bool all = GUI.Toggle(new Rect(x, y, w, row), DebugOptions.ShowAll, "  Show debug info", _toggle);
+            bool all = GUI.Toggle(new Rect(x, y, w, row), DebugOptions.ShowAll, "Show debug info", _toggle);
             if (all != DebugOptions.ShowAll) DebugOptions.ShowAll = all;
             y += row + 4f * s;
             HudTheme.Fill(new Rect(x, y, w, Mathf.Max(1f, 2f * s)), new Color(1f, 1f, 1f, 0.25f));
@@ -301,7 +363,7 @@ namespace DonkaPhiPisa.UI
 
             if (_groups.Count == 0)
             {
-                HudTheme.Text(new Rect(x, y, w, row), "Nothing in this scene has debug options.", HudTheme.Body(18f, TextAnchor.MiddleLeft), dim);
+                Label(new Rect(x, y, w, row), "Nothing in this scene has debug options.", _label, dim);
                 return;
             }
 
@@ -312,14 +374,14 @@ namespace DonkaPhiPisa.UI
             float cy = 0f;
             foreach (string g in _groups)
             {
-                HudTheme.Text(new Rect(0f, cy, content.width, heading), g, HudTheme.Heading(24f, TextAnchor.LowerLeft), HudTheme.Yellow);
+                Label(new Rect(0f, cy, content.width, heading), g, _heading, HudTheme.Yellow);
                 cy += heading;
                 foreach (DebugOptions.Info i in infos)
                 {
                     if (i.group != g) continue;
                     string text;
                     try { text = i.text(); } catch { text = "-"; }
-                    HudTheme.Text(new Rect(10f * s, cy, content.width, row), text, HudTheme.Body(18f, TextAnchor.MiddleLeft), HudTheme.White);
+                    Label(new Rect(10f * s, cy, content.width - 10f * s, row), text, _label, white);
                     cy += row;
                 }
                 foreach (DebugOptions.Option o in options)
@@ -328,7 +390,7 @@ namespace DonkaPhiPisa.UI
                     bool usable = o.Available;
                     bool wasEnabled = GUI.enabled;
                     GUI.enabled = usable;
-                    string text = "  " + o.label + (usable || string.IsNullOrEmpty(o.waitingNote) ? "" : "  (" + o.waitingNote + ")");
+                    string text = o.label + (usable || string.IsNullOrEmpty(o.waitingNote) ? "" : "  (" + o.waitingNote + ")");
                     bool on = GUI.Toggle(new Rect(0f, cy, content.width, row), o.on, text, _toggle);
                     GUI.enabled = wasEnabled;
                     if (usable && on != o.on) DebugOptions.Set(o, on);
@@ -365,7 +427,7 @@ namespace DonkaPhiPisa.UI
             float x = Mathf.Clamp(screen.x, margin, Screen.width - margin);
             float y = Mathf.Clamp(Screen.height - screen.y, margin, Screen.height - margin);
 
-            _style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontSize = 12, fontStyle = FontStyle.Bold };
+            _style ??= new GUIStyle(GUI.skin.label) { font = DebugMenu.Arial, alignment = TextAnchor.LowerCenter, fontSize = 12, fontStyle = FontStyle.Bold };
             string label = (offScreen ? "" : "\u25BC\n") + text + "\n" + Mathf.RoundToInt(distance) + " m";
             var rect = new Rect(x - 150f, y - 90f, 300f, 90f);
             _style.normal.textColor = Color.black;

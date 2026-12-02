@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using DonkaPhiPisa.Health;
 using DonkaPhiPisa.Inventory;
+using DonkaPhiPisa.Monsters;
+using DonkaPhiPisa.NPC;
+using DonkaPhiPisa.Donkey;
 using DonkaPhiPisa.Networking;
 using DonkaPhiPisa.Objectives;
 using DonkaPhiPisa.Objectives.OldPaddle;
@@ -22,6 +25,7 @@ namespace DonkaPhiPisa.UI
     /// M or Esc closes it. It also closes when the pause menu opens, a cutscene locks input, or the map changes.
     ///
     /// On the map:
+    ///   - a drawn X where the van dropped you off (the frat cooler), "dropped off here"
     ///   - you (an arrow pointing where you're looking) and your teammates (a dot with their name; faded if dead)
     ///   - what the team has to do next: for each objective, only its current required step
     ///       The Old Paddle: the pieces still lying out there; the lighter while the candles aren't lit; and a
@@ -31,6 +35,10 @@ namespace DonkaPhiPisa.UI
     ///       Find the exit:  the van, once it has arrived
     ///     plus any objective with a target set (ObjectiveTracker.ServerSetTarget / ObjectiveTarget).
     ///     Optional orders (the wanted junk list) aren't shown.
+    ///
+    /// Debug ("Show debug info" on in the ` menu): everything else too, as small blue diamonds: the Wendigo and every
+    /// frat brother (with their state), the Blackout, the Were-Donkey, the exact altar, every paddle piece, TP tree,
+    /// cooler, lighter, donkey and the van.
     ///
     /// The pictures are Resources/Maps/&lt;Scene&gt;_Map.png and cover the scene's terrain exactly (north = +Z = up).
     /// Local only, nothing networked. You can still walk while it's open.
@@ -87,7 +95,11 @@ namespace DonkaPhiPisa.UI
         private Vector3 _worldMin = Vector3.zero, _worldSize = new Vector3(450f, 0f, 450f);
 
         private readonly List<Marker> _objectives = new List<Marker>();
+        private readonly List<Marker> _debug = new List<Marker>();
+        private static readonly Color DebugBlue = new Color(0.12f, 0.32f, 0.62f);
         private bool _hasAltarCircle;
+        private bool _hasDropOff;
+        private Vector3 _dropOff;
         private Vector3 _altarCircleCentre;
         private readonly List<Rect> _labelRects = new List<Rect>();
         private readonly List<PlayerDot> _players = new List<PlayerDot>();
@@ -115,6 +127,7 @@ namespace DonkaPhiPisa.UI
             _localFpc = null;
             _objectives.Clear();
             _players.Clear();
+            _debug.Clear();
             _hasAltarCircle = false;
         }
 
@@ -142,6 +155,10 @@ namespace DonkaPhiPisa.UI
                 _nextRefresh = Time.unscaledTime + RefreshSeconds;
                 RefreshObjectives();
                 RefreshPlayers();
+                RefreshDebug();
+                FratCooler cooler = FindAnyObjectByType<FratCooler>();
+                _hasDropOff = cooler != null;
+                if (_hasDropOff) _dropOff = cooler.transform.position;
             }
 
             _shown = Mathf.MoveTowards(_shown, IsOpen ? 1f : 0f, Time.unscaledDeltaTime / FadeTime);
@@ -244,7 +261,7 @@ namespace DonkaPhiPisa.UI
                 {
                     case PaddlePieceSpawner.ObjectiveId: // find the pieces: the ones still lying out there
                         foreach (PaddlePiece p in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
-                            if (p.isActiveAndEnabled) Add(p.transform.position, "Paddle piece");
+                            if (p.isActiveAndEnabled && p.GetComponent<WorldItem>() != null) Add(p.transform.position, "Paddle piece"); // lying on the ground, not on the altar
                         break;
 
                     case TPTreesObjective.ObjectiveId: // grab TP from the cooler
@@ -296,6 +313,28 @@ namespace DonkaPhiPisa.UI
             return altar + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
         }
 
+        /// <summary>Debug: where everything is, while "Show debug info" is on.</summary>
+        private void RefreshDebug()
+        {
+            _debug.Clear();
+            if (!DebugOptions.Allowed || !DebugOptions.ShowAll) return;
+            void D(Component c, string label) { if (c != null) _debug.Add(new Marker { position = c.transform.position, label = label }); }
+
+            foreach (Wendigo w in Wendigo.Active) D(w, "Wendigo: " + w.state);
+            foreach (FratBrotherNPC f in FratBrotherNPC.Active) D(f, "Frat bro: " + f.state);
+            foreach (BlackoutMonster b in FindObjectsByType<BlackoutMonster>(FindObjectsSortMode.None)) D(b, "Blackout");
+            foreach (WereDonkey d in FindObjectsByType<WereDonkey>(FindObjectsSortMode.None)) D(d, "Were-Donkey");
+            foreach (StoneAltar a in FindObjectsByType<StoneAltar>(FindObjectsSortMode.None)) D(a, "Altar (exact)");
+            foreach (PaddlePiece p in FindObjectsByType<PaddlePiece>(FindObjectsSortMode.None))
+                if (p.GetComponent<WorldItem>() != null) D(p, PaddlePiece.DisplayNames[(int)p.part]);
+            foreach (TPTreeMark t in FindObjectsByType<TPTreeMark>(FindObjectsSortMode.None)) D(t, "TP tree");
+            foreach (FratCooler c in FindObjectsByType<FratCooler>(FindObjectsSortMode.None)) D(c, "Cooler");
+            foreach (PledgeVan v in FindObjectsByType<PledgeVan>(FindObjectsSortMode.None)) D(v, "Van: " + v.phase);
+            foreach (RidableDonkey d in FindObjectsByType<RidableDonkey>(FindObjectsSortMode.None)) D(d, "Donkey");
+            foreach (WorldItem w in FindObjectsByType<WorldItem>(FindObjectsSortMode.None))
+                if (w.Item != null && w.Item.itemId == PaddlePieceSpawner.LighterItemId) D(w, "Lighter");
+        }
+
         private void Add(Vector3 position, string label) => _objectives.Add(new Marker { position = position, label = label });
 
         private static string ShortTitle(ObjectiveState o) => string.IsNullOrEmpty(o.title) ? "Objective" : o.title;
@@ -324,7 +363,9 @@ namespace DonkaPhiPisa.UI
             float u = size / 1024f; // marker sizes are tuned for a 1024 px map
             _labelRects.Clear();
             DrawAltarCircle(r, u, a);
+            DrawDropOff(r, u, a);
             DrawObjectives(r, u, a);
+            DrawDebug(r, u, a);
             DrawPlayers(r, u, a);
 
             // how to close it
@@ -344,6 +385,24 @@ namespace DonkaPhiPisa.UI
                 z = Mathf.Clamp(z, 0.02f, 0.98f);
             }
             return new Vector2(r.x + x * r.width, r.y + (1f - z) * r.height);
+        }
+
+        /// <summary>A hand-drawn X on the cooler: where the van dropped the team off.</summary>
+        private void DrawDropOff(Rect r, float u, float a)
+        {
+            if (!_hasDropOff) return;
+            Vector2 p = ToMap(r, _dropOff);
+            float len = 30f * u, thick = 5f * u;
+            Matrix4x4 old = GUI.matrix;
+            // two slightly uneven strokes, like it was scribbled on
+            GUIUtility.RotateAroundPivot(42f, p);
+            Tint(ObjectiveRed, a * 0.95f);
+            GUI.DrawTexture(new Rect(p.x - len / 2f, p.y - thick / 2f, len, thick), Texture2D.whiteTexture);
+            GUI.matrix = old;
+            GUIUtility.RotateAroundPivot(-47f, p);
+            GUI.DrawTexture(new Rect(p.x - len * 0.46f, p.y - thick / 2f + 1f * u, len * 0.95f, thick), Texture2D.whiteTexture);
+            GUI.matrix = old;
+            Label(new Vector2(p.x, p.y + len * 0.5f + 2f * u), "dropped off here", 20f * u, ObjectiveRed, a);
         }
 
         private void DrawAltarCircle(Rect r, float u, float a)
@@ -374,6 +433,23 @@ namespace DonkaPhiPisa.UI
                 Tint(ObjectiveRed, a);
                 GUI.DrawTexture(Centered(p, 9f * u), _dot);
                 Label(new Vector2(p.x, p.y + ring * 0.5f + 2f * u), m.label, 20f * u, Ink, a);
+            }
+        }
+
+        private void DrawDebug(Rect r, float u, float a)
+        {
+            foreach (Marker m in _debug)
+            {
+                Vector2 p = ToMap(r, m.position);
+                float size = 11f * u;
+                Matrix4x4 old = GUI.matrix;
+                GUIUtility.RotateAroundPivot(45f, p); // a little diamond
+                Tint(Paper, a);
+                GUI.DrawTexture(Centered(p, size + 4f * u), Texture2D.whiteTexture);
+                Tint(DebugBlue, a);
+                GUI.DrawTexture(Centered(p, size), Texture2D.whiteTexture);
+                GUI.matrix = old;
+                Label(new Vector2(p.x, p.y + size * 0.6f), m.label, 16f * u, DebugBlue, a);
             }
         }
 
@@ -419,7 +495,11 @@ namespace DonkaPhiPisa.UI
         private void Label(Vector2 topCentre, string text, float fontSize, Color color, float alpha)
         {
             if (string.IsNullOrEmpty(text)) return;
-            _labelStyle ??= new GUIStyle(HudTheme.Body(18f)) { alignment = TextAnchor.UpperCenter, wordWrap = false };
+            if (_labelStyle == null)
+            {
+                _labelStyle = new GUIStyle(HudTheme.Body(18f)) { alignment = TextAnchor.UpperCenter, wordWrap = false };
+                _labelStyle.hover = _labelStyle.active = _labelStyle.normal; // no hover effect on plain labels
+            }
             _labelStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(fontSize));
             _labelStyle.fontStyle = FontStyle.Bold;
             Vector2 sz = _labelStyle.CalcSize(new GUIContent(text));

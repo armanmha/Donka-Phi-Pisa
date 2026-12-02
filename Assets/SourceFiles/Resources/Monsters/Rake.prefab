@@ -185,7 +185,7 @@ MonoBehaviour:
   lightToleranceGain: 0.5
   lightToleranceMax: 3
   lightToleranceReset: 60
-  lightFlinchTime: 0.9
+  lightFlinchTime: 0.3
   retreatToDistance: 35
   giveUpDistance: 50
   treesBlockSight: 1
