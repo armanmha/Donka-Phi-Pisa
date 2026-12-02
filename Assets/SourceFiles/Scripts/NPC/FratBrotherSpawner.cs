@@ -10,8 +10,9 @@ namespace DonkaPhiPisa.NPC
 {
     /// <summary>
     /// Server: frat brothers on the forest maps (every map). Started by PaddlePieceSpawner once the map is set up.
-    ///   - How many: 1 to 2 per living player (Frat Brother Spawning asset), re-rolled every couple of minutes so the
-    ///     count keeps changing; fewer as players die.
+    ///   - How many: always 4 (Frat Brother Spawning > Count), however many pledges are playing, each a different
+    ///     frat bro model (never more than the prefab has models, so no two look alike).
+    ///   - Spread out: each one comes out near whichever pledge has the fewest brothers around them.
     ///   - When: none for the first 25-40 s, then one at a time, 12-25 s apart.
     ///   - Where: 30-45 m from a player (players off on their own more often), never within 25 m of anyone, out of
     ///     every player's sight, by trees where possible; inside the walls, not in water, away from the spawn, the van
@@ -51,25 +52,20 @@ namespace DonkaPhiPisa.NPC
             var farSince = new Dictionary<FratBrotherNPC, float>();
 
             float nextSpawn = Time.time + Range(settings.firstDelay);
-            float nextReroll = 0f;
-            int target = 0, lastPlayers = -1;
+            int target = Mathf.Max(1, settings.count);
+            int models = LookCount(settings.prefab);
+            if (models > 0 && target > models)
+            {
+                Debug.LogWarning($"[FratBrothers] Only {models} frat bro models on the prefab, so only {models} brothers (wanted {target}). " +
+                                 "Run Tools > Donka Phi Pisa > Frat Brother NPC > Add Missing Frat Bro Looks.");
+                target = models;
+            }
+            Debug.Log($"[FratBrothers] {target} frat brothers on this map, one of each model.");
 
             while (NetworkServer.active && SceneManager.GetActiveScene() == scene)
             {
                 Spawned.RemoveAll(b => b == null);
                 List<PlayerHazing> players = AlivePlayers();
-
-                // how many there should be: 1-2 per living player, re-rolled now and then
-                if (players.Count != lastPlayers || Time.time >= nextReroll)
-                {
-                    int before = target;
-                    target = 0;
-                    foreach (PlayerHazing _ in players) target += Random.Range(settings.minPerPlayer, settings.maxPerPlayer + 1);
-                    target = Mathf.Min(target, settings.maxBrothers);
-                    lastPlayers = players.Count;
-                    nextReroll = Time.time + Range(settings.rerollEvery);
-                    if (target != before) Debug.Log($"[FratBrothers] {target} frat brothers for {players.Count} pledges (out now: {Spawned.Count}).");
-                }
 
                 if (players.Count > 0 && Spawned.Count < target && Time.time >= nextSpawn)
                 {
@@ -77,9 +73,10 @@ namespace DonkaPhiPisa.NPC
                     int missing = target - Spawned.Count;
                     for (int n = 0; n < missing; n++)
                     {
-                        if (!TryFindSpot(settings, players, boundary, water, trees, out Vector3 spot)) break;
+                        if (!TryFindSpot(settings, players, boundary, water, trees, LeastCovered(players), out Vector3 spot)) break;
                         GameObject go = Object.Instantiate(settings.prefab, spot, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
                         if (go.TryGetComponent(out FratBrotherNPC tuned)) settings.ApplyTo(tuned); // forest numbers: bigger map, sharper senses
+                        if (go.TryGetComponent(out FratBrotherLook look)) look.look = FreeLook(look); // a model none of the others has
                         NetworkServer.Spawn(go);
                         if (go.TryGetComponent(out FratBrotherNPC npc)) Spawned.Add(npc);
                         Debug.Log($"[FratBrothers] A frat brother came out at {spot} ({Spawned.Count}/{target}).");
@@ -107,7 +104,7 @@ namespace DonkaPhiPisa.NPC
                     if (Nearest(b.transform.position, players) < settings.relocateDistance) { farSince.Remove(b); continue; }
                     if (!farSince.TryGetValue(b, out float since)) { farSince[b] = Time.time; continue; }
                     if (Time.time - since < settings.relocateAfter || b.ServerBusy || Seen(b.transform.position, players)) continue;
-                    if (TryFindSpot(settings, players, boundary, water, trees, out Vector3 closer))
+                    if (TryFindSpot(settings, players, boundary, water, trees, LeastCovered(players), out Vector3 closer))
                     {
                         b.ServerTeleport(closer);
                         farSince.Remove(b);
@@ -124,10 +121,11 @@ namespace DonkaPhiPisa.NPC
 
         /// <summary>
         /// Looks for a hidden spot 30-45 m from a player that passes every rule (inside the walls, dry, walkable, unseen) and
-        /// keeps the one closest to a tree. Returns false when none of the tries worked out.
+        /// keeps the one closest to a tree. Tries near <paramref name="prefer"/> first (the pledge with the fewest brothers
+        /// around), then near anyone. Returns false when none of the tries worked out.
         /// </summary>
         private static bool TryFindSpot(FratBrotherSpawning s, List<PlayerHazing> players, MapBoundary boundary, WaterAreas water,
-            List<Vector3> trees, out Vector3 best)
+            List<Vector3> trees, PlayerHazing prefer, out Vector3 best)
         {
             best = default;
             if (players.Count == 0) return false;
@@ -139,7 +137,7 @@ namespace DonkaPhiPisa.NPC
             int found = 0;
             for (int attempt = 0; attempt < 80 && found < 6; attempt++)
             {
-                PlayerHazing toward = PickPlayer(players);
+                PlayerHazing toward = prefer != null && attempt < 50 ? prefer : PickPlayer(players);
                 Vector2 dir = Random.insideUnitCircle.normalized;
                 Vector3 p = toward.transform.position + new Vector3(dir.x, 0f, dir.y) * Range(s.spawnDistance);
                 float h = WaterAreas.TerrainHeight(p);
@@ -163,6 +161,56 @@ namespace DonkaPhiPisa.NPC
                 if (cover < bestCover) { bestCover = cover; best = p; }
             }
             return found > 0;
+        }
+
+        /// <summary>
+        /// The pledge with the fewest brothers nearest to them (random among ties), so the brothers spread out over the
+        /// team instead of piling onto one pledge.
+        /// </summary>
+        private static PlayerHazing LeastCovered(List<PlayerHazing> players)
+        {
+            if (players.Count == 0) return null;
+            var near = new int[players.Count];
+            foreach (FratBrotherNPC b in Spawned)
+            {
+                if (b == null) continue;
+                int closest = 0;
+                float best = float.MaxValue;
+                for (int i = 0; i < players.Count; i++)
+                {
+                    float d = Flat(players[i].transform.position, b.transform.position);
+                    if (d < best) { best = d; closest = i; }
+                }
+                near[closest]++;
+            }
+            int fewest = int.MaxValue;
+            foreach (int n in near) fewest = Mathf.Min(fewest, n);
+            var options = new List<PlayerHazing>();
+            for (int i = 0; i < players.Count; i++) if (near[i] == fewest) options.Add(players[i]);
+            return options[Random.Range(0, options.Count)];
+        }
+
+        /// <summary>How many models the brother prefab can wear (0 if it has no FratBrotherLook).</summary>
+        private static int LookCount(GameObject prefab)
+        {
+            FratBrotherLook look = prefab != null ? prefab.GetComponent<FratBrotherLook>() : null;
+            if (look == null || look.looks == null) return 0;
+            int n = 0;
+            foreach (GameObject g in look.looks) if (g != null) n++;
+            return n;
+        }
+
+        /// <summary>A random model no brother out on the map is wearing (any, if they're all taken).</summary>
+        private static int FreeLook(FratBrotherLook fresh)
+        {
+            if (fresh.looks == null || fresh.looks.Length == 0) return -1;
+            var used = new HashSet<int>();
+            foreach (FratBrotherNPC b in Spawned)
+                if (b != null && b.TryGetComponent(out FratBrotherLook l) && l.look >= 0) used.Add(l.look);
+            var free = new List<int>();
+            for (int i = 0; i < fresh.looks.Length; i++) if (fresh.looks[i] != null && !used.Contains(i)) free.Add(i);
+            if (free.Count == 0) for (int i = 0; i < fresh.looks.Length; i++) if (fresh.looks[i] != null) free.Add(i);
+            return free.Count > 0 ? free[Random.Range(0, free.Count)] : -1;
         }
 
         /// <summary>Players off on their own get picked more.</summary>

@@ -20,6 +20,8 @@ namespace DonkaPhiPisa.Characters.EditorTools
         {
             ("Pledge_Suit", "Assets/SourceFiles/Characters/Players/Player1/player1ACTUAL_RIGGED.fbx"),
             ("Pledge_GymBro", "Assets/SourceFiles/Characters/Players/Player2/player2rigged.fbx"),
+            ("Pledge_Player3", "Assets/SourceFiles/Characters/Players/Player3/player3rigged.fbx"),
+            ("Pledge_Player4", "Assets/SourceFiles/Characters/Players/Player4/player4rigged.fbx"),
         };
 
         /// <summary>
@@ -117,7 +119,7 @@ namespace DonkaPhiPisa.Characters.EditorTools
                 selector.avatars = avatars.ToArray();
 
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-                Debug.Log("[Player] PlayerRobot now wears the fraternity pledge models (suit guy and gym bro, handed out per player).");
+                Debug.Log($"[Player] PlayerRobot now has {models.Count} pledge models; each player gets a different one.");
             }
             finally
             {

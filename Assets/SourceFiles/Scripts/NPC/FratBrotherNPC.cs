@@ -19,6 +19,8 @@ namespace DonkaPhiPisa.NPC
     ///       2) hazes you: a third-person cutscene + a minigame (see Minigames/HazingMinigame.cs).
     ///   - Then he disappears for a while before stalking again.
     /// Failing a minigame fires PlayerHazing.ServerMinigameFinished and applies a consequence (see PlayerConsequence).
+    /// The brothers play fair as a group (FratBrotherDirector): a breather for whoever was just scared, a gap between
+    /// scares across the team, and they spread out over the pledges instead of all going for one.
     ///
     /// For testing: right-click this component in Play mode (as host) for "Debug:" options.
     /// </summary>
@@ -314,7 +316,7 @@ namespace DonkaPhiPisa.NPC
                 case State.Lurking:
                     if (CheckSpotted() || TryStartAmbush()) return;
                     // done waiting (shorter when he's ready to strike and knows where you are)
-                    if (Time.time >= _lurkUntil || (Time.time >= _cooldownUntil && _target != null && _stateTime > 1.5f)) GoHide();
+                    if (Time.time >= _lurkUntil || (ReadyToStrike && _stateTime > 1.5f)) GoHide();
                     break;
 
                 case State.Ambushing:
@@ -442,7 +444,8 @@ namespace DonkaPhiPisa.NPC
                 float alone = 60f;
                 foreach (PlayerHazing other in candidates)
                     if (other != candidates[i]) alone = Mathf.Min(alone, Vector3.Distance(other.transform.position, candidates[i].transform.position));
-                weights[i] = 1f + alone / 10f; // with a teammate: ~1, 30 m from anyone: ~4
+                weights[i] = (1f + alone / 10f) // with a teammate: ~1, 30 m from anyone: ~4
+                             * FratBrotherDirector.PickWeight(candidates[i], this); // fewer if others are on them / just got scared
                 total += weights[i];
             }
             float roll = Random.value * total;
@@ -479,7 +482,9 @@ namespace DonkaPhiPisa.NPC
             foreach (KeyValuePair<PlayerHazing, Knowledge> kv in _known)
             {
                 if (!kv.Key.IsAlive || kv.Key.state != HazeState.None) continue;
-                float score = kv.Value.time + (kv.Key == _target ? 3f : 0f);
+                // most recently sensed, sticking with his current target a bit, but leaving pledges other brothers
+                // are already after (or who were just scared) to someone else when there's a choice
+                float score = kv.Value.time + (kv.Key == _target ? 3f : 0f) - FratBrotherDirector.TargetPenalty(kv.Key, this);
                 if (score > bestScore) { bestScore = score; best = kv.Key; }
             }
             _target = best;
@@ -507,7 +512,7 @@ namespace DonkaPhiPisa.NPC
             {
                 center = targetPos;
                 float current = Vector3.Distance(transform.position, targetPos);
-                if (Time.time >= _cooldownUntil)
+                if (ReadyToStrike)
                 {
                     // creep closer each time
                     max = Mathf.Clamp(current * 0.75f, stalkMinDistance + 2f, stalkMaxDistance);
@@ -527,7 +532,7 @@ namespace DonkaPhiPisa.NPC
                 max = roamRadius;
             }
 
-            bool closingIn = _target != null && Time.time >= _cooldownUntil;
+            bool closingIn = ReadyToStrike;
 
             SetState(State.Hiding);
             // far away: jog to catch up; within stalking range: sneak
@@ -685,6 +690,14 @@ namespace DonkaPhiPisa.NPC
                 d.y = 0f;
                 if (d.magnitude > bumpDistance) continue;
 
+                if (!scriptedOnly && FratBrotherDirector.InBreather(p))
+                {
+                    // they were just scared: he's had his fun with them for now, so he backs off
+                    ServerSay(Line.Spotted);
+                    Flee(p.transform.position);
+                    return true;
+                }
+
                 int minigame = PickMinigame();
                 _target = p;
                 _forcedOutcome = minigame >= 0 ? minigame : -1; // no minigames enabled -> just scare
@@ -705,6 +718,7 @@ namespace DonkaPhiPisa.NPC
             if (_target == null) { _lastWhyNot = "doesn't know where anyone is"; return false; }
             if (Time.time < _cooldownUntil) { _lastWhyNot = $"cooldown {_cooldownUntil - Time.time:0}s"; return false; }
             if (!_target.ServerCanBeHazed) { _lastWhyNot = "target busy/dead"; return false; }
+            if (!FratBrotherDirector.MayStrike(_target, this, out string fair)) { _lastWhyNot = fair; return false; }
             if (!KnowsWhere(_target, 1.5f, out _)) { _lastWhyNot = "lost track (can't see/hear you)"; return false; }
 
             float d = Vector3.Distance(transform.position, _target.transform.position);
@@ -751,6 +765,7 @@ namespace DonkaPhiPisa.NPC
                 _agent.Warp(hit.position);
 
             FaceInstant(_target.transform.position);
+            FratBrotherDirector.ServerEncounterStarted(_target);
             _target.ServerStartScare(this, jumpScareDuration);
         }
 
@@ -877,6 +892,16 @@ namespace DonkaPhiPisa.NPC
         }
 
         private bool IsBusy => state == State.JumpScaring || state == State.Hazing || state == State.Watching;
+
+        /// <summary>Server: the pledge he's after right now (null if nobody). FratBrotherDirector spreads the brothers out with it.</summary>
+        public PlayerHazing ServerTarget => _target;
+
+        /// <summary>Server: rushing, scaring, hazing or watching his target: nobody else should start on them.</summary>
+        public bool ServerEngaged => state == State.Ambushing || IsBusy;
+
+        /// <summary>Off his own cooldown, has a target, and the team rules (FratBrotherDirector) let him go for them.</summary>
+        private bool ReadyToStrike =>
+            _target != null && Time.time >= _cooldownUntil && FratBrotherDirector.MayStrike(_target, this, out _);
 
         private void SetState(State next)
         {
