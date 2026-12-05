@@ -24,14 +24,14 @@ The game is a 2-4 player co-op horror-adventure game for PC centered around a gr
 1. Please visit our GitHub repo on the [releases](https://github.com/paoloprogram12/Donka-Phi-Pisa/releases) page.
 2. See the latest release, and find the **Assets** section. Click **Friendslop-Mac.zip** to start the download.
 3. Go to your **downloads** folder, and **double-click** the zip file to unzip it. You will get a **CS 180 Friendslop.app** file.
-4. Prior to opening the app, you **must** remove the macOS download block. Since our app isn’t signed with an Apple developer certificate, without this step, macOS will say it is **damaged** or **can’t be opened.**
-   &emsp;a) Open **Terminal** (Cmd + Space, type Terminal, press **Enter)**.
-   &emsp;b) Type **xattr -cr** with a space after it. **Don’t press Enter yet**.
-   &emsp;c) Drag **CS 180 Friendslop.app** from **Finder** onto the **Terminal** window. Its path should fill after the command.
-   &emsp;d) Press **Enter.** If it works, nothing is printed in the Terminal.
-5. Double-click **CS 180 Friendslop.app** to start the game.
-   &emsp;a) If the app still won’t open, run one more command in **Terminal**: type chmod -R +x (with a space after it), drag **CS 180 Friendslop.app** onto the **Terminal** window, press **Enter,** and try opening the game again.
-   &emsp;b) If macOS still blocks the game, open **System Settings -> Privacy & Security**, scroll down to the message about “CS 180 Friendslop”, and click **Open Anyway** and confirm.
+4. Prior to opening the app, you **must** remove the macOS download block. Since our app isn’t signed with an Apple developer certificate, without this step, macOS will say it is **damaged** or **can’t be opened.**<br>
+   &emsp;a) Open **Terminal** (Cmd + Space, type Terminal, press **Enter)**.<br>
+   &emsp;b) Type **xattr -cr** with a space after it. **Don’t press Enter yet**.<br>
+   &emsp;c) Drag **CS 180 Friendslop.app** from **Finder** onto the **Terminal** window. Its path should fill after the command.<br>
+   &emsp;d) Press **Enter.** If it works, nothing is printed in the Terminal.<br>
+5. Double-click **CS 180 Friendslop.app** to start the game.<br>
+   &emsp;a) If the app still won’t open, run one more command in **Terminal**: type chmod -R +x (with a space after it), drag **CS 180 Friendslop.app** onto the **Terminal** window, press **Enter,** and try opening the game again.<br>
+   &emsp;b) If macOS still blocks the game, open **System Settings -> Privacy & Security**, scroll down to the message about “CS 180 Friendslop”, and click **Open Anyway** and confirm.<br>
 6. When asked, click **Allow** for **incoming network connections** (needed for multiplayer) and **microphone** access (needed for voice chat).
 7. If a popup says **CS 180 Friendslop** wants to use your confidential information stored in “**com.epicgames.sdk.connect.access_token**” in your keychain, enter your **Mac login password** and click **Always Allow**. *Note: This is used by Epic Online Services for online multiplayer. No Epic account is needed.*
 
@@ -42,10 +42,10 @@ After a short game booting intro, the title screen appears. **If you’d like,**
 **Hosting a Game**
 
 1. Click **Play**. Click **Host Online** to play with people anywhere, or **Host on Wi-Fi** to play with friends on the same network.
-2. Pick a mode:
-   &emsp;**a. Tutorial:** starts in the frat house
-   &emsp;**b. Forest:** the full game
-   &emsp;**c. Demo:** a shorter run through both forest maps
+2. Pick a mode:<br>
+   &emsp;**a. Tutorial:** starts in the frat house<br>
+   &emsp;**b. Forest:** the full game<br>
+   &emsp;**c. Demo:** a shorter run through both forest maps<br>
 3. Enter your username, and confirm.
 4. You are now in the **LOBBY** screen. You will see those who have joined your lobby and their usernames, and can also use voice chat to communicate with them.
 5. When everyone is in, everybody must click **Ready Up**. Once all players are ready, a countdown starts and the game loads. 
