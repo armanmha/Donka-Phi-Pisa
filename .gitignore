@@ -117,3 +117,7 @@ InitTestScene*.unity*
 # macOS Finder files
 .DS_Store
 .vscode/settings.json
+
+# Epic Online Services keys: shared privately, never committed (see Docs/EOS-Keys.md)
+Assets/SourceFiles/Resources/EOS/EosApiKey.asset
+Assets/SourceFiles/Resources/EOS/EosApiKey.asset.meta
