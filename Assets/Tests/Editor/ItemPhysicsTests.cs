@@ -22,6 +22,7 @@ namespace DonkaPhiPisa.Tests
         {
             Assert.AreEqual(ItemPhysics.LightestGravity, ItemPhysics.GravityScale(0f), Tolerance);
         }
+        [Test]
         public void HeavyWeightHeaviestGravity_Test()
         {
             Assert.AreEqual(ItemPhysics.HeaviestGravity, ItemPhysics.GravityScale(ItemPhysics.HeavyWeight), Tolerance);
@@ -32,6 +33,8 @@ namespace DonkaPhiPisa.Tests
         {
             Assert.AreEqual(ItemPhysics.HeaviestGravity, ItemPhysics.GravityScale(50f), Tolerance);
         }
+
+        [Test]
         public void NegativeWeightWeightLess_Test()
         {
             Assert.AreEqual(ItemPhysics.LightestGravity, ItemPhysics.GravityScale(-1f), Tolerance);
