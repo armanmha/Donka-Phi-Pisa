@@ -1,3 +1,17 @@
+> **About this repository:** this is a public copy of our team's private repository, kept up to date with it.
+> It has the same code and the same commit history (every commit, author and date), with a few differences:
+>
+> - **Third-party assets are left out.** Models, textures, sounds and animations from the Unity Asset Store,
+>   Mixamo, Sketchfab and similar sites are licensed for use in the game, but not for sharing as raw files,
+>   so they're removed from every commit. Opening the project in Unity shows some objects as missing or pink.
+>   Everything the team made is included.
+> - **Pull requests and issues are in the [wiki](../../wiki).** GitHub can't copy them between repositories,
+>   so they're archived there with their descriptions, reviews and comments. Numbers like #309 in commit
+>   messages refer to those pages.
+> - **Releases were re-published**, so their dates on GitHub are later than the originals. The real date is
+>   noted in each release. To play the game, download the latest build from [Releases](../../releases).
+> - The commit that adds this note exists only in this copy.
+
 # Donka-Phi-Pisa
 
 The game is a 2-4 player co-op horror-adventure game for PC centered around a group of pledge brothers rushing a fictional fraternity at a fictional university. As part of their pledging process, the players are dropped off in a remote forest and tasked with finding their way back to civilization. What begins as a seemingly harmless fraternity challenge quickly takes a dark turn when the group discovers that the forest is haunted. Players must work together, survive supernatural threats, and find a way to escape.
